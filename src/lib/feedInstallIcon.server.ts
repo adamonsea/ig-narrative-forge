@@ -86,7 +86,8 @@ export async function feedInstallIconResponse(request: Request, slug: string, si
   });
   if (!source && !maskable) return fallback();
   try {
-    const response = await fetch(source || new URL(size === 192 ? '/curatr-icon-192.png' : '/curatr-icon.png', request.url), { redirect: 'error', signal: AbortSignal.timeout(5000) });
+    const response = await fetch(source || new URL(size === 192 ? '/curatr-icon-192.png' : '/curatr-icon.png', request.url), { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    // Workers reject redirect:'error'; a manual redirect is a non-2xx status and falls back.
     if (!response.ok || Number(response.headers.get('content-length') || 0) > MAX_ICON_BYTES) {
       await response.body?.cancel();
       return fallback();
@@ -108,5 +109,8 @@ export async function feedInstallIconResponse(request: Request, slug: string, si
     const type = (response.headers.get('content-type') || '').split(';')[0]?.trim() || '';
     const png = await renderInstallIcon(body, type, size, maskable ? feedInstallColours(feed).background : undefined);
     return new Response(png as BodyInit, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
-  } catch { return fallback(); }
+  } catch (error) {
+    console.error('install icon conversion failed', error);
+    return fallback();
+  }
 }
