@@ -25,8 +25,10 @@ export function useInstallPrompt(topicSlug: string, topicId?: string) {
       claimInstallLaunch(topicSlug, topicId, installedLaunchMode(mode.matches, navigatorStandalone, window.location.search));
       setPlatform(detected);
       setIsInstalled(installed);
+      const installStore = window.__curatrInstall;
+      const activeManifest = document.head.querySelector('link[rel="manifest"]')?.getAttribute('href') ?? null;
       setCanPromptNatively(!installed && (detected === 'android-native' || detected === 'desktop')
-        && !!window.__curatrInstall?.event && !window.__curatrInstall.prompting);
+        && !!installStore?.event && installStore.eventManifest === activeManifest && !installStore.prompting);
       setDismissState(readInstallDismiss(topicSlug));
       let firstVisit: string | null = null;
       try {
@@ -76,7 +78,15 @@ export function useInstallPrompt(topicSlug: string, topicId?: string) {
     const store = window.__curatrInstall;
     const event = store?.event;
     if (!store || !event || store.prompting || !canPromptNatively) return 'dismissed';
+    const activeManifest = document.head.querySelector('link[rel="manifest"]')?.getAttribute('href') ?? null;
+    if (store.eventManifest !== activeManifest) {
+      store.event = null;
+      store.eventManifest = null;
+      window.dispatchEvent(new Event('curatr-install-change'));
+      return 'dismissed';
+    }
     store.event = null;
+    store.eventManifest = null;
     store.prompting = true;
     store.installingSlug = topicSlug;
     store.installingTopicId = topicId ?? null;

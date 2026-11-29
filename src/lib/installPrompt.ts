@@ -8,6 +8,7 @@ export interface NativeInstallEvent extends Event {
 }
 interface InstallStore {
   event: NativeInstallEvent | null;
+  eventManifest: string | null;
   installed: boolean;
   prompting: boolean;
   installingSlug: string | null;
@@ -22,14 +23,27 @@ declare global {
 export function bootstrapInstallPrompt(): void {
   if (typeof window === 'undefined' || window.__curatrInstall) return;
   const store: InstallStore = {
-    event: null, installed: false, prompting: false, installingSlug: null, installingTopicId: null, installs: [],
+    event: null, eventManifest: null, installed: false, prompting: false, installingSlug: null, installingTopicId: null, installs: [],
   };
   window.__curatrInstall = store;
+  const activeManifest = () => document.head.querySelector('link[rel="manifest"]')?.getAttribute('href') ?? null;
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault();
-    if (!store.installed && !store.prompting && !store.event) store.event = event as NativeInstallEvent;
+    if (!store.installed && !store.prompting && !store.event) {
+      store.event = event as NativeInstallEvent;
+      store.eventManifest = activeManifest();
+    }
     window.dispatchEvent(new Event('curatr-install-change'));
   });
+  // A prompt captured on Curatr's home page must never install Curatr after
+  // an in-app navigation to a feed. Chrome may offer a fresh feed prompt next.
+  new MutationObserver(() => {
+    const current = activeManifest();
+    if (!store.event || !current || store.eventManifest === current) return;
+    store.event = null;
+    store.eventManifest = null;
+    window.dispatchEvent(new Event('curatr-install-change'));
+  }).observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'rel'] });
   window.addEventListener('appinstalled', () => {
     const path = window.location.pathname;
     const slug = store.installingSlug ?? (path.match(/^\/@([^/]+)/)?.[1] ?? path.match(/^\/feed\/([^/]+)/)?.[1]);

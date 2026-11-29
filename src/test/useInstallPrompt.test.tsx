@@ -52,7 +52,7 @@ beforeEach(() => {
   device(android);
   bootstrapInstallPrompt();
   const store = window.__curatrInstall;
-  if (store) Object.assign(store, { event: null, installed: false, prompting: false, installingSlug: null, installingTopicId: null, installs: [] });
+  if (store) Object.assign(store, { event: null, eventManifest: null, installed: false, prompting: false, installingSlug: null, installingTopicId: null, installs: [] });
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); window.history.replaceState({}, '', '/'); });
 
@@ -90,6 +90,28 @@ describe('early event capture and actual installation', () => {
     expect(window.__curatrInstall?.event).toBe(first);
     const { result } = renderHook(() => useInstallPrompt('test'));
     expect(result.current.canPromptNatively).toBe(true);
+  });
+
+  it('drops a Curatr prompt after navigating to a feed, then accepts only that feed\'s prompt', async () => {
+    const manifest = document.createElement('link');
+    manifest.rel = 'manifest';
+    manifest.href = '/manifest.json';
+    document.head.append(manifest);
+    try {
+      installEvent();
+      expect(window.__curatrInstall?.eventManifest).toBe('/manifest.json');
+      manifest.href = '/@eastbourne/manifest.webmanifest';
+      await waitFor(() => expect(window.__curatrInstall?.event).toBeNull());
+      expect(window.__curatrInstall?.eventManifest).toBeNull();
+
+      const { result } = renderHook(() => useInstallPrompt('eastbourne', 'feed-id'));
+      expect(result.current.canPromptNatively).toBe(false);
+      const feedEvent = installEvent();
+      await waitFor(() => expect(result.current.canPromptNatively).toBe(true));
+      expect(window.__curatrInstall?.eventManifest).toBe('/@eastbourne/manifest.webmanifest');
+      await act(async () => { expect(await result.current.promptInstall()).toBe('accepted'); });
+      expect(feedEvent.prompt).toHaveBeenCalledTimes(1);
+    } finally { manifest.remove(); }
   });
 
   it('counts acceptance separately from appinstalled, records one actual install and clears the event', async () => {
