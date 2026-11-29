@@ -107,6 +107,10 @@ export async function feedInstallIconResponse(request: Request, slug: string, si
     let offset = 0;
     for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
     const type = (response.headers.get('content-type') || '').split(';')[0]?.trim() || '';
+    // The edge converter cannot decode WebP; phones can, so send the feed's own artwork unchanged.
+    if (type === 'image/webp') {
+      return new Response(body as BodyInit, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
+    }
     const png = await renderInstallIcon(body, type, size, maskable ? feedInstallColours(feed).background : undefined);
     return new Response(png as BodyInit, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
   } catch (error) {

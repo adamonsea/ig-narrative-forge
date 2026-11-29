@@ -99,8 +99,9 @@ describe('install icon fetch safety', () => {
   it('does not follow image redirects', async () => {
     const fetch = vi.fn(async (_input: unknown, _options?: RequestInit) => new Response(null, { status: 302 }));
     vi.stubGlobal('fetch', fetch);
-    await feedInstallIconResponse(new Request('https://curatr.pro/@test/install-icon-192.png'), 'test', 192);
-    expect(fetch.mock.calls[0]?.[1]?.redirect).toBe('error');
+    const response = await feedInstallIconResponse(new Request('https://curatr.pro/@test/install-icon-192.png'), 'test', 192);
+    expect(fetch.mock.calls[0]?.[1]?.redirect).toBe('manual');
+    expect(response.headers.get('Location')).toBe('https://curatr.pro/curatr-icon-192.png');
   });
   it('refuses raster dimensions above 2048 before decoding', async () => {
     const bytes = new Uint8Array(24);
@@ -120,5 +121,13 @@ describe('install icon fetch safety', () => {
   it('refuses external resources embedded in SVG', async () => {
     const malicious = '<svg xmlns="http://www.w3.org/2000/svg"><image href="http://169.254.169.254/latest"/></svg>';
     await expect(renderInstallIcon(new TextEncoder().encode(malicious), 'image/svg+xml', 192)).rejects.toThrow('Unsupported icon');
+  });
+  it('serves WebP feed artwork unchanged instead of the Curatr icon', async () => {
+    const webp = new Uint8Array([82, 73, 70, 70, 1, 2, 3]);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(webp, { headers: { 'Content-Type': 'image/webp' } })));
+    const response = await feedInstallIconResponse(new Request('https://curatr.pro/@test/install-icon-192.png'), 'test', 192);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/webp');
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(webp);
   });
 });
