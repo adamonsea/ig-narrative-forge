@@ -52,3 +52,10 @@ describe('Feed story lengths', () => {
     expect(storyLengthRules('adaptive', 'short', false, { wordCount: 800, relevance: 90, quality: 90 }).slides).toBe(4);
   });
 });
+
+import { STORY_LENGTH_TOLERANCE as TOL, withinStoryLength as within } from '../../supabase/functions/_shared/storyLength';
+describe('story length tolerance', () => {
+  const slides = (n: number) => [{ content: 'Headline' }, { content: Array(n).fill('w').join(' ') }];
+  it('keeps a slide a few words over the Rich limit', () => { expect(within(slides(40), 5, 37 + TOL)).toBe(true); });
+  it('refuses a slide far over the limit', () => { expect(within(slides(60), 5, 37 + TOL)).toBe(false); });
+});

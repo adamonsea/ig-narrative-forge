@@ -28,6 +28,9 @@ export function storyLengthRules(feedLength: unknown, override?: string | null, 
     slideType: inherited ? ({ adaptive: 'tabloid', snapshot: 'short', brief: 'short', standard: 'tabloid', indepth: 'indepth', extensive: 'extensive' } as const)[preset.value] : override ?? 'tabloid',
   };
 }
+/** Extra words a body slide may run over before a story is refused (old prompts allowed ~45). */
+export const STORY_LENGTH_TOLERANCE = 8;
+
 export function withinStoryLength(slides: readonly { content: string }[], count: number, bodyWords: number) {
   return slides.length <= count && slides.every((slide, i) => i === 0 || slide.content.trim().split(/\s+/).filter(Boolean).length <= bodyWords);
 }

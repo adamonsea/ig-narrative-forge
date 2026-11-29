@@ -7,7 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { stripGeneratedAttribution } from '../_shared/attribution-guard.ts';
 import { llmFetch } from '../_shared/llm-router.ts';
 import { familySafeVerdict, familySafeReason } from '../_shared/family-safe.ts';
-import { storyLengthRules, withinStoryLength } from '../_shared/storyLength.ts';
+import { storyLengthRules, withinStoryLength, STORY_LENGTH_TOLERANCE } from '../_shared/storyLength.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
 
 const corsHeaders = {
@@ -1039,10 +1039,10 @@ Return valid JSON only: { "slides": [ { "slideNumber": 1, "content": "...", "vis
         }, 'slide-length-repair');
         if (shorten.ok) {
           const repaired = normalizeSlides(tryExtractSlides(readContent(await shorten.json(), 'slide-length-repair')));
-          if (repaired.length === slideCount && withinStoryLength(repaired, slideCount, bodyWordLimit) && repaired.every((slide, i) => !isClipped(slide, i))) normalized = repaired;
+          if (repaired.length === slideCount && withinStoryLength(repaired, slideCount, bodyWordLimit + STORY_LENGTH_TOLERANCE) && repaired.every((slide, i) => !isClipped(slide, i))) normalized = repaired;
         }
       }
-      if (!withinStoryLength(normalized, slideCount, bodyWordLimit)) {
+      if (!withinStoryLength(normalized, slideCount, bodyWordLimit + STORY_LENGTH_TOLERANCE)) {
         throw new Error('The summary exceeded the chosen story length. Try again.');
       }
 
