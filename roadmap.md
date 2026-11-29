@@ -1,4 +1,5 @@
 # Roadmap — Editorial profile / Lisboa List
+- [x] Home-screen install Phase 1 only: one early capture store/hook, existing links/cards rewired, dismissal/appearance fixes; 24 focused tests, Android link checked with simulated prompt; no later phases.
 - [x] Lightweight cookie choices: balanced one-tap actions, inline Customise, existing regional tracking gates retained.
 - [x] Phase 1 storage (profiles, event copy, captions, field locks, new event fields)
 - [x] Caption assembler + fact conversions + lock merge (pure, tested)

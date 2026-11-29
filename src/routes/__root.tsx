@@ -21,6 +21,7 @@ import { useSiteVisitorTracking } from "@/hooks/useSiteVisitorTracking";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { loadGoogleAnalyticsIfAllowed } from "@/lib/googleAnalyticsLoader";
 import { onReaderConsentChange } from "@/lib/readerConsent";
+import { INSTALL_PROMPT_BOOTSTRAP, startInstallTracking } from "@/lib/installPrompt";
 import NotFound from "@/pages/NotFound";
 import appCss from "../styles.css?url";
 
@@ -125,7 +126,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Work+Sans:wght@400;500;600&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Lexend:wght@300;400;500;600;700&display=swap",
       },
     ],
-    scripts: [{ children: CONSENT_DEFAULTS }],
+    scripts: [{ children: INSTALL_PROMPT_BOOTSTRAP }, { children: CONSENT_DEFAULTS }],
   }),
   shellComponent: RootShell,
   component: RootComponent,
@@ -160,6 +161,7 @@ function SiteAnalyticsTracker() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => startInstallTracking(), []);
 
   // ported from main.tsx: notification service worker (hand-written /sw.js, push + click handling)
   useEffect(() => {

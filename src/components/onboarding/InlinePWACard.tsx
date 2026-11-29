@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { X, Plus, Smartphone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { IOSInstallModal } from '../IOSInstallModal';
 import { supabase } from '@/integrations/supabase/client';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 
 interface InlinePWACardProps {
   topicName: string;
@@ -12,22 +13,21 @@ interface InlinePWACardProps {
   storiesScrolledPast: number;
 }
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
 export const InlinePWACard = ({ 
   topicName, 
   topicSlug, 
   topicIcon,
   storiesScrolledPast 
 }: InlinePWACardProps) => {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isIOS, setIsIOS] = useState(false);
+  const { platform, isInstalled, canPromptNatively, promptInstall, recordDismiss,
+    recordIOSInstructionsViewed, dismissCount, hasAcceptedInstall } = useInstallPrompt(topicSlug);
+  const isIOS = platform === 'ios';
   const [showIOSModal, setShowIOSModal] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [appearances, setAppearances] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const [loadedSlug, setLoadedSlug] = useState<string | null>(null);
+  const appearanceTracked = useRef(false);
   const [installCount, setInstallCount] = useState(0);
 
   const STORIES_BEFORE_FIRST = 5;
@@ -35,181 +35,58 @@ export const InlinePWACard = ({
   const MAX_APPEARANCES = 3;
 
   useEffect(() => {
-    // Check if already installed
-    if (window.matchMedia('(display-mode: standalone)').matches) {
-      setDismissed(true);
-      return;
-    }
+    setDismissed(false);
+    setVisible(false);
+    appearanceTracked.current = false;
+    let storedAppearances = 0;
+    try {
+      storedAppearances = Number(localStorage.getItem(`a2hs-appearances-${topicSlug}`) || 0);
+    } catch { /* Storage may be unavailable. */ }
+    setAppearances(Number.isFinite(storedAppearances) ? Math.max(0, storedAppearances) : 0);
+    setLoadedSlug(topicSlug);
 
-    // Check if iOS
-    setIsIOS(/iPhone|iPad|iPod/.test(navigator.userAgent));
-
-    // Check permanent dismissal count
-    const dismissCount = parseInt(localStorage.getItem(`a2hs-dismiss-count-${topicSlug}`) || '0');
-    if (dismissCount >= 3) {
-      setDismissed(true);
-      return;
-    }
-
-    // Load appearance count
-    const storedAppearances = parseInt(localStorage.getItem(`a2hs-appearances-${topicSlug}`) || '0');
-    setAppearances(storedAppearances);
-
-    // Fetch install count for social proof
+    // Retain the existing social-proof query, separate from install handling.
+    let cancelled = false;
     const fetchStats = async () => {
-      const { data: topicData } = await supabase
-        .from('topics')
-        .select('id')
-        .eq('slug', topicSlug)
-        .single();
-
+      const { data: topicData } = await supabase.from('topics').select('id').eq('slug', topicSlug).single();
       if (topicData?.id) {
         const { data: installs } = await supabase.rpc('get_topic_install_count' as never, { p_topic_id: topicData.id } as never);
-        setInstallCount(Number(installs || 0));
+        if (!cancelled) setInstallCount(Number(installs || 0));
       }
     };
-
-    fetchStats();
-
-    // Listen for install prompt
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-    };
-
-    window.addEventListener('beforeinstallprompt', handler);
-    return () => window.removeEventListener('beforeinstallprompt', handler);
+    void fetchStats();
+    return () => { cancelled = true; };
   }, [topicSlug]);
 
-  // Calculate if should show based on stories scrolled
   const targetStoryCount = STORIES_BEFORE_FIRST + (appearances * STORIES_BETWEEN);
-  const shouldShow = !dismissed && 
-    storiesScrolledPast >= targetStoryCount && 
-    appearances < MAX_APPEARANCES &&
-    (deferredPrompt || isIOS);
+  const eligible = loadedSlug === topicSlug && !dismissed && !isInstalled &&
+    !hasAcceptedInstall && dismissCount < 3 && (canPromptNatively || isIOS);
+  const shouldShow = eligible && (visible ||
+    (storiesScrolledPast >= targetStoryCount && appearances < MAX_APPEARANCES));
 
-  // Track appearance
   useEffect(() => {
-    if (shouldShow && storiesScrolledPast === targetStoryCount) {
-      const newAppearances = appearances + 1;
-      setAppearances(newAppearances);
-      localStorage.setItem(`a2hs-appearances-${topicSlug}`, newAppearances.toString());
-    }
+    if (!shouldShow || appearanceTracked.current || storiesScrolledPast < targetStoryCount) return;
+    appearanceTracked.current = true;
+    setVisible(true);
+    const next = appearances + 1;
+    setAppearances(next);
+    try { localStorage.setItem(`a2hs-appearances-${topicSlug}`, String(next)); } catch { /* Storage may be unavailable. */ }
   }, [shouldShow, storiesScrolledPast, targetStoryCount, appearances, topicSlug]);
 
-  const handleDismiss = async () => {
+  const handleDismiss = () => {
     setDismissed(true);
-    
-    const currentCount = parseInt(localStorage.getItem(`a2hs-dismiss-count-${topicSlug}`) || '0');
-    localStorage.setItem(`a2hs-dismiss-count-${topicSlug}`, (currentCount + 1).toString());
-
-    // Track dismissal
-    const visitorId = localStorage.getItem('visitor_id') || `visitor_${Date.now()}_${Math.random()}`;
-    if (!localStorage.getItem('visitor_id')) {
-      localStorage.setItem('visitor_id', visitorId);
-    }
-
-    try {
-      const { data: topicData } = await supabase
-        .from('topics')
-        .select('id')
-        .eq('slug', topicSlug)
-        .single();
-
-      if (topicData?.id) {
-        await supabase.functions.invoke('track-engagement-metric', {
-          body: {
-            topicId: topicData.id,
-            visitorId,
-            metricType: 'pwa_dismissed',
-            userAgent: navigator.userAgent,
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Failed to track dismissal:', error);
-    }
-
-    // Reset for next appearance
-    setTimeout(() => setDismissed(false), 100);
+    recordDismiss();
   };
 
   const handleInstallClick = async () => {
-    const visitorId = localStorage.getItem('visitor_id') || `visitor_${Date.now()}_${Math.random()}`;
-    if (!localStorage.getItem('visitor_id')) {
-      localStorage.setItem('visitor_id', visitorId);
-    }
-
-    try {
-      const { data: topicData } = await supabase
-        .from('topics')
-        .select('id')
-        .eq('slug', topicSlug)
-        .single();
-
-      if (topicData?.id) {
-        await supabase.functions.invoke('track-engagement-metric', {
-          body: {
-            topicId: topicData.id,
-            visitorId,
-            metricType: 'pwa_install_clicked',
-            userAgent: navigator.userAgent,
-          }
-        });
-      }
-
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-
-        if (outcome === 'accepted' && topicData?.id) {
-          await supabase.functions.invoke('track-engagement-metric', {
-            body: {
-              topicId: topicData.id,
-              visitorId,
-              metricType: 'pwa_installed',
-              userAgent: navigator.userAgent,
-            }
-          });
-        }
-      }
-    } catch (error) {
-      console.error('Error tracking PWA install:', error);
-    }
-
-    setDeferredPrompt(null);
+    await promptInstall();
+    // A native cancellation is already counted once by the shared hook.
     setDismissed(true);
-    localStorage.setItem(`a2hs-dismiss-count-${topicSlug}`, '3');
   };
 
-  const handleIOSClick = async () => {
+  const handleIOSClick = () => {
     setShowIOSModal(true);
-
-    const visitorId = localStorage.getItem('visitor_id') || `visitor_${Date.now()}_${Math.random()}`;
-    if (!localStorage.getItem('visitor_id')) {
-      localStorage.setItem('visitor_id', visitorId);
-    }
-
-    try {
-      const { data: topicData } = await supabase
-        .from('topics')
-        .select('id')
-        .eq('slug', topicSlug)
-        .single();
-
-      if (topicData?.id) {
-        await supabase.functions.invoke('track-engagement-metric', {
-          body: {
-            topicId: topicData.id,
-            visitorId,
-            metricType: 'pwa_ios_instructions_viewed',
-            userAgent: navigator.userAgent,
-          }
-        });
-      }
-    } catch (error) {
-      console.error('Failed to track iOS view:', error);
-    }
+    recordIOSInstructionsViewed();
   };
 
   if (!shouldShow) return null;
@@ -259,7 +136,7 @@ export const InlinePWACard = ({
               <Plus className="w-4 h-4 mr-1" />
               Add
             </Button>
-          ) : deferredPrompt ? (
+          ) : canPromptNatively ? (
             <Button
               onClick={handleInstallClick}
               size="sm"

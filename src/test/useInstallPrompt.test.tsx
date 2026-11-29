@@ -1,0 +1,211 @@
+import { act, cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useInstallPrompt } from '@/hooks/useInstallPrompt';
+import {
+  bootstrapInstallPrompt, INSTALL_PROMPT_BOOTSTRAP, installDismissKey,
+  installedDisplayMode, readInstallDismiss, startInstallTracking,
+  type InstallOutcome, type NativeInstallEvent,
+} from '@/lib/installPrompt';
+import { InlinePWACard } from '@/components/onboarding/InlinePWACard';
+import { render } from '@testing-library/react';
+
+const mocks = vi.hoisted(() => ({
+  canTrack: vi.fn(() => true),
+  invoke: vi.fn(async (_name: string, _options: { body: { metricType: string } }) => ({ error: null })),
+  single: vi.fn(async () => ({ data: { id: 'feed-id' } })),
+}));
+vi.mock('@/lib/visitorIdentity', () => ({
+  canTrackReader: mocks.canTrack,
+  getVisitorId: () => 'zztest_install',
+  onReaderTrackable: (callback: () => void) => { callback(); return () => {}; },
+}));
+vi.mock('@/integrations/supabase/client', () => ({
+  supabase: {
+    from: () => ({ select: () => ({ eq: () => ({ single: mocks.single }) }) }),
+    functions: { invoke: mocks.invoke },
+    rpc: async () => ({ data: 0 }),
+  },
+}));
+
+function device(userAgent: string, platform = 'Linux armv8l', touches = 0) {
+  Object.defineProperty(navigator, 'userAgent', { configurable: true, value: userAgent });
+  Object.defineProperty(navigator, 'platform', { configurable: true, value: platform });
+  Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: touches });
+  Object.defineProperty(navigator, 'standalone', { configurable: true, value: false });
+}
+const android = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36';
+function installEvent(outcome: InstallOutcome = 'accepted') {
+  const event = new Event('beforeinstallprompt', { cancelable: true }) as NativeInstallEvent;
+  event.prompt = vi.fn(async () => {});
+  event.userChoice = Promise.resolve({ outcome });
+  act(() => { window.dispatchEvent(event); });
+  return event;
+}
+
+beforeEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  mocks.canTrack.mockReturnValue(true);
+  localStorage.clear();
+  device(android);
+  bootstrapInstallPrompt();
+  const store = window.__curatrInstall;
+  if (store) Object.assign(store, { event: null, installed: false, prompting: false, installingSlug: null, installs: [] });
+});
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+describe('shared install platform detection', () => {
+  it.each([
+    ['iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 'iPhone', 1, 'ios'],
+    ['iPad as Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) Safari/605.1.15', 'MacIntel', 5, 'ios'],
+    ['Android Chrome', android, 'Linux armv8l', 5, 'android-native'],
+    ['Instagram', `${android} Instagram 350.0`, 'Linux armv8l', 5, 'in-app'],
+    ['Facebook', `${android} [FBAN/FB4A;FBAV/480]`, 'Linux armv8l', 5, 'in-app'],
+    ['LinkedIn', `${android} LinkedInApp`, 'Linux armv8l', 5, 'in-app'],
+    ['desktop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0', 'Win32', 0, 'desktop'],
+    ['Android Firefox', 'Mozilla/5.0 (Android 14; Mobile; rv:132.0) Firefox/132.0', 'Linux armv8l', 5, 'unsupported'],
+  ])('detects %s', (_name, ua, platform, touches, expected) => {
+    device(ua, platform, touches);
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    expect(result.current.platform).toBe(expected);
+  });
+
+  it('does not offer native installation in an in-app browser', () => {
+    device(`${android} Instagram 350.0`);
+    installEvent();
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    expect(result.current.canPromptNatively).toBe(false);
+  });
+});
+
+describe('early event capture and actual installation', () => {
+  it('executes the head bootstrap safely and retains the event before any hook mounts', () => {
+    expect(() => window.eval(INSTALL_PROMPT_BOOTSTRAP)).not.toThrow();
+    const first = installEvent();
+    const second = installEvent();
+    expect(first.defaultPrevented).toBe(true);
+    expect(second.defaultPrevented).toBe(true);
+    expect(window.__curatrInstall?.event).toBe(first);
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    expect(result.current.canPromptNatively).toBe(true);
+  });
+
+  it('counts acceptance separately from appinstalled, records one actual install and clears the event', async () => {
+    const stop = startInstallTracking();
+    const event = installEvent();
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    await act(async () => { expect(await result.current.promptInstall()).toBe('accepted'); });
+    expect(event.prompt).toHaveBeenCalledTimes(1);
+    expect(result.current.hasAcceptedInstall).toBe(true);
+    expect(result.current.isInstalled).toBe(false);
+    expect(result.current.dismissCount).toBe(0);
+    expect(mocks.invoke.mock.calls.some(call => call[1].body.metricType === 'pwa_installed')).toBe(false);
+    act(() => {
+      window.dispatchEvent(new Event('appinstalled'));
+      window.dispatchEvent(new Event('appinstalled'));
+    });
+    expect(result.current.isInstalled).toBe(true);
+    expect(result.current.canPromptNatively).toBe(false);
+    expect(window.__curatrInstall?.event).toBeNull();
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledTimes(2));
+    expect(mocks.invoke.mock.calls.map(call => call[1].body.metricType))
+      .toEqual(['pwa_install_clicked', 'pwa_installed']);
+    stop();
+  });
+
+  it('uses the same first-party gate for all install metrics', async () => {
+    mocks.canTrack.mockReturnValue(false);
+    installEvent('dismissed');
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    await act(async () => { await result.current.promptInstall(); result.current.recordIOSInstructionsViewed(); });
+    expect(result.current.dismissCount).toBe(1);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('shared per-feed dismissals', () => {
+  it('native cancellation counts once, never marks an install or sets three dismissals', async () => {
+    installEvent('dismissed');
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    await act(async () => { expect(await result.current.promptInstall()).toBe('dismissed'); });
+    expect(result.current.dismissCount).toBe(1);
+    expect(result.current.lastDismissed).toEqual(expect.any(Number));
+    expect(result.current.hasAcceptedInstall).toBe(false);
+    expect(result.current.isInstalled).toBe(false);
+  });
+
+  it('shares the count/time between surfaces on a feed, but not other feeds', () => {
+    const first = renderHook(() => useInstallPrompt('test'));
+    const second = renderHook(() => useInstallPrompt('test'));
+    const other = renderHook(() => useInstallPrompt('other'));
+    act(() => { first.result.current.recordDismiss(); first.result.current.recordDismiss(); });
+    expect(second.result.current.dismissCount).toBe(2);
+    expect(second.result.current.lastDismissed).toBe(first.result.current.lastDismissed);
+    expect(other.result.current.dismissCount).toBe(0);
+    expect(JSON.parse(localStorage.getItem(installDismissKey('test')) || '{}'))
+      .toEqual({ count: 2, lastDismissed: first.result.current.lastDismissed, accepted: false });
+    expect(localStorage.getItem('a2hs-dismiss-count-test')).toBeNull();
+  });
+
+  it('preserves existing dismissal counts and timestamps when migrating to one key', () => {
+    localStorage.setItem('a2hs-dismiss-count-test', '3');
+    localStorage.setItem('a2hs-dismissed-test', '1795946400000');
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    expect(result.current.dismissCount).toBe(3);
+    expect(result.current.lastDismissed).toBe(1795946400000);
+    act(() => result.current.recordDismiss());
+    expect(readInstallDismiss('test').count).toBe(4);
+  });
+
+  it('ignores corrupt dismissal storage', () => {
+    localStorage.setItem(installDismissKey('test'), '{bad');
+    expect(readInstallDismiss('test')).toEqual({ count: 0, lastDismissed: null, accepted: false });
+  });
+});
+
+describe('installed state', () => {
+  it.each([[true, false, true], [false, true, true], [false, false, false]])
+    ('combines display mode %s and navigator standalone %s', (mode, standalone, expected) => {
+      expect(installedDisplayMode(mode, standalone)).toBe(expected);
+    });
+  it('recognises iOS navigator.standalone', () => {
+    Object.defineProperty(navigator, 'standalone', { configurable: true, value: true });
+    installEvent();
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    expect(result.current.isInstalled).toBe(true);
+    expect(result.current.canPromptNatively).toBe(false);
+  });
+  it('recognises standalone display mode', () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList);
+    const { result } = renderHook(() => useInstallPrompt('test'));
+    expect(result.current.isInstalled).toBe(true);
+  });
+});
+
+describe('inline appearance accounting', () => {
+  it('keeps a dismissed card hidden instead of bringing it back after 100ms', () => {
+    vi.useFakeTimers();
+    installEvent();
+    const page = render(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={6} />);
+    fireEvent.click(page.getByRole('button', { name: 'Dismiss' }));
+    act(() => { vi.advanceTimersByTime(1000); });
+    page.rerender(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={50} />);
+    expect(page.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(readInstallDismiss('test').count).toBe(1);
+    expect(localStorage.getItem('a2hs-appearances-test')).toBe('1');
+  });
+  it('keeps native cancellation to one dismissal without permanent hiding', async () => {
+    installEvent('dismissed');
+    const page = render(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={6} />);
+    await act(async () => { fireEvent.click(page.getByRole('button', { name: 'Add' })); });
+    expect(readInstallDismiss('test')).toEqual({ count: 1, lastDismissed: expect.any(Number), accepted: false });
+    expect(page.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+  });
+  it('counts a skipped scroll threshold once, not again on further scrolling', () => {
+    installEvent();
+    const page = render(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={6} />);
+    expect(localStorage.getItem('a2hs-appearances-test')).toBe('1');
+    page.rerender(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={50} />);
+    expect(localStorage.getItem('a2hs-appearances-test')).toBe('1');
+  });
+});
