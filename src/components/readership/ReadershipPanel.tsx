@@ -17,6 +17,7 @@ interface Readership {
   feed?: FeedEngagement | null | undefined;
   dropoff?: Dropoff | null | undefined;
   feed_signal?: FeedSignal | null | undefined;
+  home_screens?: { total: number; week: number; shown: number; clicked: number } | null | undefined;
 }
 
 const fmt = (n: number) => n.toLocaleString("en-GB");
@@ -65,6 +66,7 @@ export const ReadershipPanel = ({ topicId, topicSlug }: { topicId: string; topic
         returning={Number(data.returning_week) || 0}
         stories={data.stories ?? []}
         sent={data.sent}
+        homeScreens={data.home_screens}
         storyHref={storyHref}
       />
 

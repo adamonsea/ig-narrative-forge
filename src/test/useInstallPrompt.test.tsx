@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import {
   bootstrapInstallPrompt, INSTALL_PROMPT_BOOTSTRAP, installDismissKey,
-  installedDisplayMode, readInstallDismiss, startInstallTracking,
+  installedDisplayMode, installedLaunchMode, installLaunchKey, readInstallDismiss, startInstallTracking,
   type InstallOutcome, type NativeInstallEvent,
   installVisitKey, installSessionKey, installSession, saveInstallSession, installAfterSignup, recordInstallStory,
 } from '@/lib/installPrompt';
@@ -12,7 +12,7 @@ import { render } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => ({
   canTrack: vi.fn(() => true),
-  invoke: vi.fn(async (_name: string, _options: { body: { metricType: string } }) => ({ error: null })),
+  invoke: vi.fn(async (_name: string, _options: { body: { metricType: string; topicId: string } }) => ({ error: null })),
   single: vi.fn(async () => ({ data: { id: 'feed-id' } })),
 }));
 vi.mock('@/lib/visitorIdentity', () => ({
@@ -52,9 +52,9 @@ beforeEach(() => {
   device(android);
   bootstrapInstallPrompt();
   const store = window.__curatrInstall;
-  if (store) Object.assign(store, { event: null, installed: false, prompting: false, installingSlug: null, installs: [] });
+  if (store) Object.assign(store, { event: null, installed: false, prompting: false, installingSlug: null, installingTopicId: null, installs: [] });
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.useRealTimers(); window.history.replaceState({}, '', '/'); });
 
 describe('shared install platform detection', () => {
   it.each([
@@ -181,6 +181,46 @@ describe('installed state', () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList);
     const { result } = renderHook(() => useInstallPrompt('test'));
     expect(result.current.isInstalled).toBe(true);
+  });
+});
+
+describe('installed app launches', () => {
+  it('recognises every installed launch signal without changing ordinary display-mode detection', () => {
+    expect(installedLaunchMode(false, false, '?source=pwa')).toBe(true);
+    expect(installedLaunchMode(true, false, '')).toBe(true);
+    expect(installedLaunchMode(false, true, '')).toBe(true);
+    expect(installedLaunchMode(false, false, '?source=email')).toBe(false);
+    expect(installedDisplayMode(false, false)).toBe(false);
+  });
+
+  it('records one launch per device and feed across hooks and remounts, using the feed ID directly', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList);
+    const first = renderHook(() => useInstallPrompt('renamed-feed', 'feed-id'));
+    const second = renderHook(() => useInstallPrompt('renamed-feed', 'feed-id'));
+    first.unmount();
+    renderHook(() => useInstallPrompt('renamed-feed', 'feed-id'));
+    expect(localStorage.getItem(installLaunchKey('feed-id'))).toBe('1');
+    await waitFor(() => expect(mocks.invoke.mock.calls.filter(call => call[1].body.metricType === 'pwa_launch')).toHaveLength(1));
+    expect(mocks.invoke.mock.calls.find(call => call[1].body.metricType === 'pwa_launch')?.[1].body.topicId).toBe('feed-id');
+    expect(mocks.single).not.toHaveBeenCalled();
+    second.unmount();
+  });
+
+  it('records a manifest source launch once without changing the install card installed state', async () => {
+    window.history.replaceState({}, '', '/@renamed-feed?source=pwa');
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList);
+    const hook = renderHook(() => useInstallPrompt('renamed-feed', 'feed-id'));
+    expect(hook.result.current.isInstalled).toBe(false);
+    hook.rerender();
+    await waitFor(() => expect(mocks.invoke.mock.calls.filter(call => call[1].body.metricType === 'pwa_launch')).toHaveLength(1));
+  });
+
+  it('does not record a launch when persistent storage is unavailable', async () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList);
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
+    renderHook(() => useInstallPrompt('test', 'feed-id'));
+    await act(async () => {});
+    expect(mocks.invoke.mock.calls.filter(call => call[1].body.metricType === 'pwa_launch')).toHaveLength(0);
   });
 });
 

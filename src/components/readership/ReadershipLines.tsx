@@ -44,14 +44,15 @@ export interface ReadershipLinesProps {
   returning: number;
   stories: EngagementStory[];
   sent: SentToSources | null | undefined;
+  homeScreens?: { total: number; week: number; shown: number; clicked: number } | null | undefined;
   storyHref?: ((id: string) => string | undefined) | undefined;
 }
 
 /**
- * Readership in three lines: readers this week (and how many came back), best stories, sent to sources.
+ * Readers this week (and how many came back), best stories, sent to sources and home screens.
  * Every figure comes from get_topic_readership (the one reader definition). Shown on /design.
  */
-export function ReadershipLines({ readers, returning, stories, sent, storyHref }: ReadershipLinesProps) {
+export function ReadershipLines({ readers, returning, stories, sent, homeScreens, storyHref }: ReadershipLinesProps) {
   const [open, setOpen] = useState<EngagementStory | null>(null);
   const best = bestStories(stories);
   const total = sentTotal(sent);
@@ -105,6 +106,24 @@ export function ReadershipLines({ readers, returning, stories, sent, storyHref }
           {split && <InfoHint label="Where readers went">{split}</InfoHint>}
         </p>
       </section>
+
+      {homeScreens && (
+        <section aria-label="On home screens">
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <Count value={Number(homeScreens.total) || 0} className="text-2xl font-semibold leading-none" />
+            <span className="text-base">on home screens</span>
+            <InfoHint label="Home screen funnel">
+              {Number(homeScreens.shown) || 0} shown · {Number(homeScreens.clicked) || 0} tapped Add · {Number(homeScreens.total) || 0} installed
+            </InfoHint>
+          </p>
+          {Number(homeScreens.week) > 0 && (
+            <p className="mt-3 flex items-center gap-2 text-base font-medium text-pop settle-in">
+              <span className="h-2 w-2 rounded-full bg-pop" aria-hidden="true" />
+              +<Count value={Number(homeScreens.week)} /> this week
+            </p>
+          )}
+        </section>
+      )}
 
       <StoryDetailDrawer story={open} onClose={() => setOpen(null)} href={open ? storyHref?.(open.id) : undefined} />
     </div>

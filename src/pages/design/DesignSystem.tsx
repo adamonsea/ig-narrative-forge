@@ -424,9 +424,9 @@ export default function DesignSystem() {
           </Block>
 
           <Block id="readership" title="Readership">
-            <Spec name="Three lines · readers and came back, best stories (tap for the story drawer), sent to sources">
+            <Spec name="Readers and came back, best stories (tap for the story drawer), sent to sources, home screens">
               <div className="max-w-xl">
-                <ReadershipLines readers={18} returning={5} stories={SAMPLE_STORIES} sent={{ stories: 11, tickets: 3, details: 2, calendar: 4 }} />
+                <ReadershipLines readers={18} returning={5} stories={SAMPLE_STORIES} sent={{ stories: 11, tickets: 3, details: 2, calendar: 4 }} homeScreens={{ total: 54, week: 6, shown: 81, clicked: 60 }} />
               </div>
             </Spec>
             <Spec name="Empty · no readers yet">

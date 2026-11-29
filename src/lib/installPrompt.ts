@@ -11,7 +11,8 @@ interface InstallStore {
   installed: boolean;
   prompting: boolean;
   installingSlug: string | null;
-  installs: string[];
+  installingTopicId: string | null;
+  installs: { slug: string; topicId?: string | undefined }[];
 }
 declare global {
   interface Window { __curatrInstall?: InstallStore }
@@ -21,7 +22,7 @@ declare global {
 export function bootstrapInstallPrompt(): void {
   if (typeof window === 'undefined' || window.__curatrInstall) return;
   const store: InstallStore = {
-    event: null, installed: false, prompting: false, installingSlug: null, installs: [],
+    event: null, installed: false, prompting: false, installingSlug: null, installingTopicId: null, installs: [],
   };
   window.__curatrInstall = store;
   window.addEventListener('beforeinstallprompt', (event) => {
@@ -32,10 +33,12 @@ export function bootstrapInstallPrompt(): void {
   window.addEventListener('appinstalled', () => {
     const path = window.location.pathname;
     const slug = store.installingSlug ?? (path.match(/^\/@([^/]+)/)?.[1] ?? path.match(/^\/feed\/([^/]+)/)?.[1]);
-    if (!store.installed && slug) store.installs.push(decodeURIComponent(slug));
+    if (!store.installed && slug) store.installs.push({ slug: decodeURIComponent(slug), topicId: store.installingTopicId ?? undefined });
     store.installed = true;
     store.event = null;
     store.prompting = false;
+    store.installingSlug = null;
+    store.installingTopicId = null;
     window.dispatchEvent(new Event('curatr-install-change'));
   });
 }
@@ -52,6 +55,9 @@ export function detectInstallPlatform(userAgent: string, platform: string, maxTo
 
 export function installedDisplayMode(standaloneMode: boolean, navigatorStandalone: unknown): boolean {
   return standaloneMode || navigatorStandalone === true;
+}
+export function installedLaunchMode(standaloneMode: boolean, navigatorStandalone: unknown, search: string): boolean {
+  return installedDisplayMode(standaloneMode, navigatorStandalone) || new URLSearchParams(search).get('source') === 'pwa';
 }
 
 export interface InstallDismissState { count: number; lastDismissed: number | null; accepted: boolean }
@@ -78,21 +84,38 @@ export function saveInstallDismiss(slug: string, state: InstallDismissState): vo
   window.dispatchEvent(new Event('curatr-install-change'));
 }
 
-type InstallMetric = 'pwa_shown' | 'pwa_install_clicked' | 'pwa_installed' | 'pwa_dismissed' | 'pwa_ios_instructions_viewed';
-export function recordInstallMetric(slug: string, metricType: InstallMetric): void {
+type InstallMetric = 'pwa_shown' | 'pwa_install_clicked' | 'pwa_installed' | 'pwa_dismissed' | 'pwa_ios_instructions_viewed' | 'pwa_launch';
+export function recordInstallMetric(slug: string, metricType: InstallMetric, topicId?: string): void {
   onReaderTrackable(() => {
     void (async () => {
       if (!canTrackReader()) return;
       const visitorId = getVisitorId();
       const { supabase } = await import('@/integrations/supabase/client');
       if (!canTrackReader()) return;
-      const { data } = await supabase.from('topics').select('id').eq('slug', slug).single();
-      if (!data?.id || !canTrackReader()) return;
+      let resolvedTopicId = topicId;
+      if (!resolvedTopicId) {
+        const { data } = await supabase.from('topics').select('id').eq('slug', slug).single();
+        resolvedTopicId = data?.id;
+      }
+      if (!resolvedTopicId || !canTrackReader()) return;
       await supabase.functions.invoke('track-engagement-metric', {
-        body: { topicId: data.id, visitorId, metricType, userAgent: navigator.userAgent },
+        body: { topicId: resolvedTopicId, visitorId, metricType, userAgent: navigator.userAgent },
       });
     })().catch(() => { /* Tracking must never interrupt installation. */ });
   });
+}
+
+export const installLaunchKey = (feedId: string): string => `a2hs-launched-${feedId}`;
+/** Claims the one launch for this device and feed before any asynchronous tracking begins. */
+export function claimInstallLaunch(slug: string, topicId: string | undefined, launched: boolean): boolean {
+  if (!launched || typeof window === 'undefined') return false;
+  try {
+    const key = installLaunchKey(topicId || slug);
+    if (localStorage.getItem(key)) return false;
+    localStorage.setItem(key, '1');
+  } catch { return false; }
+  recordInstallMetric(slug, 'pwa_launch', topicId);
+  return true;
 }
 
 // Root-level consumer also records installs made through the browser's own install menu.
@@ -101,9 +124,9 @@ export function startInstallTracking(): () => void {
   const flush = () => {
     const store = window.__curatrInstall;
     if (!store) return;
-    for (const slug of store.installs.splice(0)) {
-      saveInstallDismiss(slug, { ...readInstallDismiss(slug), accepted: true });
-      recordInstallMetric(slug, 'pwa_installed');
+    for (const install of store.installs.splice(0)) {
+      saveInstallDismiss(install.slug, { ...readInstallDismiss(install.slug), accepted: true });
+      recordInstallMetric(install.slug, 'pwa_installed', install.topicId);
     }
   };
   window.addEventListener('curatr-install-change', flush);

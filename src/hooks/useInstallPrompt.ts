@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  bootstrapInstallPrompt, detectInstallPlatform, installedDisplayMode,
-  readInstallDismiss, recordInstallMetric, saveInstallDismiss,
+  bootstrapInstallPrompt, detectInstallPlatform, installedDisplayMode, installedLaunchMode,
+  readInstallDismiss, recordInstallMetric, saveInstallDismiss, claimInstallLaunch,
   type InstallPlatform, type InstallOutcome,
   installVisitKey, installCalendarDay, installSession, saveInstallSession,
   installAllowed, installCardEligible, otherReaderPromptOpen,
@@ -19,8 +19,10 @@ export function useInstallPrompt(topicSlug: string, topicId?: string) {
     const mode = window.matchMedia('(display-mode: standalone)');
     const detected = detectInstallPlatform(navigator.userAgent, navigator.platform, navigator.maxTouchPoints);
     const update = () => {
-      const installed = installedDisplayMode(mode.matches, (navigator as Navigator & { standalone?: boolean }).standalone)
+      const navigatorStandalone = (navigator as Navigator & { standalone?: boolean }).standalone;
+      const installed = installedDisplayMode(mode.matches, navigatorStandalone)
         || window.__curatrInstall?.installed === true;
+      claimInstallLaunch(topicSlug, topicId, installedLaunchMode(mode.matches, navigatorStandalone, window.location.search));
       setPlatform(detected);
       setIsInstalled(installed);
       setCanPromptNatively(!installed && (detected === 'android-native' || detected === 'desktop')
@@ -67,8 +69,8 @@ export function useInstallPrompt(topicSlug: string, topicId?: string) {
   const recordDismiss = useCallback(() => {
     const state = readInstallDismiss(topicSlug);
     saveInstallDismiss(topicSlug, { ...state, count: state.count + 1, lastDismissed: Date.now() });
-    recordInstallMetric(topicSlug, 'pwa_dismissed');
-  }, [topicSlug]);
+    recordInstallMetric(topicSlug, 'pwa_dismissed', topicId);
+  }, [topicSlug, topicId]);
 
   const promptInstall = useCallback(async (): Promise<InstallOutcome> => {
     const store = window.__curatrInstall;
@@ -77,8 +79,9 @@ export function useInstallPrompt(topicSlug: string, topicId?: string) {
     store.event = null;
     store.prompting = true;
     store.installingSlug = topicSlug;
+    store.installingTopicId = topicId ?? null;
     window.dispatchEvent(new Event('curatr-install-change'));
-    recordInstallMetric(topicSlug, 'pwa_install_clicked');
+    recordInstallMetric(topicSlug, 'pwa_install_clicked', topicId);
     try {
       // Do not await any tracking/network calls before using the click's activation.
       await event.prompt();
@@ -87,23 +90,25 @@ export function useInstallPrompt(topicSlug: string, topicId?: string) {
         saveInstallDismiss(topicSlug, { ...readInstallDismiss(topicSlug), accepted: true });
       } else {
         store.installingSlug = null;
+        store.installingTopicId = null;
         recordDismiss();
       }
       return outcome;
     } catch {
       store.installingSlug = null;
+      store.installingTopicId = null;
       recordDismiss();
       return 'dismissed';
     } finally {
       store.prompting = false;
       window.dispatchEvent(new Event('curatr-install-change'));
     }
-  }, [canPromptNatively, topicSlug, recordDismiss]);
+  }, [canPromptNatively, topicSlug, topicId, recordDismiss]);
 
   const recordIOSInstructionsViewed = useCallback(() => {
-    recordInstallMetric(topicSlug, 'pwa_install_clicked');
-    recordInstallMetric(topicSlug, 'pwa_ios_instructions_viewed');
-  }, [topicSlug]);
+    recordInstallMetric(topicSlug, 'pwa_install_clicked', topicId);
+    recordInstallMetric(topicSlug, 'pwa_ios_instructions_viewed', topicId);
+  }, [topicSlug, topicId]);
 
   const rules = { platform, installed: isInstalled, accepted: dismissState.accepted,
     dismissCount: dismissState.count, lastDismissed: dismissState.lastDismissed, now: Date.now(),
@@ -113,9 +118,9 @@ export function useInstallPrompt(topicSlug: string, topicId?: string) {
     const session = installSession(topicSlug);
     if (session.shown) return false;
     saveInstallSession(topicSlug, { ...session, shown: true, postSignup: false });
-    recordInstallMetric(topicSlug, 'pwa_shown');
+    recordInstallMetric(topicSlug, 'pwa_shown', topicId);
     return true;
-  }, [topicSlug]);
+  }, [topicSlug, topicId]);
   return {
     cardEligible: installCardEligible(rules), installAllowed: installAllowed(rules),
     browserLinkAllowed: platform === 'in-app' && installAllowed({ ...rules, platform: 'ios' }),

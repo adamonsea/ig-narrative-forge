@@ -8329,6 +8329,7 @@ export type Database = {
         Args: { p_topic_id: string }
         Returns: boolean
       }
+      topic_home_screen_stats: { Args: { p_topic_id: string }; Returns: Json }
       topic_reader_events: {
         Args: { p_topic_id: string }
         Returns: {
