@@ -11,24 +11,43 @@ vi.mock('@/lib/shareMeta', () => ({
 }));
 const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 302 302"><rect width="302" height="302" fill="#58ffbc"/></svg>';
 afterEach(() => vi.unstubAllGlobals());
+/** Minimal RGBA PNG decoder (undoes row filters) for pixel checks. */
+function decodeRgba(png: Uint8Array, size: number): Uint8Array {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  const chunks: Buffer[] = [];
+  for (let offset = 8; offset < png.length;) {
+    const length = view.getUint32(offset);
+    if (new TextDecoder().decode(png.subarray(offset + 4, offset + 8)) === 'IDAT') chunks.push(Buffer.from(png.subarray(offset + 8, offset + 8 + length)));
+    offset += length + 12;
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = size * 4, out = new Uint8Array(stride * size);
+  for (let y = 0; y < size; y++) {
+    const f = raw[y * (stride + 1)]!;
+    for (let x = 0; x < stride; x++) {
+      const v = raw[y * (stride + 1) + 1 + x]!;
+      const a = x >= 4 ? out[y * stride + x - 4]! : 0, b = y ? out[(y - 1) * stride + x]! : 0, c = x >= 4 && y ? out[(y - 1) * stride + x - 4]! : 0;
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      const pred = f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : f === 4 ? (pa <= pb && pa <= pc ? a : pb <= pc ? b : c) : 0;
+      out[y * stride + x] = (v + pred) & 255;
+    }
+  }
+  return out;
+}
+
 
 describe('real install image formats and sizes', () => {
   it.each([192, 512] as const)('pads the maskable %s icon with an opaque feed background', async size => {
     const png = await renderInstallIcon(new TextEncoder().encode(svg), 'image/svg+xml', size, '#123456');
-    const { PhotonImage } = await import('@cf-wasm/photon/node');
-    const image = PhotonImage.new_from_byteslice(png);
-    try {
-      const pixels = image.get_raw_pixels();
-      expect(Array.from(pixels.subarray(0, 4))).toEqual([18, 52, 86, 255]);
-      const center = ((size / 2) * size + size / 2) * 4;
-      expect(Array.from(pixels.subarray(center, center + 4))).toEqual([88, 255, 188, 255]);
-      const edge = (Math.floor(size * 0.2) * size + Math.floor(size / 2)) * 4;
-      expect(Array.from(pixels.subarray(edge, edge + 4))).toEqual([18, 52, 86, 255]);
-    } finally { image.free(); }
+    const pixels = decodeRgba(png, size);
+    expect(Array.from(pixels.subarray(0, 4))).toEqual([18, 52, 86, 255]);
+    const center = ((size / 2) * size + size / 2) * 4;
+    expect(Array.from(pixels.subarray(center, center + 4))).toEqual([88, 255, 188, 255]);
+    const edge = (Math.floor(size * 0.2) * size + Math.floor(size / 2)) * 4;
+    expect(Array.from(pixels.subarray(edge, edge + 4))).toEqual([18, 52, 86, 255]);
   });
   it.each([
     ['image/png', 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAX0lEQVR4nO3PQQ0AIBDAMMC/50MEj4ZkVbDtWX87OuBVA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA9oFUoUBf3Xr7AgAAAAASUVORK5CYII='],
-    ['image/webp', 'UklGRlYAAABXRUJQVlA4IEoAAAAQBACdASpAAEAAPm02mEkkIyKhIggAgA2JaQB2APwAACBupqAK8QtyAAD+8JtD//5BcsLrka///ID/kB/yA//j3xbjo8cQgAAAAA=='],
     ['image/jpeg', '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABAAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDi6KKK+ZP3EKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooA//Z'],
   ])('preserves visible artwork while converting %s to PNG', async (mime, encoded) => {
     const png = await renderInstallIcon(new Uint8Array(Buffer.from(encoded, 'base64')), mime, 192);

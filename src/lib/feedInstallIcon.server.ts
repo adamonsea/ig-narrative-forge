@@ -56,21 +56,10 @@ export async function renderInstallIcon(bytes: Uint8Array, mime: string, size: 1
     if (/<!DOCTYPE|<!ENTITY|(?:href\s*=\s*["'](?:https?:|\/\/|file:))|url\(\s*["']?https?:/i.test(text)) throw new Error('Unsupported icon');
     svg = text.replace(/<svg\b([^>]*)>/i, (_tag, attributes: string) =>
       `<svg${attributes.replace(/\s(?:width|height)\s*=\s*["'][^"']*["']/gi, '')} width="${size}" height="${size}">`);
-  } else if (['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime)) {
+  } else if (['image/png', 'image/jpeg', 'image/gif'].includes(mime)) {
     const dimensions = rasterInstallDimensions(bytes, mime);
     if (!dimensions || dimensions.some(d => d < 1 || d > 2048)) throw new Error('Unsupported icon size');
-    const { PhotonImage, initPhoton, resize, SamplingFilter } = import.meta.env.PROD
-      ? await import('@cf-wasm/photon/workerd')
-      : await import('@cf-wasm/photon/node');
-    await initPhoton.ensure();
-    const input = PhotonImage.new_from_byteslice(bytes);
-    let png: Uint8Array;
-    try {
-      const ratio = Math.min(size / input.get_width(), size / input.get_height());
-      const output = resize(input, Math.max(1, Math.round(input.get_width() * ratio)), Math.max(1, Math.round(input.get_height() * ratio)), SamplingFilter.Lanczos3);
-      try { png = output.get_bytes().slice(); } finally { output.free(); }
-    } finally { input.free(); }
-    svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}"><image width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" xlink:href="data:image/png;base64,${base64(png)}"/></svg>`;
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}"><image width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" xlink:href="data:${mime};base64,${base64(bytes)}"/></svg>`;
   } else throw new Error('Unsupported icon');
   if (maskBackground) {
     if (!/^#[0-9a-f]{6}$/i.test(maskBackground)) throw new Error('Invalid background');
