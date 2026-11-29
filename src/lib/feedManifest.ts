@@ -57,7 +57,7 @@ export function buildFeedManifest(feed: FeedInstallBranding, origin: string) {
   const colours = feedInstallColours(feed);
   return {
     name: feed.name,
-    short_name: Array.from(feed.name).slice(0, 12).join('').trim(),
+    short_name: feedShortName(feed.name),
     // Stable even when either the feed's display name or handle changes.
     id: `/pwa/feed/${feed.id}`,
     start_url: new URL(`${path}?source=pwa`, origin).href,
@@ -71,9 +71,22 @@ export function buildFeedManifest(feed: FeedInstallBranding, origin: string) {
       const icon = feed.icon192 || feed.icon512 || feed.iconUrl
         ? { src: new URL(feedPath(feed.slug, `/install-icon-${size}.png`), origin).href, type: 'image/png' }
         : curatrInstallIcon(origin, size);
-      return (['any', 'maskable'] as const).map(purpose => ({ ...icon, sizes: `${size}x${size}`, purpose }));
+      return (['any', 'maskable'] as const).map(purpose => ({ ...icon,
+        src: purpose === 'maskable' ? new URL(`${feedPath(feed.slug, `/install-icon-${size}.png`)}?purpose=maskable`, origin).href : icon.src,
+        sizes: `${size}x${size}`, purpose }));
     }),
   };
+}
+
+export function feedShortName(name: string): string {
+  if (Array.from(name).length <= 12) return name;
+  const words = name.trim().split(/\s+/);
+  let short = words.shift() || name;
+  for (const word of words) {
+    if (Array.from(`${short} ${word}`).length > 12) break;
+    short += ` ${word}`;
+  }
+  return short;
 }
 
 /** The root reads existing route-loader metadata, with no additional feed requests. */

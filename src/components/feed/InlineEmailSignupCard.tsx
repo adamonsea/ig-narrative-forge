@@ -6,6 +6,7 @@ import { saveSubscriptionStatus } from '@/hooks/useNotificationSubscriptions';
 import { useToast } from '@/hooks/use-toast';
 import { toCss } from '@/lib/feedBrandColor';
 import { DEFAULT_TOP_BAR, resolveSurface, topBarTones } from '@/lib/feedSurfaces';
+import { installAfterSignup } from '@/lib/installPrompt';
 
 interface InlineEmailSignupCardProps {
   topicId: string;
@@ -94,6 +95,7 @@ export const InlineEmailSignupCard = ({
       localStorage.setItem(storageKey, 'true');
       done.forEach((t) => saveSubscriptionStatus(topicId, t, true));
       setIsSubscribed(true);
+      installAfterSignup(topicId);
 
       toast({
         title: 'Check your inbox',

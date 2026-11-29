@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildFeedManifest, feedInstallHead, findFeedInstallBranding, type FeedInstallBranding } from '@/lib/feedManifest';
+import { buildFeedManifest, feedShortName, feedInstallHead, findFeedInstallBranding, type FeedInstallBranding } from '@/lib/feedManifest';
 import { feedManifestTopic } from '@/lib/shareMeta';
 import { restoreCuratrIcons, setFeedIcons } from '@/lib/documentIcons';
 
@@ -38,8 +38,8 @@ describe('same-origin feed manifests', () => {
   it('uses absolute Curatr PNG icons when a feed has no icon, not its logo or a placeholder', () => {
     const manifest = buildFeedManifest(lisbon, 'https://curatr.pro');
     expect(manifest.icons.map(icon => icon.src)).toEqual([
-      'https://curatr.pro/curatr-icon-192.png', 'https://curatr.pro/curatr-icon-192.png',
-      'https://curatr.pro/curatr-icon.png', 'https://curatr.pro/curatr-icon.png',
+      'https://curatr.pro/curatr-icon-192.png', 'https://curatr.pro/@whats-on-lisbon/install-icon-192.png?purpose=maskable',
+      'https://curatr.pro/curatr-icon.png', 'https://curatr.pro/@whats-on-lisbon/install-icon-512.png?purpose=maskable',
     ]);
   });
   it('keeps install identity stable after display-name and handle changes', () => {
@@ -115,4 +115,9 @@ describe('legacy and renamed feed lookup', () => {
       url.endsWith('/rpc/resolve_feed_slug') ? Response.json(null) : Response.json([])));
     expect(await feedManifestTopic('private-feed')).toBeNull();
   });
+});
+describe('install short names', () => {
+  it('cuts Eastbourne Briefing at a word boundary', () => { expect(feedShortName('Eastbourne Briefing')).toBe('Eastbourne'); });
+  it('keeps short names intact', () => { expect(feedShortName('Lisbon')).toBe('Lisbon'); });
+  it('does not cut a single long word in half', () => { expect(feedShortName('Supercalifragilistic News')).toBe('Supercalifragilistic'); });
 });

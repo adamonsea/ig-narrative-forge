@@ -78,7 +78,7 @@ export function saveInstallDismiss(slug: string, state: InstallDismissState): vo
   window.dispatchEvent(new Event('curatr-install-change'));
 }
 
-type InstallMetric = 'pwa_install_clicked' | 'pwa_installed' | 'pwa_dismissed' | 'pwa_ios_instructions_viewed';
+type InstallMetric = 'pwa_shown' | 'pwa_install_clicked' | 'pwa_installed' | 'pwa_dismissed' | 'pwa_ios_instructions_viewed';
 export function recordInstallMetric(slug: string, metricType: InstallMetric): void {
   onReaderTrackable(() => {
     void (async () => {
@@ -109,4 +109,46 @@ export function startInstallTracking(): () => void {
   window.addEventListener('curatr-install-change', flush);
   flush();
   return () => window.removeEventListener('curatr-install-change', flush);
+}
+
+export const INSTALL_COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
+export const installVisitKey = (slug: string) => `a2hs-first-visit-${slug}`;
+export const installSessionKey = (slug: string) => `a2hs-session-${slug}`;
+export function installCalendarDay(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+export interface InstallEligibility {
+  platform: InstallPlatform; installed: boolean; accepted: boolean;
+  dismissCount: number; lastDismissed: number | null; now: number;
+  firstVisit: string | null; today: string; engagedStories: number;
+  promptOpen: boolean; shown: boolean; postSignup: boolean;
+}
+export function installAllowed(input: Pick<InstallEligibility, 'platform' | 'installed' | 'accepted' | 'dismissCount' | 'lastDismissed' | 'now'>): boolean {
+  return (input.platform === 'android-native' || input.platform === 'ios') && !input.installed && !input.accepted &&
+    input.dismissCount < 2 && (input.lastDismissed === null || input.now - input.lastDismissed >= INSTALL_COOLDOWN_MS);
+}
+export function installCardEligible(input: InstallEligibility): boolean {
+  return installAllowed(input) && !input.promptOpen && !input.shown &&
+    (input.postSignup || (!!input.firstVisit && input.firstVisit < input.today && input.engagedStories >= 3));
+}
+export function installSession(slug: string): { stories: string[]; shown: boolean; postSignup: boolean } {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(installSessionKey(slug)) || '{}');
+    return { stories: Array.isArray(value.stories) ? value.stories.filter((s: unknown) => typeof s === 'string') : [],
+      shown: value.shown === true, postSignup: value.postSignup === true };
+  } catch { return { stories: [], shown: false, postSignup: false }; }
+}
+export function saveInstallSession(slug: string, value: ReturnType<typeof installSession>): void {
+  try { sessionStorage.setItem(installSessionKey(slug), JSON.stringify(value)); } catch { /* Optional storage. */ }
+  window.dispatchEvent(new Event('curatr-install-change'));
+}
+export function recordInstallStory(topicId: string, storyId: string): void {
+  window.dispatchEvent(new CustomEvent('curatr-install-story', { detail: { topicId, storyId } }));
+}
+export function installAfterSignup(topicId: string): void {
+  window.dispatchEvent(new CustomEvent('curatr-install-signup', { detail: { topicId } }));
+}
+export function otherReaderPromptOpen(): boolean {
+  return [...document.querySelectorAll('[role="dialog"], [aria-label="Cookie choices"], .swipe-peek')]
+    .some(el => el.getAttribute('data-state') !== 'closed' && el.getAttribute('aria-hidden') !== 'true' && el.getClientRects().length > 0);
 }

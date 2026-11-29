@@ -1,5 +1,5 @@
 import { SUPABASE_URL, feedManifestTopic } from './shareMeta';
-import { feedInstallBranding } from './feedManifest';
+import { feedInstallBranding, feedInstallColours } from './feedManifest';
 
 const MAX_ICON_BYTES = 1024 * 1024;
 
@@ -49,7 +49,7 @@ export function rasterInstallDimensions(bytes: Uint8Array, mime: string): [numbe
 }
 
 /** Converts install assets only; never changes the uploaded feed artwork. */
-export async function renderInstallIcon(bytes: Uint8Array, mime: string, size: 192 | 512): Promise<Uint8Array> {
+export async function renderInstallIcon(bytes: Uint8Array, mime: string, size: 192 | 512, maskBackground?: string): Promise<Uint8Array> {
   let svg: string;
   const text = new TextDecoder().decode(bytes);
   if (mime === 'image/svg+xml' || /^\s*(?:<\?xml[^>]*>\s*)?<svg[\s>]/i.test(text)) {
@@ -72,6 +72,11 @@ export async function renderInstallIcon(bytes: Uint8Array, mime: string, size: 1
     } finally { input.free(); }
     svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}"><image width="${size}" height="${size}" preserveAspectRatio="xMidYMid meet" xlink:href="data:image/png;base64,${base64(png)}"/></svg>`;
   } else throw new Error('Unsupported icon');
+  if (maskBackground) {
+    if (!/^#[0-9a-f]{6}$/i.test(maskBackground)) throw new Error('Invalid background');
+    // A square occupying 56% fits entirely inside Android's central 80%-diameter safe circle.
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${size}" height="${size}"><rect width="100%" height="100%" fill="${maskBackground}"/><image x="22%" y="22%" width="56%" height="56%" xlink:href="data:image/svg+xml;base64,${base64(new TextEncoder().encode(svg))}"/></svg>`;
+  }
   // Explicit edge entrypoint in production: WASM is bundled, not fetched or compiled at runtime.
   const { Resvg } = import.meta.env.PROD
     ? await import('@cf-wasm/resvg/workerd')
@@ -84,14 +89,15 @@ export async function feedInstallIconResponse(request: Request, slug: string, si
   const topic = await feedManifestTopic(slug);
   if (!topic) return new Response('Feed not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   const feed = feedInstallBranding(topic);
+  const maskable = new URL(request.url).searchParams.get('purpose') === 'maskable';
   const source = trustedInstallIconUrl((size === 192 ? feed.icon192 : feed.icon512) || feed.iconUrl || feed.icon192 || feed.icon512);
   const fallback = () => new Response(null, {
     status: 307,
     headers: { Location: new URL(size === 192 ? '/curatr-icon-192.png' : '/curatr-icon.png', request.url).href, 'Cache-Control': 'public, max-age=300' },
   });
-  if (!source) return fallback();
+  if (!source && !maskable) return fallback();
   try {
-    const response = await fetch(source, { redirect: 'error', signal: AbortSignal.timeout(5000) });
+    const response = await fetch(source || new URL(size === 192 ? '/curatr-icon-192.png' : '/curatr-icon.png', request.url), { redirect: 'error', signal: AbortSignal.timeout(5000) });
     if (!response.ok || Number(response.headers.get('content-length') || 0) > MAX_ICON_BYTES) {
       await response.body?.cancel();
       return fallback();
@@ -111,7 +117,7 @@ export async function feedInstallIconResponse(request: Request, slug: string, si
     let offset = 0;
     for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
     const type = (response.headers.get('content-type') || '').split(';')[0]?.trim() || '';
-    const png = await renderInstallIcon(body, type, size);
+    const png = await renderInstallIcon(body, type, size, maskable ? feedInstallColours(feed).background : undefined);
     return new Response(png as BodyInit, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
   } catch { return fallback(); }
 }

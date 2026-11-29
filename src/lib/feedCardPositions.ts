@@ -100,7 +100,7 @@ export const FEED_CARD_POSITIONS = {
   // PWA install prompt: single position
   pwaInstall: {
     type: 'single',
-    position: 2,
+    position: 3,
     description: 'Add to home screen prompt'
   } as SingleCardPosition,
 

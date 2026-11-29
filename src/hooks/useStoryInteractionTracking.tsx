@@ -1,11 +1,14 @@
 import { canTrackReader, getVisitorId } from '@/lib/visitorIdentity';
 import { supabase } from '@/integrations/supabase/client';
+import { recordInstallStory } from '@/lib/installPrompt';
 
 const generateVisitorId = (): string => getVisitorId('visitor');
 const readThroughSent = new Set<string>();
 
 export const useStoryInteractionTracking = () => {
   const trackSwipe = (storyId: string, topicId: string, slideIndex: number) => {
+    // Install eligibility consumes the existing engagement signal; it sends no new story metric.
+    recordInstallStory(topicId, storyId);
     if (!canTrackReader()) return;
     // Non-blocking async call - fire and forget
     (async () => {

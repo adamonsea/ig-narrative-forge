@@ -7,6 +7,7 @@
  */
 import { canTrackReader, getVisitorId } from './visitorIdentity';
 import { hasHumanSignal } from './humanSignal';
+import { recordInstallStory } from './installPrompt';
 
 const SEEN_RATIO = 0.6;
 const STOP_MS = 3000; // a "stop" = 3s+ continuous dwell (matches story_stop_scores)
@@ -32,6 +33,7 @@ export function createHeadlineStopTracker(topicId: string, opts: { skip?: boolea
   let firstStopSent = false;
   let firstStopTimer: ReturnType<typeof setTimeout> | null = null;
   let liveTimer: ReturnType<typeof setInterval> | null = null;
+  const installReads = new Set<string>();
 
   const close = (e: Entry, now: number) => {
     if (e.since == null) return;
@@ -39,6 +41,9 @@ export function createHeadlineStopTracker(topicId: string, opts: { skip?: boolea
     e.since = null;
     if (d > e.dwell) e.dwell = d;
     if (d >= STOP_MS) e.paused = true;
+    if (e.paused && hasHumanSignal()) stories.forEach((entry, id) => {
+      if (entry === e && !installReads.has(id)) { installReads.add(id); recordInstallStory(topicId, id); }
+    });
   };
 
   const flush = () => {

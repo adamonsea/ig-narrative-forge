@@ -743,14 +743,14 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
           </div>
         );
 
-        if (READER_ONBOARDING_EXTRAS && index === 4) {
+        if (shouldShowCard('pwaInstall', storyIndex)) {
           items.push(
             <div key="inline-pwa-card" className="w-full max-w-2xl">
               <Suspense fallback={null}><InlinePWACard
                 topicName={topic?.name || ''}
                 topicSlug={slug || ''}
+                topicId={topic?.id}
                 topicIcon={topic?.branding_config?.icon_url || topic?.branding_config?.logo_url}
-                storiesScrolledPast={storiesScrolledPast}
               /></Suspense>
             </div>
           );
@@ -1506,6 +1506,10 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
       </footer>
 
       {/* Notification Preferences Modal */}
+      {topic?.id && <Suspense fallback={null}><InlinePWACard followOnOnly
+        topicId={topic.id} topicName={topic.name} topicSlug={slug || ''}
+        topicIcon={topic.branding_config?.icon_url || topic.branding_config?.logo_url}
+      /></Suspense>}
       {notificationMounted && <Suspense fallback={null}><NotificationPreferencesModal
         isOpen={showNotificationModal}
         onClose={() => setShowNotificationModal(false)}

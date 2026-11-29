@@ -14,6 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Mail, Calendar, Check, Loader2, Sparkles } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { useReducedMotion, setReduceAnimations } from '@/hooks/useReducedMotion';
+import { installAfterSignup } from '@/lib/installPrompt';
 
 interface NotificationPreferencesModalProps {
   isOpen: boolean;
@@ -115,6 +116,8 @@ export const NotificationPreferencesModal = ({
       setActiveInput(null);
       setEmailInput('');
       setNameInput('');
+      installAfterSignup(topicId);
+      onClose();
       await refresh();
     } catch (err) {
       console.error('Error subscribing:', err);

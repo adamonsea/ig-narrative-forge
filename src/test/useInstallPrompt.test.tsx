@@ -5,6 +5,7 @@ import {
   bootstrapInstallPrompt, INSTALL_PROMPT_BOOTSTRAP, installDismissKey,
   installedDisplayMode, readInstallDismiss, startInstallTracking,
   type InstallOutcome, type NativeInstallEvent,
+  installVisitKey, installSessionKey, installSession, saveInstallSession, installAfterSignup, recordInstallStory,
 } from '@/lib/installPrompt';
 import { InlinePWACard } from '@/components/onboarding/InlinePWACard';
 import { render } from '@testing-library/react';
@@ -47,6 +48,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.canTrack.mockReturnValue(true);
   localStorage.clear();
+  sessionStorage.clear();
   device(android);
   bootstrapInstallPrompt();
   const store = window.__curatrInstall;
@@ -186,26 +188,84 @@ describe('inline appearance accounting', () => {
   it('keeps a dismissed card hidden instead of bringing it back after 100ms', () => {
     vi.useFakeTimers();
     installEvent();
-    const page = render(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={6} />);
+    prepareReturnVisit();
+    const page = render(<InlinePWACard topicName="Test" topicSlug="test" topicId="feed-id" />);
     fireEvent.click(page.getByRole('button', { name: 'Dismiss' }));
     act(() => { vi.advanceTimersByTime(1000); });
-    page.rerender(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={50} />);
+    page.rerender(<InlinePWACard topicName="Test" topicSlug="test" topicId="feed-id" />);
     expect(page.queryByRole('button', { name: 'Dismiss' })).toBeNull();
     expect(readInstallDismiss('test').count).toBe(1);
-    expect(localStorage.getItem('a2hs-appearances-test')).toBe('1');
+    expect(installSession('test').shown).toBe(true);
   });
   it('keeps native cancellation to one dismissal without permanent hiding', async () => {
     installEvent('dismissed');
-    const page = render(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={6} />);
+    prepareReturnVisit();
+    const page = render(<InlinePWACard topicName="Test" topicSlug="test" topicId="feed-id" />);
     await act(async () => { fireEvent.click(page.getByRole('button', { name: 'Add' })); });
     expect(readInstallDismiss('test')).toEqual({ count: 1, lastDismissed: expect.any(Number), accepted: false });
     expect(page.queryByRole('button', { name: 'Dismiss' })).toBeNull();
   });
   it('counts a skipped scroll threshold once, not again on further scrolling', () => {
     installEvent();
-    const page = render(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={6} />);
-    expect(localStorage.getItem('a2hs-appearances-test')).toBe('1');
-    page.rerender(<InlinePWACard topicName="Test" topicSlug="test" storiesScrolledPast={50} />);
-    expect(localStorage.getItem('a2hs-appearances-test')).toBe('1');
+    prepareReturnVisit();
+    const page = render(<InlinePWACard topicName="Test" topicSlug="test" topicId="feed-id" />);
+    expect(installSession('test').shown).toBe(true);
+    page.rerender(<InlinePWACard topicName="Test" topicSlug="test" topicId="feed-id" />);
+    expect(installSession('test').shown).toBe(true);
+  });
+});
+function prepareReturnVisit() {
+  localStorage.setItem(installVisitKey('test'), '2020-01-01');
+  sessionStorage.setItem(installSessionKey('test'), JSON.stringify({ stories: ['a', 'b', 'c'], shown: false, postSignup: false }));
+}
+
+describe('install session and sign-up follow-on', () => {
+  it('claims and records an appearance only once across surfaces and remounts', async () => {
+    prepareReturnVisit();
+    const first = renderHook(() => useInstallPrompt('test', 'feed-id'));
+    const second = renderHook(() => useInstallPrompt('test', 'feed-id'));
+    act(() => { expect(first.result.current.claimAppearance()).toBe(true); });
+    act(() => { expect(second.result.current.claimAppearance()).toBe(false); });
+    expect(second.result.current.cardEligible).toBe(false);
+    first.unmount();
+    const next = renderHook(() => useInstallPrompt('test', 'feed-id'));
+    expect(next.result.current.cardEligible).toBe(false);
+    await waitFor(() => expect(mocks.invoke.mock.calls.filter(call => call[1].body.metricType === 'pwa_shown')).toHaveLength(1));
+  });
+  it('counts distinct engaged stories, not duplicate signals or other feeds', () => {
+    localStorage.setItem(installVisitKey('test'), '2020-01-01');
+    const hook = renderHook(() => useInstallPrompt('test', 'feed-id'));
+    act(() => { recordInstallStory('feed-id', 'a'); recordInstallStory('feed-id', 'a'); recordInstallStory('other', 'b'); });
+    expect(hook.result.current.cardEligible).toBe(false);
+    act(() => { recordInstallStory('feed-id', 'b'); recordInstallStory('feed-id', 'c'); });
+    expect(hook.result.current.cardEligible).toBe(true);
+    expect(installSession('test').stories).toEqual(['a', 'b', 'c']);
+  });
+  it('offers the sign-up follow-on on the first day without three stories', () => {
+    const hook = renderHook(() => useInstallPrompt('test', 'feed-id'));
+    expect(hook.result.current.cardEligible).toBe(false);
+    act(() => installAfterSignup('feed-id'));
+    expect(hook.result.current.postSignup).toBe(true);
+    expect(hook.result.current.cardEligible).toBe(true);
+    act(() => hook.result.current.recordDismiss());
+    expect(hook.result.current.cardEligible).toBe(false);
+  });
+  it('keeps card appearances behind the first-party tracking gate', async () => {
+    mocks.canTrack.mockReturnValue(false);
+    prepareReturnVisit();
+    const hook = renderHook(() => useInstallPrompt('test', 'feed-id'));
+    await act(async () => { hook.result.current.claimAppearance(); });
+    expect(installSession('test').shown).toBe(true);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+  it('waits for another prompt to close', async () => {
+    prepareReturnVisit();
+    const dialog = document.createElement('div'); dialog.setAttribute('role', 'dialog');
+    vi.spyOn(dialog, 'getClientRects').mockReturnValue([{ width: 100 }] as unknown as DOMRectList);
+    document.body.append(dialog);
+    const hook = renderHook(() => useInstallPrompt('test', 'feed-id'));
+    expect(hook.result.current.cardEligible).toBe(false);
+    act(() => dialog.remove());
+    await waitFor(() => expect(hook.result.current.cardEligible).toBe(true));
   });
 });

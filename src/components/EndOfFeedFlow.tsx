@@ -20,7 +20,7 @@ export const EndOfFeedFlow = ({ topicName, topicId, topicSlug, topicIcon }: EndO
   const [step, setStep] = useState<'intro' | 'homescreen' | 'notifications'>('intro');
   const [installCount, setInstallCount] = useState(0);
   const [storiesToday, setStoriesToday] = useState(0);
-  const { platform, isInstalled, canPromptNatively, promptInstall, recordDismiss, recordIOSInstructionsViewed } = useInstallPrompt(topicSlug);
+  const { platform, isInstalled, canPromptNatively, promptInstall, recordDismiss, recordIOSInstructionsViewed, installAllowed, browserLinkAllowed } = useInstallPrompt(topicSlug, topicId);
 
   // Fetch stats for social proof and urgency
   useEffect(() => {
@@ -81,7 +81,7 @@ export const EndOfFeedFlow = ({ topicName, topicId, topicSlug, topicIcon }: EndO
   };
 
   if (!READER_ONBOARDING_EXTRAS) {
-    const canInstall = !isInstalled && (platform === 'ios' || canPromptNatively);
+    const canInstall = installAllowed && (platform === 'ios' || canPromptNatively);
     return (
       <>
         <div className="py-10 text-center space-y-4">
@@ -92,14 +92,15 @@ export const EndOfFeedFlow = ({ topicName, topicId, topicSlug, topicIcon }: EndO
           </Button>
           {canInstall && (
             <div>
-              <button
+              <Button variant="link"
                 onClick={handleAddToHomeScreen}
                 className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
               >
                 Add {topicName} to your home screen
-              </button>
+              </Button>
             </div>
           )}
+          {browserLinkAllowed && <p className="text-base text-muted-foreground">Open in your browser to add {topicName} to your home screen</p>}
         </div>
         <NotificationPreferencesModal
           isOpen={showNotificationModal}

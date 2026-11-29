@@ -12,6 +12,7 @@ const requestSchema = z.object({
   metricType: z.enum([
     'notification_enabled',
     'pwa_installed',
+    'pwa_shown',
     'pwa_install_clicked',
     'pwa_ios_instructions_viewed',
     'pwa_dismissed'

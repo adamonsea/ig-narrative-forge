@@ -13,6 +13,19 @@ const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 302 302"><rect
 afterEach(() => vi.unstubAllGlobals());
 
 describe('real install image formats and sizes', () => {
+  it.each([192, 512] as const)('pads the maskable %s icon with an opaque feed background', async size => {
+    const png = await renderInstallIcon(new TextEncoder().encode(svg), 'image/svg+xml', size, '#123456');
+    const { PhotonImage } = await import('@cf-wasm/photon/node');
+    const image = PhotonImage.new_from_byteslice(png);
+    try {
+      const pixels = image.get_raw_pixels();
+      expect(Array.from(pixels.subarray(0, 4))).toEqual([18, 52, 86, 255]);
+      const center = ((size / 2) * size + size / 2) * 4;
+      expect(Array.from(pixels.subarray(center, center + 4))).toEqual([88, 255, 188, 255]);
+      const edge = (Math.floor(size * 0.2) * size + Math.floor(size / 2)) * 4;
+      expect(Array.from(pixels.subarray(edge, edge + 4))).toEqual([18, 52, 86, 255]);
+    } finally { image.free(); }
+  });
   it.each([
     ['image/png', 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAX0lEQVR4nO3PQQ0AIBDAMMC/50MEj4ZkVbDtWX87OuBVA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA1oDWgNaA9oFUoUBf3Xr7AgAAAAASUVORK5CYII='],
     ['image/webp', 'UklGRlYAAABXRUJQVlA4IEoAAAAQBACdASpAAEAAPm02mEkkIyKhIggAgA2JaQB2APwAACBupqAK8QtyAAD+8JtD//5BcsLrka///ID/kB/yA//j3xbjo8cQgAAAAA=='],

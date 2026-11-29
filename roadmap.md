@@ -1,4 +1,5 @@
 # Roadmap — Editorial profile / Lisboa List
+- [x] Home-screen install Phase 3 only: word-boundary names, padded maskable icons, single card/session via shared hook, sign-up follow-on, iOS steps and pwa_shown; mobile flows checked (native prompt/email response simulated), regression tests passed; smoke 14/15 (existing Lisbon picture gap). Phase 4 not started.
 - [x] Home-screen install Phase 1 only: one early capture store/hook, existing links/cards rewired, dismissal/appearance fixes; 24 focused tests, Android link checked with simulated prompt; no later phases.
 - [x] Home-screen install Phase 2 only: same-origin manifests and install PNGs, server-rendered head tags, legacy/renamed-handle checks; 167 unit tests passed, both feed manifests/icons checked, smoke 14/15 (existing Lisbon picture gap); no Phases 3–4.
 - [x] Lightweight cookie choices: balanced one-tap actions, inline Customise, existing regional tracking gates retained.
