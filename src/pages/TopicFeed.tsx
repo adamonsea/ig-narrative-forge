@@ -1211,15 +1211,15 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
 
           {/* Topic Header - Clean and minimal with branding support */}
           <div className="text-center space-y-4">
-            <div className="relative flex items-center justify-center mb-6">
+            <div className="relative flex items-center justify-center mb-3">
               {/* Centered logo or title */}
               {topic.branding_config?.logo_url ? (
                 <div className="flex justify-center w-full animate-fade-in">
-                  <div className="w-full max-w-sm md:max-w-md lg:max-w-lg xl:max-w-xl flex justify-center">
+                  <div className="w-full max-w-md md:max-w-lg lg:max-w-xl xl:max-w-2xl flex justify-center">
                     <img
                       src={logoSrc}
                       alt={`${topic.name} logo`}
-                      className="h-[68px] sm:h-[103px] object-contain"
+                      className="h-[92px] sm:h-[139px] object-contain"
                     />
                   </div>
                 </div>

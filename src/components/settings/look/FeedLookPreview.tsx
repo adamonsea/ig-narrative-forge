@@ -84,14 +84,14 @@ export function FeedLookPreview({
             Live
           </span>
           {logoUrl ? (
-            <img src={logoUrl} alt="" className="mx-auto h-[68px] max-w-[280px] object-contain" />
+            <img src={logoUrl} alt="" className="mx-auto h-[92px] max-w-[380px] object-contain" />
           ) : (
             <div className="flex items-center justify-center gap-2">
               {regional ? <MapPin className="h-6 w-6 text-primary" /> : <Hash className="h-6 w-6 text-primary" />}
               <span className="text-2xl font-bold text-primary">{name}</span>
             </div>
           )}
-          {welcome && <p className="mx-auto mt-5 max-w-[300px] text-base text-muted-foreground">{welcome}</p>}
+          {welcome && <p className="mx-auto mt-2.5 max-w-[300px] text-base text-muted-foreground">{welcome}</p>}
           <div className="mt-6 flex items-center justify-center gap-2">
             <span className="flex items-center gap-2 rounded-lg bg-muted px-3 py-2">
               <Bell className="h-4 w-4" />
