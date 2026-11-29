@@ -22,6 +22,7 @@ import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { loadGoogleAnalyticsIfAllowed } from "@/lib/googleAnalyticsLoader";
 import { onReaderConsentChange } from "@/lib/readerConsent";
 import { INSTALL_PROMPT_BOOTSTRAP, startInstallTracking } from "@/lib/installPrompt";
+import { feedInstallHead, findFeedInstallBranding } from "@/lib/feedManifest";
 import NotFound from "@/pages/NotFound";
 import appCss from "../styles.css?url";
 
@@ -90,7 +91,9 @@ gtag("consent", "default", {
 })();`;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
+  head: ({ matches }) => {
+    const install = feedInstallHead(findFeedInstallBranding(matches));
+    return ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1.0" },
@@ -110,11 +113,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
-      { name: "theme-color", content: "#000000" },
+      { name: "theme-color", content: install.theme },
+      { name: "apple-mobile-web-app-title", content: install.title },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
-      { rel: "apple-touch-icon", sizes: "512x512", href: "/curatr-icon.png" },
+      ...install.links,
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
       { rel: "icon", href: "/favicon-32.png", type: "image/png", sizes: "32x32" },
       { rel: "icon", href: "/favicon.png", type: "image/png", sizes: "64x64" },
@@ -127,7 +131,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
     ],
     scripts: [{ children: INSTALL_PROMPT_BOOTSTRAP }, { children: CONSENT_DEFAULTS }],
-  }),
+    });
+  },
   shellComponent: RootShell,
   component: RootComponent,
   notFoundComponent: NotFound,

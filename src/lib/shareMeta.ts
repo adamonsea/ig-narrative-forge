@@ -4,7 +4,9 @@
  * bot receives already carries the feed's own title, description and picture.
  * Reads only public topic/story fields with the publishable key.
  */
-const SUPABASE_URL = "https://fpoywkjgdapgjtdeooak.supabase.co";
+import { currentFeedSlug } from '../../supabase/functions/_shared/feedSlug';
+import { feedInstallBranding, type FeedInstallBranding, type FeedInstallTopic } from './feedManifest';
+export const SUPABASE_URL = "https://fpoywkjgdapgjtdeooak.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZwb3l3a2pnZGFwZ2p0ZGVvb2FrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTU1MTUzNDksImV4cCI6MjA3MTA5MTM0OX0.DHpoCA8Pn6YGy5JJBaRby937OikqvcB826H8gZXUtcI";
 export const SITE_URL = "https://curatr.pro";
@@ -14,6 +16,7 @@ export interface ShareMeta {
   description: string;
   image: string | null;
   url: string;
+  installation?: FeedInstallBranding;
 }
 
 async function rest<T>(path: string): Promise<T | null> {
@@ -29,19 +32,32 @@ async function rest<T>(path: string): Promise<T | null> {
   }
 }
 
-interface TopicRow {
-  name: string | null;
-  description: string | null;
-  branding_config: { logo_url?: string | undefined; icon_url?: string | undefined; subheader?: string | undefined } | null;
-}
+type TopicRow = FeedInstallTopic;
 
 const clip = (s: string, n = 200) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 async function topicBySlug(slug: string): Promise<TopicRow | null> {
   const rows = await rest<TopicRow[]>(
-    `topics?slug=eq.${encodeURIComponent(slug)}&select=name,description,branding_config&limit=1`,
+    `topics?slug=eq.${encodeURIComponent(slug)}&is_public=eq.true&is_active=eq.true&select=id,slug,name,description,branding_config,illustration_primary_color&limit=1`,
   );
   return rows?.[0] ?? null;
+}
+
+/** Same public branding lookup as share previews, resolving renamed feeds with the shared rule. */
+export async function feedManifestTopic(slug: string): Promise<TopicRow | null> {
+  const current = await currentFeedSlug({
+    rpc: async (_name: string, args: { p_slug: string }) => {
+      try {
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/resolve_feed_slug`, {
+          method: 'POST',
+          headers: { apikey: SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${SUPABASE_PUBLISHABLE_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(args), signal: AbortSignal.timeout(1500),
+        });
+        return { data: response.ok ? await response.json() : null };
+      } catch { return { data: null }; }
+    },
+  }, slug);
+  return topicBySlug(current);
 }
 
 /** Preview for a feed page: its name, its description, its logo. */
@@ -53,6 +69,7 @@ export async function feedShareMeta(slug: string, path = ""): Promise<ShareMeta 
     description: clip(t.description || t.branding_config?.subheader || `The latest from ${t.name}, curated on Curatr.`),
     image: t.branding_config?.logo_url || t.branding_config?.icon_url || null,
     url: `${SITE_URL}/@${slug}${path}`,
+    installation: feedInstallBranding(t),
   };
 }
 
@@ -74,6 +91,7 @@ export async function storyShareMeta(slug: string, storyId: string): Promise<Sha
     description: clip(t?.description || `More from ${t?.name ?? "this feed"} on Curatr.`),
     image: story?.cover_illustration_url || t?.branding_config?.logo_url || null,
     url: `${SITE_URL}/@${slug}/story/${storyId}`,
+    ...(t ? { installation: feedInstallBranding(t) } : {}),
   };
 }
 

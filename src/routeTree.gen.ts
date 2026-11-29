@@ -50,6 +50,9 @@ import { Route as FeedSlugIndexRouteImport } from './routes/feed/$slug/index'
 import { Route as FeedSlugAboutRouteImport } from './routes/feed/$slug/about'
 import { Route as FeedSlugArchiveRouteImport } from './routes/feed/$slug/archive'
 import { Route as FeedSlugBriefingsRouteImport } from './routes/feed/$slug/briefings'
+import { Route as FeedSlugInstallIcon192DotpngRouteImport } from './routes/feed/$slug/install-icon-192[.]png'
+import { Route as FeedSlugInstallIcon512DotpngRouteImport } from './routes/feed/$slug/install-icon-512[.]png'
+import { Route as FeedSlugManifestDotwebmanifestRouteImport } from './routes/feed/$slug/manifest[.]webmanifest'
 import { Route as FeedSlugWidgetRouteImport } from './routes/feed/$slug/widget'
 import { Route as StudioHandoverTokenRouteImport } from './routes/studio/handover/$token'
 import { Route as StudioPreviewSlugRouteImport } from './routes/studio/preview/$slug'
@@ -269,6 +272,24 @@ const FeedSlugBriefingsRoute = FeedSlugBriefingsRouteImport.update({
   path: '/briefings',
   getParentRoute: () => FeedSlugRouteRoute,
 } as any)
+const FeedSlugInstallIcon192DotpngRoute =
+  FeedSlugInstallIcon192DotpngRouteImport.update({
+    id: '/install-icon-192.png',
+    path: '/install-icon-192.png',
+    getParentRoute: () => FeedSlugRouteRoute,
+  } as any)
+const FeedSlugInstallIcon512DotpngRoute =
+  FeedSlugInstallIcon512DotpngRouteImport.update({
+    id: '/install-icon-512.png',
+    path: '/install-icon-512.png',
+    getParentRoute: () => FeedSlugRouteRoute,
+  } as any)
+const FeedSlugManifestDotwebmanifestRoute =
+  FeedSlugManifestDotwebmanifestRouteImport.update({
+    id: '/manifest.webmanifest',
+    path: '/manifest.webmanifest',
+    getParentRoute: () => FeedSlugRouteRoute,
+  } as any)
 const FeedSlugWidgetRoute = FeedSlugWidgetRouteImport.update({
   id: '/widget',
   path: '/widget',
@@ -375,6 +396,9 @@ export interface FileRoutesByFullPath {
   '/feed/$slug/about': typeof FeedSlugAboutRoute
   '/feed/$slug/archive': typeof FeedSlugArchiveRoute
   '/feed/$slug/briefings': typeof FeedSlugBriefingsRoute
+  '/feed/$slug/install-icon-192.png': typeof FeedSlugInstallIcon192DotpngRoute
+  '/feed/$slug/install-icon-512.png': typeof FeedSlugInstallIcon512DotpngRoute
+  '/feed/$slug/manifest.webmanifest': typeof FeedSlugManifestDotwebmanifestRoute
   '/feed/$slug/widget': typeof FeedSlugWidgetRoute
   '/studio/handover/$token': typeof StudioHandoverTokenRoute
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
@@ -429,6 +453,9 @@ export interface FileRoutesByTo {
   '/feed/$slug/about': typeof FeedSlugAboutRoute
   '/feed/$slug/archive': typeof FeedSlugArchiveRoute
   '/feed/$slug/briefings': typeof FeedSlugBriefingsRoute
+  '/feed/$slug/install-icon-192.png': typeof FeedSlugInstallIcon192DotpngRoute
+  '/feed/$slug/install-icon-512.png': typeof FeedSlugInstallIcon512DotpngRoute
+  '/feed/$slug/manifest.webmanifest': typeof FeedSlugManifestDotwebmanifestRoute
   '/feed/$slug/widget': typeof FeedSlugWidgetRoute
   '/studio/handover/$token': typeof StudioHandoverTokenRoute
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
@@ -485,6 +512,9 @@ export interface FileRoutesById {
   '/feed/$slug/about': typeof FeedSlugAboutRoute
   '/feed/$slug/archive': typeof FeedSlugArchiveRoute
   '/feed/$slug/briefings': typeof FeedSlugBriefingsRoute
+  '/feed/$slug/install-icon-192.png': typeof FeedSlugInstallIcon192DotpngRoute
+  '/feed/$slug/install-icon-512.png': typeof FeedSlugInstallIcon512DotpngRoute
+  '/feed/$slug/manifest.webmanifest': typeof FeedSlugManifestDotwebmanifestRoute
   '/feed/$slug/widget': typeof FeedSlugWidgetRoute
   '/studio/handover/$token': typeof StudioHandoverTokenRoute
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
@@ -542,6 +572,9 @@ export interface FileRouteTypes {
     | '/feed/$slug/about'
     | '/feed/$slug/archive'
     | '/feed/$slug/briefings'
+    | '/feed/$slug/install-icon-192.png'
+    | '/feed/$slug/install-icon-512.png'
+    | '/feed/$slug/manifest.webmanifest'
     | '/feed/$slug/widget'
     | '/studio/handover/$token'
     | '/studio/preview/$slug'
@@ -596,6 +629,9 @@ export interface FileRouteTypes {
     | '/feed/$slug/about'
     | '/feed/$slug/archive'
     | '/feed/$slug/briefings'
+    | '/feed/$slug/install-icon-192.png'
+    | '/feed/$slug/install-icon-512.png'
+    | '/feed/$slug/manifest.webmanifest'
     | '/feed/$slug/widget'
     | '/studio/handover/$token'
     | '/studio/preview/$slug'
@@ -651,6 +687,9 @@ export interface FileRouteTypes {
     | '/feed/$slug/about'
     | '/feed/$slug/archive'
     | '/feed/$slug/briefings'
+    | '/feed/$slug/install-icon-192.png'
+    | '/feed/$slug/install-icon-512.png'
+    | '/feed/$slug/manifest.webmanifest'
     | '/feed/$slug/widget'
     | '/studio/handover/$token'
     | '/studio/preview/$slug'
@@ -1003,6 +1042,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FeedSlugBriefingsRouteImport
       parentRoute: typeof FeedSlugRouteRoute
     }
+    '/feed/$slug/install-icon-192.png': {
+      id: '/feed/$slug/install-icon-192.png'
+      path: '/install-icon-192.png'
+      fullPath: '/feed/$slug/install-icon-192.png'
+      preLoaderRoute: typeof FeedSlugInstallIcon192DotpngRouteImport
+      parentRoute: typeof FeedSlugRouteRoute
+    }
+    '/feed/$slug/install-icon-512.png': {
+      id: '/feed/$slug/install-icon-512.png'
+      path: '/install-icon-512.png'
+      fullPath: '/feed/$slug/install-icon-512.png'
+      preLoaderRoute: typeof FeedSlugInstallIcon512DotpngRouteImport
+      parentRoute: typeof FeedSlugRouteRoute
+    }
+    '/feed/$slug/manifest.webmanifest': {
+      id: '/feed/$slug/manifest.webmanifest'
+      path: '/manifest.webmanifest'
+      fullPath: '/feed/$slug/manifest.webmanifest'
+      preLoaderRoute: typeof FeedSlugManifestDotwebmanifestRouteImport
+      parentRoute: typeof FeedSlugRouteRoute
+    }
     '/feed/$slug/widget': {
       id: '/feed/$slug/widget'
       path: '/widget'
@@ -1094,6 +1154,9 @@ interface FeedSlugRouteRouteChildren {
   FeedSlugAboutRoute: typeof FeedSlugAboutRoute
   FeedSlugArchiveRoute: typeof FeedSlugArchiveRoute
   FeedSlugBriefingsRoute: typeof FeedSlugBriefingsRoute
+  FeedSlugInstallIcon192DotpngRoute: typeof FeedSlugInstallIcon192DotpngRoute
+  FeedSlugInstallIcon512DotpngRoute: typeof FeedSlugInstallIcon512DotpngRoute
+  FeedSlugManifestDotwebmanifestRoute: typeof FeedSlugManifestDotwebmanifestRoute
   FeedSlugWidgetRoute: typeof FeedSlugWidgetRoute
   FeedSlugIndexRoute: typeof FeedSlugIndexRoute
   FeedSlugDailyDateRoute: typeof FeedSlugDailyDateRoute
@@ -1106,6 +1169,9 @@ const FeedSlugRouteRouteChildren: FeedSlugRouteRouteChildren = {
   FeedSlugAboutRoute: FeedSlugAboutRoute,
   FeedSlugArchiveRoute: FeedSlugArchiveRoute,
   FeedSlugBriefingsRoute: FeedSlugBriefingsRoute,
+  FeedSlugInstallIcon192DotpngRoute: FeedSlugInstallIcon192DotpngRoute,
+  FeedSlugInstallIcon512DotpngRoute: FeedSlugInstallIcon512DotpngRoute,
+  FeedSlugManifestDotwebmanifestRoute: FeedSlugManifestDotwebmanifestRoute,
   FeedSlugWidgetRoute: FeedSlugWidgetRoute,
   FeedSlugIndexRoute: FeedSlugIndexRoute,
   FeedSlugDailyDateRoute: FeedSlugDailyDateRoute,

@@ -20,8 +20,16 @@ const CURATR_ICONS: IconLink[] = [
 
 function setIcons(icons: IconLink[]) {
   if (typeof document === "undefined") return;
-  document.head.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach((el) => el.remove());
+  // The route head now owns the touch icon. Favicon updates must not replace
+  // its install PNG with an original SVG/WebP upload after hydration.
+  const managedTouchIcon = document.head.querySelector('link[rel="manifest"]') &&
+    document.head.querySelector('link[rel="apple-touch-icon"]');
+  document.head.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]').forEach((el) => {
+    if (managedTouchIcon && el.getAttribute('rel') === 'apple-touch-icon') return;
+    el.remove();
+  });
   for (const icon of icons) {
+    if (managedTouchIcon && icon.rel === 'apple-touch-icon') continue;
     const link = document.createElement("link");
     link.rel = icon.rel;
     link.href = icon.href;

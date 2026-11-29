@@ -511,33 +511,6 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
   const branding = topic?.branding_config as any;
   useTopicFavicon(branding);
 
-  // Update manifest dynamically based on topic
-  useEffect(() => {
-    if (!slug) return;
-
-    try {
-      let manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-      if (!manifestLink) {
-        manifestLink = document.createElement('link');
-        manifestLink.rel = 'manifest';
-        document.head.appendChild(manifestLink);
-      }
-      manifestLink.href = `https://fpoywkjgdapgjtdeooak.supabase.co/functions/v1/topic-manifest?slug=${slug}`;
-    } catch (error) {
-      console.error('Failed to update manifest:', error);
-    }
-
-    // Cleanup - restore default on unmount
-    return () => {
-      try {
-        const manifestLink = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
-        if (manifestLink) manifestLink.href = '/manifest.json';
-      } catch (error) {
-        console.error('Failed to restore manifest:', error);
-      }
-    };
-  }, [slug]);
-
   // Optimization #5: Defer secondary hooks until main feed has rendered
   // Parked features (docs/parked-features.md) never load or show while switched off.
   const { sentimentCards } = useSentimentCards(storiesLoading || !FEATURES.sentiment ? undefined : topic?.id);
