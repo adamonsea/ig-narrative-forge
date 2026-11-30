@@ -5,6 +5,7 @@ Deno.test('local feeds leave their own town out of headlines and name other plac
   const rule = headlinePlaceRule('regional', 'Eastbourne');
   assert(rule.includes('do NOT put "Eastbourne" in the headline'));
   assert(rule.includes('DO name that place'));
+  assert(rule.includes('body copy MUST name where the story happens'));
   assert(headlinePlaceEditRule('regional', 'Eastbourne').includes('Keep any other place name'));
 });
 

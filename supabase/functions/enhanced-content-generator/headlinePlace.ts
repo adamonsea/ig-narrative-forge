@@ -9,6 +9,7 @@ export function headlinePlaceRule(topicType: string | null | undefined, region: 
   return [
     `- This feed covers ${place}. Readers know that, so do NOT put "${place}" in the headline when the story happens there.`,
     `- If the story mainly happens somewhere other than ${place} (a nearby town, village or wider area), DO name that place in the headline, e.g. "Hailsham school wins national award".`,
+    `- The body copy MUST name where the story happens at least once, on slide 2 or 3, said naturally (e.g. "at the pier in ${place}", "in Hailsham, near ${place}"). Never leave readers unsure of the place.`,
   ].join('\n');
 }
 
