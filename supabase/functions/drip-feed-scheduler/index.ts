@@ -1,5 +1,6 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { automationGate } from '../_shared/allowance.ts';
+import { normaliseDripSettings, planDripReleases } from '../_shared/dripSchedule.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
@@ -192,201 +193,78 @@ serve(async (req) => {
         continue;
       }
       
-      // Check if we're within release hours
-      const startHour = topic.drip_start_hour ?? 6;
-      const endHour = topic.drip_end_hour ?? 22;
-      
-      const withinReleaseWindow = currentHour >= startHour && currentHour < endHour;
-      
-      // Get ready stories for this topic that don't have scheduled_publish_at set
+      const settings = normaliseDripSettings({
+        intervalHours: topic.drip_release_interval_hours,
+        perRelease: topic.drip_stories_per_release,
+        startHour: topic.drip_start_hour,
+        endHour: topic.drip_end_hour,
+      });
+
+      // Every ready story of THIS feed (slotted or not): the plan is rebuilt from all of them,
+      // so settings changes, races between runs and overfilled slots all correct themselves.
       const { data: readyStories, error: storiesError } = await supabase
         .from('stories')
-        .select(`
-          id, 
-          title, 
-          scheduled_publish_at,
-          drip_queued_at,
-          topic_article_id,
-          article_id
-        `)
-        .eq('status', 'ready')
-        .is('scheduled_publish_at', null)
-        .order('created_at', { ascending: true });
+        .select('id, title, scheduled_publish_at, drip_queued_at, created_at, topic_article_id, article_id')
+        .eq('status', 'ready');
 
       if (storiesError) {
         log(`❌ Error fetching stories: ${storiesError.message}`);
+        results.push({ topic: topic.name, scheduled: 0, skipped: 'fetch_error' });
         continue;
       }
 
-      // Filter stories to only those belonging to this topic
-      const topicStories: ReadyStory[] = [];
-      
-      for (const story of readyStories || []) {
-        if (story.topic_article_id) {
-          // Multi-tenant architecture
-          const { data: topicArticle } = await supabase
-            .from('topic_articles')
-            .select('topic_id')
-            .eq('id', story.topic_article_id)
-            .single();
-          
-          if (topicArticle?.topic_id === topic.id) {
-            topicStories.push(story as ReadyStory);
-          }
-        } else if (story.article_id) {
-          // Legacy architecture
-          const { data: article } = await supabase
-            .from('articles')
-            .select('topic_id')
-            .eq('id', story.article_id)
-            .single();
-          
-          if (article?.topic_id === topic.id) {
-            topicStories.push(story as ReadyStory);
-          }
-        }
+      const taIds = [...new Set((readyStories || []).map((s: any) => s.topic_article_id).filter(Boolean))];
+      const artIds = [...new Set((readyStories || []).filter((s: any) => !s.topic_article_id).map((s: any) => s.article_id).filter(Boolean))];
+      const owner = new Map<string, string>();
+      for (let i = 0; i < taIds.length; i += 200) {
+        const { data } = await supabase.from('topic_articles').select('id, topic_id').in('id', taIds.slice(i, i + 200));
+        for (const r of data || []) owner.set(`ta:${r.id}`, r.topic_id);
       }
+      for (let i = 0; i < artIds.length; i += 200) {
+        const { data } = await supabase.from('articles').select('id, topic_id').in('id', artIds.slice(i, i + 200));
+        for (const r of data || []) owner.set(`a:${r.id}`, r.topic_id);
+      }
+      const topicStories = (readyStories || []).filter((s: any) =>
+        (s.topic_article_id ? owner.get(`ta:${s.topic_article_id}`) : owner.get(`a:${s.article_id}`)) === topic.id
+      );
 
-      if (topicStories.length === 0) {
-        log(`No unscheduled ready stories for ${topic.name}`);
-        results.push({ topic: topic.name, scheduled: 0, skipped: 'no_stories' });
+      const plan = planDripReleases(
+        topicStories.map((s: any) => ({ id: s.id, scheduledAt: s.scheduled_publish_at, createdAt: s.created_at })),
+        now.getTime(),
+        settings,
+      );
+
+      if (plan.size === 0) {
+        log(`Nothing to (re)schedule for ${topic.name}`);
+        results.push({ topic: topic.name, scheduled: 0, skipped: topicStories.length ? 'already_planned' : 'no_stories' });
         continue;
-      }
-
-      log(`Found ${topicStories.length} unscheduled ready stories`);
-
-      // Calculate release slots
-      const intervalHours = topic.drip_release_interval_hours ?? 4;
-      const storiesPerRelease = topic.drip_stories_per_release ?? 2;
-      
-      // Find the next available slot by checking already scheduled stories
-      const { data: existingScheduled } = await supabase
-        .from('stories')
-        .select('scheduled_publish_at')
-        .eq('status', 'ready')
-        .not('scheduled_publish_at', 'is', null)
-        .gte('scheduled_publish_at', now.toISOString());
-      
-      // Count stories per existing time slot
-      const slotCounts = new Map<string, number>();
-      for (const s of existingScheduled || []) {
-        const timeKey = s.scheduled_publish_at;
-        slotCounts.set(timeKey, (slotCounts.get(timeKey) || 0) + 1);
       }
 
       let scheduledCount = 0;
-      let firstSlotTime: Date;
-      
-      if (withinReleaseWindow) {
-        // WITHIN WINDOW: Schedule for next interval today
-        log(`⏰ Within release window (${startHour}:00 - ${endHour}:00 UTC), scheduling now`);
-        
-        firstSlotTime = new Date(now);
-        firstSlotTime.setUTCMinutes(0, 0, 0);
-        // Round up to next interval
-        const currentSlotHour = Math.ceil((currentHour + 1) / intervalHours) * intervalHours;
-        
-        if (currentSlotHour >= endHour) {
-          // If we've passed today's last slot, schedule for tomorrow
-          firstSlotTime.setUTCDate(firstSlotTime.getUTCDate() + 1);
-          firstSlotTime.setUTCHours(startHour);
-          log(`📅 Today's window full, scheduling for tomorrow at ${startHour}:00 UTC`);
-        } else {
-          firstSlotTime.setUTCHours(currentSlotHour);
-        }
-      } else {
-        // OUTSIDE WINDOW: Schedule for next window (tomorrow if after endHour, today if before startHour)
-        firstSlotTime = new Date(now);
-        firstSlotTime.setUTCMinutes(0, 0, 0);
-        
-        if (currentHour >= endHour) {
-          // After today's window - schedule for tomorrow
-          firstSlotTime.setUTCDate(firstSlotTime.getUTCDate() + 1);
-          firstSlotTime.setUTCHours(startHour);
-          log(`⏰ After release window, scheduling for tomorrow at ${startHour}:00 UTC`);
-        } else {
-          // Before today's window - schedule for today's start
-          firstSlotTime.setUTCHours(startHour);
-          log(`⏰ Before release window, scheduling for today at ${startHour}:00 UTC`);
-        }
-      }
-
-      log(`Scheduling up to ${storiesPerRelease} stories per slot, ${intervalHours}h intervals`);
-      log(`First slot: ${firstSlotTime.toISOString()}`);
-
-      let currentSlotTime = new Date(firstSlotTime);
-      let storiesInCurrentSlot = 0;
-      const firstScheduledSlot = firstSlotTime.toISOString();
-
-      for (const story of topicStories) {
-        // Calculate the effective end hour for this slot's day
-        const slotDate = new Date(currentSlotTime);
-        slotDate.setUTCHours(endHour, 0, 0, 0);
-        
-        // If current slot exceeds today's window, move to next day's window
-        if (currentSlotTime >= slotDate) {
-          currentSlotTime.setUTCDate(currentSlotTime.getUTCDate() + 1);
-          currentSlotTime.setUTCHours(startHour, 0, 0, 0);
-          storiesInCurrentSlot = 0;
-          log(`📅 Moving to next day: ${currentSlotTime.toISOString()}`);
-        }
-        
-        // Check how many stories already exist in this slot
-        const slotKey = currentSlotTime.toISOString();
-        const existingInSlot = slotCounts.get(slotKey) || 0;
-        
-        // If slot is full, move to next slot
-        if (storiesInCurrentSlot + existingInSlot >= storiesPerRelease) {
-          currentSlotTime.setUTCHours(currentSlotTime.getUTCHours() + intervalHours);
-          storiesInCurrentSlot = 0;
-          
-          // Re-check if we've exceeded the day's window
-          const newSlotDate = new Date(currentSlotTime);
-          newSlotDate.setUTCHours(endHour, 0, 0, 0);
-          if (currentSlotTime >= newSlotDate) {
-            currentSlotTime.setUTCDate(currentSlotTime.getUTCDate() + 1);
-            currentSlotTime.setUTCHours(startHour, 0, 0, 0);
-            log(`📅 Slot overflow, moving to next day: ${currentSlotTime.toISOString()}`);
-          }
-        }
-
+      let firstSlot: string | undefined;
+      for (const story of topicStories as any[]) {
+        const at = plan.get(story.id);
+        if (!at) continue;
         const { error: updateError } = await supabase
           .from('stories')
-          .update({ 
-            scheduled_publish_at: currentSlotTime.toISOString(),
-            drip_queued_at: now.toISOString()
-          })
-          .eq('id', story.id);
-
+          .update({ scheduled_publish_at: at, drip_queued_at: story.drip_queued_at ?? now.toISOString() })
+          .eq('id', story.id)
+          .eq('status', 'ready');
         if (updateError) {
           log(`❌ Failed to schedule story ${story.id}: ${updateError.message}`);
           continue;
         }
-
-        // Log each scheduled story to database
         await supabase.rpc('log_drip_feed_event', {
           p_topic_id: topic.id,
-          p_event_type: 'story_scheduled',
+          p_event_type: story.scheduled_publish_at ? 'story_rescheduled' : 'story_scheduled',
           p_story_id: story.id,
-          p_details: {
-            title: story.title,
-            scheduled_for: currentSlotTime.toISOString(),
-            stories_in_slot: storiesInCurrentSlot + 1,
-            was_outside_window: !withinReleaseWindow
-          }
+          p_details: { title: story.title, scheduled_for: at, previous: story.scheduled_publish_at },
         });
-
-        log(`📅 Scheduled "${story.title?.substring(0, 40)}..." for ${currentSlotTime.toISOString()} (slot has ${storiesInCurrentSlot + 1}/${storiesPerRelease})`);
+        if (!firstSlot || at < firstSlot) firstSlot = at;
         scheduledCount++;
-        storiesInCurrentSlot++;
       }
 
-      results.push({ 
-        topic: topic.name, 
-        scheduled: scheduledCount, 
-        skipped: '',
-        next_slot: scheduledCount > 0 ? firstScheduledSlot : undefined
-      });
+      results.push({ topic: topic.name, scheduled: scheduledCount, skipped: '', next_slot: firstSlot });
       log(`✅ Scheduled ${scheduledCount} stories for ${topic.name}`);
     }
 

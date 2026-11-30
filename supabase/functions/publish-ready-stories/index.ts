@@ -2,6 +2,7 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { storySimilarity, PUBLISH_DUPLICATE_THRESHOLD } from '../_shared/story-similarity.ts';
+import { pickDueReleases } from '../_shared/dripSchedule.ts';
 import { needsPublishIllustration, PUBLISH_ILLUSTRATION_MODEL } from '../_shared/illustration-gate.ts';
 
 const corsHeaders = {
@@ -29,7 +30,7 @@ serve(async (req) => {
     // First, fetch topics with drip feed enabled to know which topics should hold stories
     const { data: dripFeedTopics, error: topicsError } = await supabase
       .from('topics')
-      .select('id')
+      .select('id, drip_stories_per_release')
       .eq('drip_feed_enabled', true);
 
     if (topicsError) {
@@ -37,6 +38,9 @@ serve(async (req) => {
     }
 
     const dripFeedTopicIds = new Set((dripFeedTopics || []).map(t => t.id));
+    const perReleaseByTopic = new Map((dripFeedTopics || []).map((t: any) => [t.id, t.drip_stories_per_release ?? 2]));
+    // Due drip stories per feed; capped to one release's worth per run after the loop.
+    const dripDueByTopic = new Map<string, Array<{ id: string; scheduledAt: string }>>();
     console.log(`💧 ${dripFeedTopicIds.size} topics have drip feed enabled`);
 
     // Fetch ready stories with topic info
@@ -155,6 +159,7 @@ serve(async (req) => {
 
       // DRIP FEED CHECK: If topic has drip feed enabled
       const isDripFeedTopic = topicId && dripFeedTopicIds.has(topicId);
+      let dripDue = false;
       
       if (isDripFeedTopic) {
         // If story has scheduled_publish_at, check if it's in the future
@@ -170,7 +175,7 @@ serve(async (req) => {
             console.log(`⏰ Drip feed: Holding "${story.title}" until ${story.scheduled_publish_at}`);
             continue;
           }
-          // scheduled_publish_at is in the past, okay to publish
+          dripDue = true; // release time reached
         } else {
           // NO scheduled_publish_at but drip feed is enabled - HOLD the story
           // Scheduler hasn't assigned a time yet, don't publish prematurely
@@ -220,7 +225,21 @@ serve(async (req) => {
         recentTitlesByTopic.set(topicId, recentTitles);
       }
 
+      if (dripDue && topicId) {
+        const list = dripDueByTopic.get(topicId) || [];
+        list.push({ id: story.id, scheduledAt: story.scheduled_publish_at! });
+        dripDueByTopic.set(topicId, list);
+        continue;
+      }
       storiesToPublish.push(story.id);
+    }
+
+    // A missed run never releases a backlog at once: at most one release's worth per feed.
+    for (const [tid, due] of dripDueByTopic) {
+      const pick = pickDueReleases(due, perReleaseByTopic.get(tid) ?? 2);
+      storiesToPublish.push(...pick.map((d) => d.id));
+      const held = due.length - pick.length;
+      if (held > 0) console.log(`💧 Drip feed ${tid}: ${held} due stories held for the next run`);
     }
 
     if (duplicateHeldStories.length > 0) {

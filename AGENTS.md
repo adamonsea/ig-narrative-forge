@@ -50,3 +50,4 @@
 - Feed/Desk/pipeline changes: run `scripts/smoke/feed_smoke.py`; health only via `feed_health`.
 
 - New summary lengths resolve only through `_shared/storyLength.ts` (re-exported in `src/lib`): feed defaults for background/import jobs and Desk `feed` choices, explicit legacy per-story lengths take precedence; stored stories are never resized, so editorial control and attribution survive setting changes.
+- Drip release times come only from `planDripReleases` in `supabase/functions/_shared/dripSchedule.ts` (slots at start hour + k×interval UTC, ≤ per-release each, compared as epoch ms, rebuilt per feed from all its ready stories every run so races and setting changes self-repair); `publish-ready-stories` releases at most one release's worth per feed per run via `pickDueReleases`; tested in `src/lib/dripSchedule.test.ts`, so the owner's Autopilot pace is what actually goes out.
