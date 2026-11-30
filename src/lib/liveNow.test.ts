@@ -109,3 +109,13 @@ describe("findLiveRepeat", () => {
     expect(findLiveRepeat("Pier reopens after storm repairs", live)).toBeNull();
   });
 });
+
+
+describe("queue release order", () => {
+  it("lists the story due out first at the top, unscheduled last", () => {
+    const now = Date.parse("2026-11-30T17:00:00Z");
+    const mk = (id: string, at: string | null) => ({ id, status: "ready", created_at: "2026-11-30T10:00:00Z", scheduled_publish_at: at }) as any;
+    const { queued } = groupHeld([mk("c", null), mk("b", "2026-12-01T06:00:00+00:00"), mk("a", "2026-11-30T18:00:00.000Z")], now);
+    expect(queued.map((s: any) => s.id)).toEqual(["a", "b", "c"]);
+  });
+});
