@@ -22,6 +22,7 @@ import { pinTimeLeft } from "@/lib/storyPin";
 import { StoryDrawer, type PublishedStory } from "./StoryDrawer";
 import { DuplicateCompareDrawer } from "./DuplicateCompareDrawer";
 import { StoryFilters, type StorySort, type StoryTypeFilter } from "./StoryFilters";
+import { liveHeadline } from "@/lib/liveHeadline";
 
 /** Best-effort source label for a story. */
 const storySourceLabel = (s: { publication_name?: string | null | undefined; source_url?: string | null | undefined }): string =>
@@ -424,7 +425,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
         const isLive = feedOrder || (story.status === 'published' && !isScheduled);
         const isReady = !feedOrder && story.status === 'ready' && !isScheduled;
         const isDraft = story.status === 'draft';
-        const storyTitle = story.title || story.headline || 'Untitled';
+        const storyTitle = liveHeadline(story);
         const reads = storyReads?.[story.id] ?? 0;
         const readingNow = readingNowIds.includes(story.id);
         const publishing = publishingNow.has(story.id);
