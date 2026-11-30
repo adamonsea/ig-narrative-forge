@@ -19,12 +19,12 @@ describe("language guide", () => {
     });
   }
   it("honest lines use house style (no em dashes)", () => {
-    for (const line of [READER_LINE, OWNER_LINE, AI_SUMMARY_TAG, FIRST_PAGE_NOTE_LABEL, aiSummaryLine("X")]) expect(line).not.toContain("—");
+    for (const line of [READER_LINE, OWNER_LINE, AI_SUMMARY_TAG, FIRST_PAGE_NOTE_LABEL, aiSummaryLine()]) expect(line).not.toContain("—");
   });
   it("reader line never claims a person checked the story", () => {
     expect(READER_LINE).not.toMatch(/checked/i);
   });
   it("last-slide note names the source", () => {
-    expect(aiSummaryLine("The Argus")).toBe("AI-assisted summary of reporting by The Argus.");
+    expect(aiSummaryLine()).toBe("AI-assisted summary.");
   });
 });

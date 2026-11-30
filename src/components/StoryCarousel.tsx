@@ -843,7 +843,7 @@ export default function StoryCarousel({
                   const palette = feedBrandPalette(brandColor);
                   return (
                     <div className="flex flex-col items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground">{aiSummaryLine(sourceName)}</span>
+                    <span className="text-xs text-muted-foreground">{aiSummaryLine()}</span>
                     <button
                       onClick={(e) => {
                         e.stopPropagation();

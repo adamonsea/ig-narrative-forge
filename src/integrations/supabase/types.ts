@@ -7965,6 +7965,7 @@ export type Database = {
       get_topic_whats_on: {
         Args: { p_topic_id: string }
         Returns: {
+          description: string
           id: string
           location: string
           source_name: string

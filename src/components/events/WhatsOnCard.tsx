@@ -5,6 +5,7 @@ import { EmblaSlideCarousel } from "@/components/ui/embla-slide-carousel";
 import { feedBrandPalette, toCss } from "@/lib/feedBrandColor";
 import { eventLinkKind, recordEventClick } from "@/lib/eventClicks";
 import { SuggestEventButton } from "@/components/events/SuggestEventDialog";
+import { completeDescription } from "@/lib/eventDescription";
 import { coverLines, dateBadge, eventGroup, eventTime, type WhatsOnFeedEvent } from "@/lib/whatsOn";
 
 function brandVars(color?: string | null) {
@@ -78,6 +79,7 @@ export function WhatsOnCard({ events, today, label = "Next 2 weeks", brandColor,
   const slides = [cover, ...events.map((e) => {
     const b = dateBadge(e.start_date);
     const meta = [eventTime(e.start_time), e.location].filter(Boolean).join(" · ");
+    const blurb = completeDescription(e.description, 140);
     return (
       <div key={e.id} className="flex h-full items-center px-5 pb-14 pt-6 md:px-8 md:pb-16 md:pt-8">
         <div className="mx-auto w-full max-w-xl">
@@ -87,10 +89,11 @@ export function WhatsOnCard({ events, today, label = "Next 2 weeks", brandColor,
             <div className="my-1 text-5xl font-bold">{b.day}</div>
             <div className="text-xs font-semibold tracking-[0.1em]">{b.month}</div>
           </div>
-          <h3 className="mt-6 font-lexend text-4xl font-semibold leading-[1.08] text-pretty md:text-5xl">
+          <h3 className={`mt-6 font-lexend font-semibold leading-[1.08] text-pretty ${blurb ? "line-clamp-3 text-3xl md:text-4xl" : "text-4xl md:text-5xl"}`}>
             <span className="sr-only">{`${b.weekday} ${b.day} ${b.month}: `}</span>{e.title}
           </h3>
           {meta && <p className="mt-4 text-lg opacity-75 md:text-xl">{meta}</p>}
+          {blurb && <p className="mt-3 line-clamp-3 text-lg leading-relaxed opacity-80 md:text-xl">{blurb}</p>}
         </div>
       </div>
     );
