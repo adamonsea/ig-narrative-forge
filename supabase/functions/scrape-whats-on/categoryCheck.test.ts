@@ -33,3 +33,18 @@ Deno.test('tag prompt offers the feed\'s existing tags first', () => {
   assertEquals(tagPrompt({ existingTags: ['christmas', 'live music'] }).includes('already uses: christmas, live music'), true);
   assertEquals(rankTags([['a'], ['b', 'a'], null]), ['a', 'b']);
 });
+
+import { clusterName, pickClusterSuggestions, subjectWords } from '../_shared/taxonomy.ts';
+Deno.test('3+ events sharing a tag make a suggestion, biggest first', () => {
+  const ev = [['christmas'], ['christmas', 'family'], ['xmas'], ['family'], ['family'], ['family'], ['comedy']].map((tags) => ({ tags }));
+  assertEquals(pickClusterSuggestions(ev, [], new Set()), [{ tag: 'family', count: 4 }, { tag: 'christmas', count: 3 }]);
+});
+Deno.test('active or dismissed clusters are never suggested again', () => {
+  const ev = [['christmas'], ['christmas'], ['christmas']].map((tags) => ({ tags }));
+  assertEquals(pickClusterSuggestions(ev, [{ tags: ['christmas'] }], new Set()), []);
+});
+Deno.test('the feed\'s own subject is never a cluster', () => {
+  const ev = [['eastbourne'], ['eastbourne'], ['eastbourne events']].map((tags) => ({ tags }));
+  assertEquals(pickClusterSuggestions(ev.concat(ev), [], subjectWords('Eastbourne Briefing', 'Eastbourne', 'eastbourne')), []);
+  assertEquals(clusterName('live music'), 'Live music');
+});

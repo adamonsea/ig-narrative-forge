@@ -210,3 +210,35 @@ export async function tagItems(items: readonly TagItem[], ctx: TagContext): Prom
   }
   return out;
 }
+
+// ─── Cluster suggestions (pure) ──────────────────────────────────────────────
+export const CLUSTER_MIN_EVENTS = 3;
+
+/** "live music" → "Live music". */
+export const clusterName = (tag: string) => tag.charAt(0).toUpperCase() + tag.slice(1);
+
+/** Words naming the feed's whole subject (name, region, handle), which never make a cluster. */
+export function subjectWords(...parts: (string | null | undefined)[]): Set<string> {
+  const out = new Set<string>();
+  for (const p of parts) for (const w of String(p ?? '').toLowerCase().split(/[^a-z0-9]+/)) if (w.length > 2) out.add(w);
+  return out;
+}
+
+/**
+ * Tags shared by 3+ upcoming events that have no cluster yet (any status: active and
+ * dismissed are permanent), biggest first. Tags are already normalised by the tagger,
+ * so variants arrive merged. Subject tags ("eastbourne", "lisbon events") are skipped.
+ */
+export function pickClusterSuggestions(
+  events: readonly { tags: readonly string[] | null }[],
+  existing: readonly { tags: readonly string[] }[],
+  subject: Set<string>,
+): { tag: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const e of events) for (const t of new Set((e.tags ?? []).map((x) => normaliseTag(x)).filter(Boolean) as string[])) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const known = new Set(existing.flatMap((c) => c.tags.map((t) => normaliseTag(t) ?? t)));
+  return [...counts.entries()]
+    .filter(([t, n]) => n >= CLUSTER_MIN_EVENTS && !known.has(t) && !t.split(' ').some((w) => subject.has(w)))
+    .sort((a, b) => b[1] - a[1])
+    .map(([tag, count]) => ({ tag, count }));
+}

@@ -1,3 +1,4 @@
+import { EventClustersSettings } from "@/components/settings/EventClustersSettings";
 import { opt } from "@/lib/optionalProps";
 import { FIRST_PAGE_NOTE_LABEL, OWNER_LINE } from '@/lib/howCuratrWorks';
 import { useEffect, useRef, useState } from "react";
@@ -352,6 +353,7 @@ export function EditorialControlCenter({
           <Page title={label} purpose={purpose}>
             <ShowEventsInFeedSetting topicId={topic.id} />
             <FeedLeadSettings topicId={topic.id} lead={topic.feed_lead} cards={topic.event_cards} currency={topic.event_currency} photos={topic.event_photos_enabled} onSaved={(values) => patch(values)} />
+            <EventClustersSettings topicId={topic.id} />
             <EventCaptionsSettings topicId={topic.id} />
           </Page>
         )}

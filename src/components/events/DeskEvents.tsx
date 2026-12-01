@@ -13,6 +13,7 @@ import { coverSentence, countdown, dateBadge, eventTime, dayLabel, hiddenReason,
 import type { DeskEvent } from "@/hooks/useWhatsOnEvents";
 import { EventCategoryIcon, EVENT_CATEGORY_LABELS, isEventCategory } from "@/components/events/EventCategoryIcon";
 import { useEventCategories, useEventCategoryActions } from "@/hooks/useEventCategories";
+import { topSuggestion, useEventClusters, useSetClusterStatus } from "@/hooks/useEventClusters";
 import { DeskBadge, DeskCard, MetaLine } from "@/components/topic-pipeline/DeskCard";
 import { Textarea } from "@/components/ui/textarea";
 import { InlineError } from "@/components/ui/editorial";
@@ -186,6 +187,21 @@ function CategorySuggestion({ topicId }: { topicId: string }) {
       <p className="min-w-0 flex-1">{s.count} events look like {label}. Add it?</p>
       <Button size="sm" onClick={() => void decide(s.category, "added", s.ids)}>Add</Button>
       <Button size="sm" variant="ghost" onClick={() => void decide(s.category, "skipped")}>Skip</Button>
+    </div>
+  );
+}
+
+/** One amber line for the biggest suggested event group: "67 upcoming events · Christmas [Feature] [Dismiss]". */
+function ClusterSuggestion({ topicId }: { topicId: string }) {
+  const { data } = useEventClusters(topicId);
+  const set = useSetClusterStatus(topicId);
+  const s = topSuggestion(data);
+  if (!s) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-attention/40 bg-attention-soft p-3 text-base">
+      <p className="min-w-0 flex-1">{s.upcoming} upcoming events · {s.name}</p>
+      <Button size="sm" onClick={() => void set(s.id, "active")}>Feature</Button>
+      <Button size="sm" variant="ghost" onClick={() => void set(s.id, "dismissed")}>Dismiss</Button>
     </div>
   );
 }
@@ -488,6 +504,7 @@ export function ComingUpPanel({ toCheck = [], upcoming, leftOut, today, actions,
   return (
     <div className="space-y-3">
       {topicId && <CategorySuggestion topicId={topicId} />}
+      {topicId && <ClusterSuggestion topicId={topicId} />}
       <ToCheckList events={toCheck} today={today} actions={actions} onOpen={(e) => setOpen({ ...e, state: "waiting" })} />
       <FlaggedList events={upcoming.filter((e) => e.state === "live" && liveAreaFlag(e.exclusion_reason, e.area_confirmed))} today={today} actions={actions} onOpen={setOpen} />
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="tablist" aria-label="Which events">

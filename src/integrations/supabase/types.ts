@@ -5282,6 +5282,55 @@ export type Database = {
           },
         ]
       }
+      topic_event_clusters: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          id: string
+          name: string
+          status: string
+          tags: string[]
+          topic_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          name: string
+          status?: string
+          tags: string[]
+          topic_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          name?: string
+          status?: string
+          tags?: string[]
+          topic_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "topic_event_clusters_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "topic_event_clusters_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       topic_event_preferences: {
         Row: {
           created_at: string
@@ -7882,6 +7931,16 @@ export type Database = {
           pwa_installs: number
         }[]
       }
+      get_topic_event_clusters: {
+        Args: { p_topic_id: string }
+        Returns: {
+          id: string
+          name: string
+          status: string
+          tags: string[]
+          upcoming: number
+        }[]
+      }
       get_topic_events: {
         Args: { topic_id_param: string }
         Returns: {
@@ -8430,6 +8489,10 @@ export type Database = {
       set_event_category: {
         Args: { p_category: string; p_event_id: string }
         Returns: number
+      }
+      set_event_cluster_status: {
+        Args: { p_cluster_id: string; p_status: string }
+        Returns: undefined
       }
       set_event_source_auto_publish: {
         Args: { p_on: boolean; p_source_id: string }

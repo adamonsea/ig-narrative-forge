@@ -7,7 +7,7 @@
 import { llmFetch } from '../_shared/llm-router.ts';
 import { STARTING_EVENT_CATEGORIES, SPARE_EVENT_CATEGORIES } from '../_shared/eventCategories.ts';
 import { londonToday } from './extract.ts';
-import { rankTags, tagItems } from '../_shared/taxonomy.ts';
+import { clusterName, pickClusterSuggestions, rankTags, subjectWords, tagItems } from '../_shared/taxonomy.ts';
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -127,3 +127,26 @@ export async function tagUpcomingEvents(supabase: Db, topicId: string, maxTitles
   console.log(`event tags ${topicId}: asked ${groups.length}, tagged ${tagged}`);
   return tagged;
 }
+
+/** After tagging: new suggested clusters for tags 3+ upcoming events share. Never re-asks decided ones. */
+export async function suggestEventClusters(supabase: Db, topicId: string): Promise<number> {
+  const [{ data: events }, { data: existing }, { data: topic }] = await Promise.all([
+    supabase.from('events').select('tags').eq('topic_id', topicId).not('tags', 'is', null)
+      .gte('start_date', londonToday()).in('status', ['published', 'pending']).limit(3000),
+    supabase.from('topic_event_clusters').select('tags').eq('topic_id', topicId),
+    supabase.from('topics').select('name, region, slug').eq('id', topicId).maybeSingle(),
+  ]);
+  const picks = pickClusterSuggestions(events || [], existing || [], subjectWords(topic?.name, topic?.region, topic?.slug));
+  if (!picks.length) return 0;
+  const { error } = await supabase.from('topic_event_clusters')
+    .upsert(picks.map((p) => ({ topic_id: topicId, name: clusterName(p.tag), tags: [p.tag] })), { onConflict: 'topic_id,name', ignoreDuplicates: true });
+  if (error) console.warn('cluster suggest failed:', error.message);
+  return error ? 0 : picks.length;
+}
+
+/** Tag new events, then look for clusters (one background chain per gather). */
+export const tagThenSuggest = async (supabase: Db, topicId: string) => {
+  await tagUpcomingEvents(supabase, topicId);
+  return suggestEventClusters(supabase, topicId);
+};
+
