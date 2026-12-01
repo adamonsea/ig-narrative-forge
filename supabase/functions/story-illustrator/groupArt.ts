@@ -2,6 +2,7 @@
 // made once in the feed's own style or uploaded by the owner, then saved on the group.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { meterUsage } from '../_shared/allowance.ts'
+import { requireTopicManager } from '../_shared/auth.ts'
 
 export const GROUP_ART_CREDITS = 2
 const MAX_UPLOAD = 3 * 1024 * 1024
@@ -31,17 +32,15 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
   const auth = req.headers.get('Authorization') ?? ''
   const url = Deno.env.get('SUPABASE_URL') ?? ''
   const service = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } })
-  const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { auth: { persistSession: false }, global: { headers: { Authorization: auth } } })
   const isService = auth.replace('Bearer ', '') === (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
   const clusterId = typeof body?.clusterId === 'string' ? body.clusterId : ''
   if (!/^[0-9a-f-]{36}$/i.test(clusterId)) return json({ error: 'Invalid request' }, 400, cors)
 
   const { data: c } = await service.from('topic_event_clusters').select('id, topic_id, name, tags, status, accent_color').eq('id', clusterId).maybeSingle()
   if (!c) return json({ error: 'Not found' }, 404, cors)
-  if (!isService) {
-    const { data: ok, error } = await asUser.rpc('can_manage_topic', { p_topic_id: c.topic_id })
-    if (error || ok !== true) return json({ error: 'Not allowed' }, 403, cors)
-  }
+  // Owner/admin of this feed, or the service role (can_manage_topic is not callable by app roles).
+  const denied = await requireTopicManager(req, service, c.topic_id, cors)
+  if (denied) return denied
 
   let bytes: Uint8Array
   let ext: string
