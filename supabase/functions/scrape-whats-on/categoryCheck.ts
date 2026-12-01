@@ -128,18 +128,44 @@ export async function tagUpcomingEvents(supabase: Db, topicId: string, maxTitles
   return tagged;
 }
 
-/** After tagging: new suggested clusters for tags 3+ upcoming events share. Never re-asks decided ones. */
+/** Reconcile suggestions after each gather; every write guards against concurrent owner decisions. */
 export async function suggestEventClusters(supabase: Db, topicId: string): Promise<number> {
-  const [{ data: events }, { data: existing }, { data: topic }] = await Promise.all([
-    supabase.from('events').select('tags').eq('topic_id', topicId).not('tags', 'is', null)
-      .gte('start_date', londonToday()).in('status', ['published', 'pending']).limit(3000),
-    supabase.from('topic_event_clusters').select('tags').eq('topic_id', topicId),
+  const [eventResult, existingResult, topicResult] = await Promise.all([
+    supabase.from('events').select('tags').eq('topic_id', topicId)
+      .gte('start_date', londonToday()).in('status', ['published', 'pending']).order('id').range(0, 999),
+    supabase.from('topic_event_clusters').select('id, name, tags, status').eq('topic_id', topicId),
     supabase.from('topics').select('name, region, slug').eq('id', topicId).maybeSingle(),
   ]);
-  const picks = pickClusterSuggestions(events || [], existing || [], subjectWords(topic?.name, topic?.region, topic?.slug));
+  if (eventResult.error || existingResult.error || topicResult.error) throw new Error('Could not read event groups');
+  // Page all upcoming rows: the threshold denominator includes untagged events too.
+  const events = [...(eventResult.data || [])];
+  const pageSize = 1000;
+  if (events.length === pageSize) {
+    for (let from = pageSize; ; from += pageSize) {
+      const { data, error } = await supabase.from('events').select('tags').eq('topic_id', topicId)
+        .gte('start_date', londonToday()).in('status', ['published', 'pending']).order('id').range(from, from + pageSize - 1);
+      if (error) throw error;
+      events.push(...(data || []));
+      if ((data || []).length < pageSize) break;
+    }
+  }
+  const existing = (existingResult.data || []) as { id: string; name: string; tags: string[]; status: string }[];
+  const topic = topicResult.data;
+  const picks = pickClusterSuggestions(events, existing.filter((c) => c.status !== 'suggested'), subjectWords(topic?.name, topic?.region, topic?.slug));
+  const names = new Set(picks.map((p) => clusterName(p.tag)));
+  const obsolete = existing.filter((c) => c.status === 'suggested' && !names.has(c.name)).map((c) => c.id);
+  if (obsolete.length) {
+    const { error } = await supabase.from('topic_event_clusters').delete().eq('topic_id', topicId).eq('status', 'suggested').in('id', obsolete);
+    if (error) throw error;
+  }
+  for (const p of picks) {
+    const { error } = await supabase.from('topic_event_clusters').update({ tags: p.tags })
+      .eq('topic_id', topicId).eq('name', clusterName(p.tag)).eq('status', 'suggested');
+    if (error) throw error;
+  }
   if (!picks.length) return 0;
   const { error } = await supabase.from('topic_event_clusters')
-    .upsert(picks.map((p) => ({ topic_id: topicId, name: clusterName(p.tag), tags: [p.tag] })), { onConflict: 'topic_id,name', ignoreDuplicates: true });
+    .upsert(picks.map((p) => ({ topic_id: topicId, name: clusterName(p.tag), tags: p.tags })), { onConflict: 'topic_id,name', ignoreDuplicates: true });
   if (error) console.warn('cluster suggest failed:', error.message);
   return error ? 0 : picks.length;
 }

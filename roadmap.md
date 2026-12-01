@@ -1,5 +1,7 @@
 # Roadmap — Editorial profile / Lisboa List
 
+- [x] Theme suggestion tidy-up only: overlap merging, smaller-of-8-or-15% threshold, vague-tag exclusion; refreshed Eastbourne (10)/Lisbon (3) suggestions, decisions guarded. BBC Sussex local arrival confirmed; Argus fetch failed, Herald fetch retries unconfirmed. Smoke 13/15 with the same two known failures; signed-in Desk unavailable. Phase 4 waits for review.
+
 - [x] Theme cards Phase 1: broad-source arrival gate (Lookout sources, whole-word matching, Bylines sections, Eastbourne clean-up, discovery fix). Phase 2 waits for Adam's go-ahead.
 - [x] Theme cards Phase 2 only: shared tagger in `_shared/taxonomy.ts`, `tags` on events and stories, new events tagged after each gather, upcoming events backfilled. Phase 3 waits for Adam.
 - [x] Theme cards Phase 3 only: cluster suggestions after each gather, one-line Feature/Dismiss in the Event pool, on/off list in Settings > Events. Phase 4 waits for Adam.

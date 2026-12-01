@@ -60,6 +60,7 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('refresh'), sourceId: z.string().uuid(), quiet: z.boolean().optional(), noCopy: z.boolean().optional() }),
   z.object({ action: z.literal('photos') }),
   z.object({ action: z.literal('tag'), topicId: z.string().uuid().optional() }),
+  z.object({ action: z.literal('clusters'), topicId: z.string().uuid().optional() }),
   z.object({ action: z.literal('remove'), sourceId: z.string().uuid() }),
   z.object({ action: z.literal('refresh_all') }),
   z.object({ action: z.literal('discover'), topicId: z.string().uuid(), url: Url.optional() }),
@@ -631,6 +632,20 @@ Deno.serve(async (req) => {
       const removed = await cleanupPhotos(supabase, topicIds);
       const saved = await savePhotos(supabase, { limit: 60 });
       return json({ success: true, removed, saved });
+    }
+
+    if (body.action === 'clusters') {
+      // Refresh suggestions only: never categorise, tag, or change reader content.
+      if (!isSystem) return json({ error: 'Unauthorized' }, 401);
+      let ids = body.topicId ? [body.topicId] : [];
+      if (!body.topicId) {
+        const { data, error } = await supabase.from('topics').select('id');
+        if (error) throw error;
+        ids = (data || []).map((t: { id: string }) => t.id);
+      }
+      const clusters: Record<string, number> = {};
+      for (const id of ids) clusters[id] = await suggestEventClusters(supabase, id);
+      return json({ success: true, clusters });
     }
 
     if (body.action === 'tag') {

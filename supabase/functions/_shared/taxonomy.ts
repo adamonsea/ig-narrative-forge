@@ -212,7 +212,9 @@ export async function tagItems(items: readonly TagItem[], ctx: TagContext): Prom
 }
 
 // ─── Cluster suggestions (pure) ──────────────────────────────────────────────
-export const CLUSTER_MIN_EVENTS = 3;
+export const CLUSTER_MIN_EVENTS = 8;
+export const VAGUE_CLUSTER_TAGS = new Set(['social', 'business', 'party', 'workshop', 'event', 'meeting', 'talk', 'misc', 'other']);
+export const clusterThreshold = (total: number) => Math.min(CLUSTER_MIN_EVENTS, Math.ceil(total * 0.15));
 
 /** "live music" → "Live music". */
 export const clusterName = (tag: string) => tag.charAt(0).toUpperCase() + tag.slice(1);
@@ -225,20 +227,40 @@ export function subjectWords(...parts: (string | null | undefined)[]): Set<strin
 }
 
 /**
- * Tags shared by 3+ upcoming events that have no cluster yet (any status: active and
- * dismissed are permanent), biggest first. Tags are already normalised by the tagger,
- * so variants arrive merged. Subject tags ("eastbourne", "lisbon events") are skipped.
+ * Strong browseable themes, biggest first. A strict majority overlap folds a smaller
+ * tag into the larger theme; decided themes can absorb duplicates without being changed.
  */
 export function pickClusterSuggestions(
   events: readonly { tags: readonly string[] | null }[],
   existing: readonly { tags: readonly string[] }[],
   subject: Set<string>,
-): { tag: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const e of events) for (const t of new Set((e.tags ?? []).map((x) => normaliseTag(x)).filter(Boolean) as string[])) counts.set(t, (counts.get(t) ?? 0) + 1);
+): { tag: string; tags: string[]; count: number }[] {
+  const members = new Map<string, Set<number>>();
+  events.forEach((e, i) => {
+    for (const raw of e.tags ?? []) {
+      const tag = normaliseTag(raw);
+      if (!tag || VAGUE_CLUSTER_TAGS.has(tag) || tag.split(' ').some((w) => subject.has(w))) continue;
+      const set = members.get(tag) ?? new Set<number>();
+      set.add(i);
+      members.set(tag, set);
+    }
+  });
   const known = new Set(existing.flatMap((c) => c.tags.map((t) => normaliseTag(t) ?? t)));
-  return [...counts.entries()]
-    .filter(([t, n]) => n >= CLUSTER_MIN_EVENTS && !known.has(t) && !t.split(' ').some((w) => subject.has(w)))
-    .sort((a, b) => b[1] - a[1])
-    .map(([tag, count]) => ({ tag, count }));
+  const threshold = clusterThreshold(events.length);
+  const groups: { tag: string; tags: string[]; members: Set<number>; baseCount: number }[] = [];
+  for (const [tag, ids] of [...members.entries()].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0]))) {
+    const larger = groups.find((g) => g.baseCount > ids.size && [...ids].filter((id) => g.members.has(id)).length > ids.size / 2);
+    if (larger) {
+      // Never change or revive a Featured/Dismissed group or its tags.
+      if (!known.has(tag) && !larger.tags.some((t) => known.has(t))) {
+        larger.tags.push(tag);
+        for (const id of ids) larger.members.add(id);
+      }
+      continue;
+    }
+    if (ids.size >= threshold || known.has(tag)) groups.push({ tag, tags: [tag], members: ids, baseCount: ids.size });
+  }
+  return groups.filter((g) => !g.tags.some((t) => known.has(t)))
+    .map((g) => ({ tag: g.tag, tags: g.tags, count: g.members.size }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
