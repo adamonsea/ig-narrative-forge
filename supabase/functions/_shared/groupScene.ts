@@ -45,7 +45,7 @@ export function groupScene(i: GroupSceneInput): GroupScene {
   const hint = landmark ? (desc ? `${landmark} (${desc.slice(0, 300)})` : landmark) : null
   // One simple subject, not a panorama: the place itself plus one small sign of the theme.
   const subject = landmark
-    ? `one simple, close view of ${landmark}${i.region ? ` in ${i.region}` : ''}, with one small clear sign of ${theme}; no crowd, no wide street scene`
+    ? `one simple, wide, low view of ${landmark}${i.region ? ` in ${i.region}` : ''}, with one small clear sign of ${theme}; no crowd, no wide street scene`
     : `one simple object or small corner scene suggesting ${theme}${i.region ? `, set in ${i.region}` : ''}; no crowd, no wide street scene`
   return { landmark, hint, subject }
 }
