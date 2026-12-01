@@ -3,6 +3,9 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { meterUsage } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
+import { buildIllustrativePrompt } from '../_shared/prompt-helpers.ts'
+import { pickIllustrationColours } from '../_shared/illustration-color.ts'
+import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 
 export const GROUP_ART_CREDITS = 2
 const MAX_UPLOAD = 3 * 1024 * 1024
@@ -19,7 +22,14 @@ const STYLE: Record<string, string> = {
 }
 
 /** Prompt for a group picture: the group's theme, the feed's style, one colour, no text. */
-export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null): string {
+export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null, region?: string | null, set?: ColourSet | null): string {
+  const theme0 = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
+  // House look: the same brief and colour set the feed's story pictures use, so group cards match the feed.
+  if (!style || style === 'editorial_illustrative') {
+    let p = buildIllustrativePrompt('uplifting', `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, null, 'quick')
+    if (set) p += colourSetRule(set)
+    return `${p} No text, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.`
+  }
   const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
   return `${STYLE[style ?? ''] ?? STYLE.editorial_illustrative}. A wide banner evoking "${theme}" events in a local area: an everyday scene or objects, no people's faces in close-up. ` +
     `Use ${color ?? '#10B981'} as the main colour with white and dark ink tints. No text, letters, numbers, logos or frames.`
@@ -51,8 +61,9 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     bytes = Uint8Array.from(atob(body.data), (ch) => ch.charCodeAt(0))
     if (bytes.length > MAX_UPLOAD) return json({ error: 'Picture is over 3MB' }, 400, cors)
   } else {
-    const { data: t } = await service.from('topics').select('created_by, illustration_style, illustration_primary_color, branding_config').eq('id', c.topic_id).single()
-    const color = c.accent_color ?? (t?.branding_config as any)?.primary_color ?? t?.illustration_primary_color ?? null
+    const { data: t } = await service.from('topics').select('created_by, region, illustration_style, illustration_primary_color, branding_config').eq('id', c.topic_id).single()
+    const picked = await pickIllustrationColours(service, c.topic_id, t?.illustration_primary_color ?? '#10B981')
+    const color = c.accent_color ?? picked.color
     const payer = t?.created_by ?? null
     const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits: GROUP_ART_CREDITS, refId: c.id, chargeUser: true })
     if (meter.charge && payer) {
@@ -62,7 +73,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     const res = await fetch('https://api.openai.com/v1/images/generations', {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
+      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, c.accent_color ? null : picked.set), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
     })
     if (!res.ok) {
       console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
