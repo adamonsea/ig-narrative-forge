@@ -43,10 +43,9 @@ export function groupScene(i: GroupSceneInput): GroupScene {
   const landmark = pickGroupLandmark(i)
   const desc = landmark ? (i.descriptions[landmark] ?? '').trim() : ''
   const hint = landmark ? (desc ? `${landmark} (${desc.slice(0, 300)})` : landmark) : null
-  const where = i.region
-    ? landmark
-      ? `at ${landmark} in ${i.region}, with the town's real local streets and buildings around it`
-      : `in a recognisable local street in ${i.region}, using the area's real local architecture and setting`
-    : 'in a local street'
-  return { landmark, hint, subject: `${theme} events ${where}, people enjoying the scene` }
+  // One simple subject, not a panorama: the place itself plus one small sign of the theme.
+  const subject = landmark
+    ? `one simple, close view of ${landmark}${i.region ? ` in ${i.region}` : ''}, with one small clear sign of ${theme}; no crowd, no wide street scene`
+    : `one simple object or small corner scene suggesting ${theme}${i.region ? `, set in ${i.region}` : ''}; no crowd, no wide street scene`
+  return { landmark, hint, subject }
 }

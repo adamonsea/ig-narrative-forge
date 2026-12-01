@@ -5,6 +5,7 @@ import { meterUsage } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
 import { buildIllustrativePrompt } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
+import { loadReferenceImagesFromUrls, loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
 import { groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 
@@ -28,8 +29,8 @@ export function groupArtPrompt(name: string, tags: string[], style: string | nul
   // House look: the same brief and colour set the feed's story pictures use, so group cards match the feed.
   if (!style || style === 'editorial_illustrative') {
     let p = buildIllustrativePrompt('uplifting', scene?.subject ?? `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'quick')
-    if (set) p += colourSetRule(set)
-    return `${p} No text, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.`
+    p += set ? colourSetRule(set) : `\nCOLOUR LIMIT: three inks at most: ${color ?? '#10B981'}, one deep ink and the paper colour. No other colours.`
+    return `${p} Keep it very simple: few large flat shapes, little detail. No text, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.`
   }
   const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
   const place = scene?.hint ? ` Set it at ${scene.hint}${region ? ` in ${region}` : ''}.` : region ? ` Set it in ${region}, using its real local architecture.` : ''
@@ -63,7 +64,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     bytes = Uint8Array.from(atob(body.data), (ch) => ch.charCodeAt(0))
     if (bytes.length > MAX_UPLOAD) return json({ error: 'Picture is over 3MB' }, 400, cors)
   } else {
-    const { data: t } = await service.from('topics').select('created_by, region, illustration_style, illustration_primary_color, branding_config, landmarks, landmark_descriptions').eq('id', c.topic_id).single()
+    const { data: t } = await service.from('topics').select('created_by, region, illustration_style, illustration_primary_color, branding_config, landmarks, landmark_descriptions, landmark_reference_images').eq('id', c.topic_id).single()
     const picked = await pickIllustrationColours(service, c.topic_id, t?.illustration_primary_color ?? '#10B981')
     // Picture colours follow the feed's own picture settings; the group's accent only colours the card.
     const color = picked.color
@@ -82,11 +83,30 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       const { data: d } = await service.rpc('deduct_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Event group picture: ${c.name}` })
       if (!d?.success) return json({ error: 'Not enough credits' }, 402, cors)
     }
-    const res = await fetch('https://api.openai.com/v1/images/generations', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set, scene), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
-    })
+    const prompt = groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set, scene)
+    // The feed's saved photos of the matched landmark shape the building; house covers set the look (same as story pictures).
+    const photosByPlace = t?.landmark_reference_images && typeof t.landmark_reference_images === 'object' ? t.landmark_reference_images as Record<string, Array<{ url?: string }>> : {}
+    const photoUrls = scene.landmark ? (photosByPlace[scene.landmark] ?? []).map((p) => p?.url).filter((u): u is string => typeof u === 'string').slice(0, 2) : []
+    const photos = photoUrls.length ? await loadReferenceImagesFromUrls(photoUrls, 'subject') : []
+    const styles = photos.length && (!t?.illustration_style || t.illustration_style === 'editorial_illustrative') ? await loadStyleReferences() : []
+    const key = Deno.env.get('OPENAI_API_KEY')
+    let res: Response
+    if (photos.length) {
+      const form = new FormData()
+      form.append('model', 'gpt-image-1.5')
+      form.append('prompt', `${prompt}${styles.length ? STYLE_REFERENCE_NOTE : ''}${SUBJECT_REFERENCE_NOTE}`)
+      form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', 'low')
+      form.append('output_format', 'webp'); form.append('output_compression', '70')
+      for (const r of [...styles.slice(0, 2), ...photos]) form.append('image[]', r.blob, r.name)
+      console.log('group art references', styles.length, 'style', photos.length, 'place')
+      res = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form })
+    } else {
+      res = await fetch('https://api.openai.com/v1/images/generations', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'gpt-image-1.5', prompt, n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
+      })
+    }
     if (!res.ok) {
       console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
       if (meter.charge && payer) await service.rpc('add_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Refund: event group picture ${c.name}` }).catch(() => null)
