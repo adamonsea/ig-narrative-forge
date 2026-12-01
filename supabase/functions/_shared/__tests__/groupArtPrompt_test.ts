@@ -17,3 +17,8 @@ Deno.test('the scene writer reads the group events', () => {
   const s = groupStoryText('Christmas', [{ title: 'Carols on the pier', description: 'Sing along' }])
   assertEquals(s[1]?.content, 'Carols on the pier: Sing along')
 })
+
+Deno.test('other picture styles get the same brief as their news pictures', () => {
+  const p = groupArtPrompt('Live music', ['music'], 'cartoon', '#10B981', null, null, null, 'A band playing to a small crowd')
+  assert(p.startsWith('Original editorial cartoon illustrating: A band playing to a small crowd'))
+})

@@ -19,7 +19,7 @@ import {
   extractLocationDetails,
   matchPlaceName,
   buildIllustrativePrompt, illustrativeVariantForQuality, deepInkFor, foilInkFor, NO_FRAME_RULE, WHITE_PAPER_RULE,
-  buildPhotographicPrompt,
+  buildPhotographicPrompt, customStyleBrief,
   generateSatiricalGag,
   buildSatiricalPrompt,
 } from '../_shared/prompt-helpers.ts'
@@ -826,29 +826,7 @@ serve(async (req) => {
     // The four newer styles get their own complete prompt: appending a sentence to the
     // house (risograph) prompt produced near-identical covers.
     const placeLine = locationDetails ? ` Location: ${locationDetails}.` : (topicRegion ? ` Set in ${topicRegion}.` : '')
-    const customStylePrompts: Partial<Record<IllustrationStyle, string>> = {
-      cartoon:
-        `Original editorial cartoon illustrating: ${subjectMatter}. Story: "${promptTitle}".${placeLine} ` +
-        `Hand-drawn comic linework with confident ink outlines, exaggerated but warm character expressions, ` +
-        `bright flat colour fills, simple staging, generous negative space, 3:2 landscape. ` +
-        `No text, letters, numbers or captions. No photographic realism, no 3D rendering, no copied characters or named artist styles. ` +
-        `${WHITE_PAPER_RULE} ${NO_FRAME_RULE}`,
-      bw_editorial_photo:
-        `Aged black-and-white editorial news photograph of: ${subjectMatter}. Story: "${promptTitle}".${placeLine} ` +
-        `Authentic mid-century press photography: silver-gelatin tonal range, visible film grain, slight print wear, ` +
-        `natural available light, candid documentary framing, 35mm perspective, 3:2 landscape. ` +
-        `Strictly monochrome — no colour anywhere. No text or watermarks. No illustration, no CGI. ${NO_FRAME_RULE}`,
-      anime:
-        `Original editorial anime scene depicting: ${subjectMatter}. Story: "${promptTitle}".${placeLine} ` +
-        `Modern cel-shaded anime aesthetic: clean linework, expressive faces, saturated skies, painterly backgrounds, ` +
-        `cinematic wide framing, 3:2 landscape. ` +
-        `No text or subtitles. Do not copy any named studio, franchise or existing character. No photographic realism. ${NO_FRAME_RULE}`,
-      illustrated_icon:
-        `Bold minimal spot illustration for: ${subjectMatter}. Story: "${promptTitle}".${placeLine} ` +
-        `One single clear visual idea, thick uniform strokes, simple geometric shapes, two or three flat colours ` +
-        `(${primaryColor} as the accent) on a clean white background, large amounts of empty space, centred, 3:2 landscape. ` +
-        `No text, no shading, no gradients, no scenery clutter, no photographic detail. ${WHITE_PAPER_RULE} ${NO_FRAME_RULE}`,
-    }
+    const customStylePrompt = customStyleBrief(illustrationStyle, subjectMatter, promptTitle, placeLine, primaryColor)
 
     // Satirical: an LLM writes the joke first, then the artist draws it.
     // Tragic stories are declined by the gag writer and fall back to house style.
@@ -867,7 +845,7 @@ serve(async (req) => {
       }
     }
 
-    let illustrationPrompt = satiricalPrompt ?? customStylePrompts[illustrationStyle]
+    let illustrationPrompt = satiricalPrompt ?? customStylePrompt
       ?? (illustrationStyle === 'editorial_photographic'
         ? buildPhotographicPrompt(storyTone, subjectMatter, promptTitle, primaryColor, topicRegion, locationDetails)
         : buildIllustrativePrompt(storyTone, subjectMatter, promptTitle, primaryColor, topicRegion, locationDetails, illustrativeVariantForQuality(modelConfig.quality)))

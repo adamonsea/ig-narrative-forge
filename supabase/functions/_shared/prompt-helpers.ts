@@ -382,6 +382,35 @@ ${WHITE_PAPER_RULE}
 ${NO_FRAME_RULE}
 `;
 
+/** Complete briefs for the four non-house styles; shared by story and event group pictures so both draw alike. */
+export function customStyleBrief(style: string, subject: string, title: string, placeLine: string, primaryColor: string): string | null {
+  switch (style) {
+    case 'cartoon':
+      return `Original editorial cartoon illustrating: ${subject}. Story: "${title}".${placeLine} ` +
+        `Hand-drawn comic linework with confident ink outlines, exaggerated but warm character expressions, ` +
+        `bright flat colour fills, simple staging, generous negative space, 3:2 landscape. ` +
+        `No text, letters, numbers or captions. No photographic realism, no 3D rendering, no copied characters or named artist styles. ` +
+        `${WHITE_PAPER_RULE} ${NO_FRAME_RULE}`
+    case 'bw_editorial_photo':
+      return `Aged black-and-white editorial news photograph of: ${subject}. Story: "${title}".${placeLine} ` +
+        `Authentic mid-century press photography: silver-gelatin tonal range, visible film grain, slight print wear, ` +
+        `natural available light, candid documentary framing, 35mm perspective, 3:2 landscape. ` +
+        `Strictly monochrome — no colour anywhere. No text or watermarks. No illustration, no CGI. ${NO_FRAME_RULE}`
+    case 'anime':
+      return `Original editorial anime scene depicting: ${subject}. Story: "${title}".${placeLine} ` +
+        `Modern cel-shaded anime aesthetic: clean linework, expressive faces, saturated skies, painterly backgrounds, ` +
+        `cinematic wide framing, 3:2 landscape. ` +
+        `No text or subtitles. Do not copy any named studio, franchise or existing character. No photographic realism. ${NO_FRAME_RULE}`
+    case 'illustrated_icon':
+      return `Bold minimal spot illustration for: ${subject}. Story: "${title}".${placeLine} ` +
+        `One single clear visual idea, thick uniform strokes, simple geometric shapes, two or three flat colours ` +
+        `(${primaryColor} as the accent) on a clean white background, large amounts of empty space, centred, 3:2 landscape. ` +
+        `No text, no shading, no gradients, no scenery clutter, no photographic detail. ${WHITE_PAPER_RULE} ${NO_FRAME_RULE}`
+    default:
+      return null
+  }
+}
+
 export type IllustrativePromptVariant = 'current' | 'handmade' | 'quick';
 
 /** Low-cost tiers blur fine lines and faces into mush, so their brief asks for big cut-paper shapes only. */

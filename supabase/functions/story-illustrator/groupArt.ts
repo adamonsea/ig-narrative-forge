@@ -3,7 +3,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { meterUsage } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
-import { buildIllustrativePrompt, extractSubjectMatter } from '../_shared/prompt-helpers.ts'
+import { buildIllustrativePrompt, buildPhotographicPrompt, customStyleBrief, extractSubjectMatter } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
 import { loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
 import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
@@ -25,30 +25,20 @@ export function groupStoryText(name: string, events: Array<{ title?: string | nu
 const MAX_UPLOAD = 3 * 1024 * 1024
 const TYPES: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
-const STYLE: Record<string, string> = {
-  editorial_illustrative: 'flat editorial poster illustration, bold flat shapes, no shading, no gradients, printed grain',
-  cartoon: 'friendly flat cartoon illustration, clean outlines, flat colour',
-  anime: 'flat anime-inspired illustration, clean cel colour',
-  illustrated_icon: 'simple bold illustrated icon scene, flat colour',
-  satirical: 'flat editorial poster illustration, bold flat shapes',
-  editorial_photographic: 'flat editorial poster illustration, bold flat shapes',
-  bw_editorial_photo: 'flat black and white poster illustration, bold shapes',
-}
 
 /** Prompt for a group picture: the group's theme, the feed's style, one colour, no text. */
 export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null, region?: string | null, set?: ColourSet | null, scene?: GroupScene | null, subject?: string | null): string {
-  const theme0 = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
-  // House look: the same brief and colour set the feed's story pictures use, so group cards match the feed.
-  if (!style || style === 'editorial_illustrative') {
-    // Same 'quick' screen-print brief as low-tier news pictures; the scene writer's subject carries the event's meaning.
-    let p = buildIllustrativePrompt('uplifting', subject ?? scene?.subject ?? `${theme0}: people taking part, the moment that makes this kind of event`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'quick')
-    if (set) p += colourSetRule(set)
-    return `${p} ${TRADEMARK_RULE}${LETTERBOX_RULE}`
-  }
   const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
-  const place = scene?.hint ? ` Set it at ${scene.hint}${region ? ` in ${region}` : ''}.` : region ? ` Set it in ${region}, with local buildings only as faint background shapes.` : ''
-  return `${STYLE[style ?? ''] ?? STYLE.editorial_illustrative}.${place} A wide banner evoking "${theme}" events in a local area: an everyday scene or objects, no people's faces in close-up. ` +
-    `Use ${color ?? '#10B981'} as the main colour with white and dark ink tints. No text, letters, numbers, logos or frames.${LETTERBOX_RULE}`
+  const what = subject ?? scene?.subject ?? `${theme}: people taking part, the moment that makes this kind of event`
+  const ink = color ?? '#10B981'
+  const title = `${name} events`
+  // Same briefs as story pictures for every style; satirical has no story to joke about, so it uses the house brief as news does when no gag fits.
+  const custom = style ? customStyleBrief(style, what, title, scene?.hint ? ` Location: ${scene.hint}.` : region ? ` Set in ${region}.` : '', ink) : null
+  let p = custom ?? (style === 'editorial_photographic'
+    ? buildPhotographicPrompt('uplifting', what, title, ink, region ?? undefined, scene?.hint ?? null)
+    : buildIllustrativePrompt('uplifting', what, title, ink, region ?? undefined, scene?.hint ?? null, 'quick'))
+  if (set && style !== 'editorial_photographic') p += colourSetRule(set)
+  return `${p} ${TRADEMARK_RULE}${LETTERBOX_RULE}`
 }
 
 /** The group card shows the picture as a wide letterbox band with date cards over its centre; compose for that, not a 3:2 story cover. */
@@ -125,9 +115,9 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       if (!d?.success) return json({ error: 'Not enough credits' }, 402, cors)
     }
     const key = Deno.env.get('OPENAI_API_KEY')
-    const houseLook = !t?.illustration_style || t.illustration_style === 'editorial_illustrative'
+    const houseLook = !t?.illustration_style || t.illustration_style === 'editorial_illustrative' || t.illustration_style === 'satirical'
     // Same scene writer as news pictures, reading the group's own upcoming events.
-    const subject = houseLook && key
+    const subject = key
       ? await extractSubjectMatter(groupStoryText(c.name, evs ?? []), key, `${c.name} events`, scene.hint, EVENT_SCENE_DIRECTION)
       : null
     console.log('group art subject', subject)
