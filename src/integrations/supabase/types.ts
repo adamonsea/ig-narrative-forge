@@ -7584,6 +7584,7 @@ export type Database = {
           swipe_count: number
         }[]
       }
+      get_public_event_themes: { Args: { p_topic_id: string }; Returns: Json }
       get_public_slides_for_stories: {
         Args: { p_story_ids: string[] }
         Returns: {

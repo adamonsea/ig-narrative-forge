@@ -10,7 +10,8 @@ export const Route = createFileRoute("/feed/$slug/")({
     return { meta, firstScreen };
   },
   head: ({ loaderData }) => {
-    const h = shareHead(loaderData?.meta) as { meta?: any[]; links?: any[] };
+    const shared = shareHead(loaderData?.meta) as { meta?: any[]; links?: any[] };
+    const h = { ...shared, meta: [...(shared.meta ?? []), { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] };
     const cover = loaderData?.firstScreen?.firstCover;
     if (!cover) return h;
     // News covers: phones (2x, up to 400px) ask for exactly this size. Event photos: one address for every screen.

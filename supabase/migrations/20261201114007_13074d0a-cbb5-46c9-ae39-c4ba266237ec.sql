@@ -1,0 +1,2 @@
+UPDATE public.topic_event_clusters c SET status='active',decided_at=now(),updated_at=now()
+FROM public.topics t WHERE c.topic_id=t.id AND t.slug='eastbourne' AND c.name='Christmas' AND c.status='suggested';

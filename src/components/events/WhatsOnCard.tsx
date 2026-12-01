@@ -25,6 +25,8 @@ interface WhatsOnCardProps {
   today: string;
   /** Which set this is: "Today", "This week" or "Later this month". */
   label?: string | undefined;
+  /** Featured groups change only the existing title, not the card design. */
+  title?: string | undefined;
   brandColor?: string | null | undefined;
   /** The feed's owner: their clicks don't count as sending readers. */
   isOwner?: boolean | undefined;
@@ -36,7 +38,7 @@ interface WhatsOnCardProps {
  * The feed's "What's on" card set, built like a story card: a cover naming the
  * first events, then one event per swipe. Facts and a link back to the source only.
  */
-export function WhatsOnCard({ events, today, label = "Next 2 weeks", brandColor, isOwner = false, suggestTopicId = null }: WhatsOnCardProps) {
+export function WhatsOnCard({ events, today, label = "Next 2 weeks", title = "What's on", brandColor, isOwner = false, suggestTopicId = null }: WhatsOnCardProps) {
   const [slide, setSlide] = useState(0);
   if (!events.length) return null;
   const { lines, more } = coverLines(events, today);
@@ -64,7 +66,7 @@ export function WhatsOnCard({ events, today, label = "Next 2 weeks", brandColor,
       </div>
       <div className="flex flex-1 items-center px-5 pb-14 pt-6 md:px-8 md:pb-16 md:pt-8">
         <div className="mx-auto w-full max-w-xl">
-          <h3 className="font-lexend text-[2.5rem] font-semibold uppercase leading-[1.04] md:text-6xl">What's on</h3>
+          <h3 className="font-lexend text-[2.5rem] font-semibold uppercase leading-[1.04] md:text-6xl">{title}</h3>
           <ul className="mt-4 space-y-1.5 font-lexend text-xl leading-snug md:text-2xl">
             {lines.map((l, i) => (
               <li key={`${l.title}-${i}`}><span className={`font-semibold ${ACCENT}`}>{l.day}</span> {l.title}</li>
@@ -102,14 +104,14 @@ export function WhatsOnCard({ events, today, label = "Next 2 weeks", brandColor,
   const source = current?.source_name || "the organiser";
 
   return (
-    <Card className="feed-card w-full overflow-hidden shadow-lg" style={brandVars(brandColor)} aria-label="What's on">
+    <Card className="feed-card w-full overflow-hidden shadow-lg" style={brandVars(brandColor)} aria-label={title}>
       <div className="relative flex min-h-[600px] flex-col">
         <div className="feed-card-header flex items-center justify-between border-b p-4">
-          <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${ACCENT}`}><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />What's on</span>
+          <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${ACCENT}`}><CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />{title}</span>
           <span className="text-xs text-muted-foreground">{label}</span>
         </div>
         <div className="relative flex-1 overflow-hidden">
-          <EmblaSlideCarousel slides={slides} height="100%" showDots dotStyle="instagram" onSlideChange={setSlide} ariaLabel="What's on: events" />
+          <EmblaSlideCarousel slides={slides} height="100%" showDots dotStyle="instagram" onSlideChange={setSlide} ariaLabel={`${title}: events`} />
         </div>
         <div className="flex min-h-[68px] flex-wrap items-center justify-center gap-2 p-4">
           {current ? (

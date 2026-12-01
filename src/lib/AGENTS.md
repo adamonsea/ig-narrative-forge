@@ -4,3 +4,4 @@
 - Feed API (`/api/public/feed-api/v1/*`, `src/lib/feedApi/`) reads only via guarded `feed_api_events` (hashed token, same `topic_reader_events` as the feed); new resources reuse its envelope.
 
 - Onboarding and Studio share `feedSetup/` for setup, source creation, Look saves and Add story; modules take a caller-scoped client and import no UI, so limits and behaviour cannot drift.
+- Reader themes use `eventThemes.ts` with the public Featured-only RPC; wake at three published upcoming events, share events once and order by date in existing What's on slots, so tagging and ingestion stay independent.

@@ -10,7 +10,7 @@ import { EndOfFeedCTA } from "@/components/EndOfFeedCTA";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSentimentCards } from "@/hooks/useSentimentCards";
 import { useHybridTopicFeedWithKeywords } from "@/hooks/useHybridTopicFeedWithKeywords";
-import { whatsOnPositions, eventCardMode, eventsLedRun, newsSlotsWithin } from "@/lib/feedCardPositions";
+import { whatsOnPositions, eventCardMode, eventsLedRun, newsSlotsWithin, eventSetAtSlot } from "@/lib/feedCardPositions";
 import { resolveStoryCoverStyle } from "@/lib/storyCoverStyle";
 import { feedSurfaceStyles, livePillTone } from "@/lib/feedSurfaces";
 import { WhatsOnCard } from "@/components/events/WhatsOnCard";
@@ -20,7 +20,8 @@ import { effectiveFeedView, showFeedViewToggle, viewShowsEvents, type FeedView }
 import { PinnedStoriesDeck } from "@/components/feed/PinnedStoriesDeck";
 import { usePinnedStories } from "@/hooks/usePinnedStories";
 import { showEventsInFeed, whatsOnSets, londonToday, londonTime, individualEvents } from "@/lib/whatsOn";
-import { useWhatsOnEvents, useEventsFeed, eventsFeedKey } from "@/hooks/useFeedEvents";
+import { useWhatsOnEvents, useEventsFeed, usePublicEventThemes, eventsFeedKey } from "@/hooks/useFeedEvents";
+import { readerEventSets, readerEventRun, type ReaderEventSet } from "@/lib/eventThemes";
 import { useQueryClient } from "@tanstack/react-query";
 const FilterModal = React.lazy(() => import("@/components/FilterModal").then(m => ({ default: m.FilterModal })));
 import { DonationButton } from "@/components/DonationButton";
@@ -369,15 +370,17 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
   // Events-led feeds and individual event cards (feed settings; news-led + grouped is the default)
   const eventsLed = topic?.feed_lead === 'events' && eventsInFeed;
   const individualCards = eventsInFeed && eventCardMode(topic?.feed_lead, topic?.event_cards) === 'individual';
-  const { data: whatsOnEvents } = useWhatsOnEvents(topic?.id, eventsInFeed && !individualCards);
+  const { data: publicThemes } = usePublicEventThemes(topic?.id, eventsInFeed);
+  const { data: whatsOnEvents } = useWhatsOnEvents(topic?.id, eventsInFeed && (!individualCards || (publicThemes?.length ?? 0) > 0));
   // Reader switch (Events | All | News): only when the feed has both to show
   const [chosenView, setChosenView] = useState<FeedView>('all');
   const { events: feedEventsRaw, isLoading: eventsLoading, hasMore: eventsHasMore, loadingMore: eventsLoadingMore, loadMore: loadMoreEvents } = useEventsFeed(topic?.id, individualCards || (eventsInFeed && chosenView === 'events'));
   const eventCurrency = (topic as any)?.event_currency ?? null;
   const whatsOnToday = londonToday();
   const whatsOnClock = londonTime().slice(0, 4); // re-group every 10 minutes
-  const whatsOn = useMemo(() => whatsOnSets(whatsOnEvents ?? [], whatsOnToday, londonTime()), [whatsOnEvents, whatsOnToday, whatsOnClock]);
+  const whatsOn = useMemo(() => readerEventSets(whatsOnSets(whatsOnEvents ?? [], whatsOnToday, londonTime()), publicThemes ?? []), [whatsOnEvents, publicThemes, whatsOnToday, whatsOnClock]);
   const feedEvents = useMemo(() => individualEvents(feedEventsRaw ?? [], whatsOnToday, londonTime()), [feedEventsRaw, whatsOnToday, whatsOnClock]);
+  const eventRun = useMemo(() => readerEventRun(feedEvents, whatsOn, !eventsHasMore), [feedEvents, whatsOn, eventsHasMore]);
   const feedBrand = topic?.branding_config?.primary_color || (topic as any)?.illustration_primary_color;
   // Owner-chosen top bar and background; everything on them is contrast-picked (null = default look)
   const topBarChoice = topic?.branding_config?.top_bar_color;
@@ -402,6 +405,17 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
       <EventCard event={e} brandColor={feedBrand} isOwner={isOwnFeed} currency={eventCurrency} />
     </div>
   );
+  const renderGroupedEvents = (set: ReaderEventSet, key: string) => (
+    <div key={key} className="w-full max-w-2xl">
+      <WhatsOnCard events={set.events} label={set.themeId ? "" : set.label}
+        {...(set.themeId ? { title: set.label } : {})}
+        today={whatsOnToday} brandColor={feedBrand} isOwner={isOwnFeed}
+        suggestTopicId={topicMetadata?.readerEventSubmissions ? topic?.id : null} />
+    </div>
+  );
+  const renderEventUnit = (unit: (typeof eventRun)[number]) => unit.kind === "set"
+    ? renderGroupedEvents(unit.set, `event-set-${unit.set.themeId ?? unit.set.kind}`)
+    : renderEventCard(unit.event);
   useEffect(() => {
     if (!topic?.id) return;
     const t = createHeadlineStopTracker(topic.id, { skip: isOwnFeed });
@@ -764,22 +778,16 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
       // What's on: after story 1, then at least 15 stories apart, never beside another extra card
       // News-led with individual cards: one event at each What's on position
       if (eventsInView && isStory && !eventsLed && individualCards && feedEvents.length > 0 && isWhatsOnPosition(storyIndex)) {
-        items.push(renderEventCard((feedEvents[whatsOnPositions(storyIndex).indexOf(storyIndex) % feedEvents.length])!));
+        const slot = whatsOnPositions(storyIndex).indexOf(storyIndex);
+        const individualRun = eventRun.filter((u) => u.kind === "event");
+        const hasThemes = whatsOn.some((s) => s.themeId);
+        const unit = hasThemes ? (slot < eventRun.length ? eventRun[slot] : individualRun[(slot - eventRun.length) % individualRun.length]) : eventRun[slot % eventRun.length];
+        if (unit) items.push(renderEventUnit(unit));
       }
 
       if (eventsInView && isStory && eventsInFeed && !individualCards && whatsOn.length > 0 && isWhatsOnPosition(storyIndex)) {
-        items.push(
-          <div key={`events-${storyIndex}`} className="w-full max-w-2xl">
-            <WhatsOnCard
-              events={whatsOn[whatsOnPositions(storyIndex).indexOf(storyIndex) % whatsOn.length]!.events}
-              label={whatsOn[whatsOnPositions(storyIndex).indexOf(storyIndex) % whatsOn.length]!.label}
-              today={whatsOnToday}
-              brandColor={topic?.branding_config?.primary_color || (topic as any)?.illustration_primary_color}
-              isOwner={isOwnFeed}
-              suggestTopicId={topicMetadata?.readerEventSubmissions ? topic?.id : null}
-            />
-          </div>
-        );
+        const set = eventSetAtSlot(whatsOn, whatsOnPositions(storyIndex).indexOf(storyIndex));
+        if (set) items.push(renderGroupedEvents(set, `events-${storyIndex}`));
       }
 
       return items;
@@ -939,9 +947,14 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
     if (eventsLed && individualCards && feedView === 'all') {
       const stories = displayableContent.filter((item) => item.type === 'story');
       const run: React.ReactNode[] = [];
-      eventsLedRun(feedEvents.length, stories.length, !eventsHasMore).forEach((item, k) => {
-        if (item.kind === 'event') run.push(renderEventCard(feedEvents[item.index]!));
-        else run.push(...renderStory(stories[item.index]!.data, item.index + 1, k, false));
+      eventsLedRun(eventRun.length, stories.length, !eventsHasMore).forEach((item, k) => {
+        if (item.kind === 'event') {
+          const unit = eventRun[item.index];
+          if (unit) run.push(renderEventUnit(unit));
+        } else {
+          const story = stories[item.index];
+          if (story) run.push(...renderStory(story.data, item.index + 1, k, false));
+        }
         if (item.extrasAt !== null) run.push(...renderExtras(item.extrasAt, k, false));
       });
       return run;
@@ -963,7 +976,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
     quizQuestions, quizCardsEnabled, quizVisitorId, user?.id, markAsAnswered,
     parliamentaryVotes, hasParliamentaryData, parliamentaryDigestVotes,
     hasParliamentaryDigest, topicMetadata, filterMatchesMap, isOwnFeed,
-    eventsInFeed, whatsOn, whatsOnToday, eventsLed, individualCards, feedEvents, feedBrand, eventsHasMore, eventCurrency,
+    eventsInFeed, whatsOn, whatsOnToday, eventsLed, individualCards, feedEvents, eventRun, feedBrand, eventsHasMore, eventCurrency,
     feedView, eventsInView, pinsFirst
   ]);
 
@@ -1387,7 +1400,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
         {/* Content with infinite scroll - chronologically ordered stories and parliamentary mentions */}
         {!loading && feedView === 'events' ? (
           <div className="space-y-6 md:space-y-8 flex flex-col items-center">
-            {feedEvents.map(renderEventCard)}
+            {eventRun.map(renderEventUnit)}
             {eventsHasMore && <div ref={eventsOnlySentinelRef} className="h-px w-full" aria-hidden="true" />}
             {(eventsLoading || eventsLoadingMore) && (
               <div className="w-full max-w-2xl space-y-8">

@@ -1,5 +1,7 @@
 # Roadmap — Editorial profile / Lisboa List
 
+- [x] Theme cards Phase 4: Featured groups wake at 3 published upcoming events, existing swipe cards ordered/de-duplicated in All/Events; Christmas Featured on Eastbourne. 57 tests and transactional public/RLS checks passed; desktop/phone, swipe/source, News-only and scrolling checked, first-card timings no worse. Lisbon unfeatured cards/order unchanged; widgets, tagging and arrivals untouched. Smoke 13/15, same two known source-credit/Lisbon-picture failures. Not published; stopped for review.
+
 - [x] Theme suggestion tidy-up only: overlap merging, smaller-of-8-or-15% threshold, vague-tag exclusion; refreshed Eastbourne (10)/Lisbon (3) suggestions, decisions guarded. BBC Sussex local arrival confirmed; Argus fetch failed, Herald fetch retries unconfirmed. Smoke 13/15 with the same two known failures; signed-in Desk unavailable. Phase 4 waits for review.
 
 - [x] Theme cards Phase 1: broad-source arrival gate (Lookout sources, whole-word matching, Bylines sections, Eastbourne clean-up, discovery fix). Phase 2 waits for Adam's go-ahead.

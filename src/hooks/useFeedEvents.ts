@@ -6,6 +6,22 @@ import { useMemo } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { mergeEventPages, nextEventsOffset, EVENTS_PER_PAGE, type WhatsOnFeedEvent } from "@/lib/whatsOn";
+import type { PublicEventTheme } from "@/lib/eventThemes";
+
+/** Independent of the first-card path; only public Featured groups come back. */
+export function usePublicEventThemes(topicId: string | undefined, enabled: boolean) {
+  return useQuery({
+    queryKey: ["public-event-themes", topicId] as const,
+    enabled: Boolean(topicId) && enabled,
+    staleTime: 60 * 1000,
+    queryFn: async () => {
+      if (!topicId) return [];
+      const { data, error } = await supabase.rpc("get_public_event_themes", { p_topic_id: topicId });
+      if (error) throw error;
+      return (data ?? []) as unknown as PublicEventTheme[];
+    },
+  });
+}
 
 export const eventsFeedKey = (topicId: string | undefined) => ["events-feed", topicId] as const;
 

@@ -294,6 +294,14 @@ export function isWhatsOnPosition(storyIndex: number): boolean {
   return storyIndex >= 1 && whatsOnPositions(storyIndex).includes(storyIndex);
 }
 
+/** Featured cards use existing What's on slots once; old time sets still rotate. */
+export function eventSetAtSlot<T extends { themeId?: string }>(sets: T[], slot: number): T | undefined {
+  if (!sets.some((s) => s.themeId)) return sets[slot % sets.length];
+  if (slot < sets.length) return sets[slot];
+  const timeSets = sets.filter((s) => !s.themeId);
+  return timeSets.length ? timeSets[(slot - sets.length) % timeSets.length] : undefined;
+}
+
 // ---------- Events-led feeds ----------
 
 export type FeedLead = 'news' | 'events';
