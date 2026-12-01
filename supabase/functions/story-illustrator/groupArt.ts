@@ -9,7 +9,8 @@ import { loadReferenceImagesFromUrls, loadStyleReferences, STYLE_REFERENCE_NOTE,
 import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 
-export const GROUP_ART_CREDITS = 2
+// Same model and tier as story pictures (gpt-image-2 medium), so group pictures carry the house print look.
+export const GROUP_ART_CREDITS = 4
 const MAX_UPLOAD = 3 * 1024 * 1024
 const TYPES: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
@@ -28,9 +29,9 @@ export function groupArtPrompt(name: string, tags: string[], style: string | nul
   const theme0 = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
   // House look: the same brief and colour set the feed's story pictures use, so group cards match the feed.
   if (!style || style === 'editorial_illustrative') {
-    let p = buildIllustrativePrompt('uplifting', scene?.subject ?? `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'quick')
+    let p = buildIllustrativePrompt('uplifting', scene?.subject ?? `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'current')
     p += set ? colourSetRule(set) : `\nCOLOUR LIMIT: three inks at most: ${color ?? '#10B981'}, one deep ink and the paper colour. No other colours.`
-    return `${p} Keep it very simple: few large flat shapes, little detail. No text, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.`
+    return `${p} Print-block look: few large flat shapes, no fine linework, no hatching, no small windows or texture detail. No text, signs, lettering, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.`
   }
   const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
   const place = scene?.hint ? ` Set it at ${scene.hint}${region ? ` in ${region}` : ''}.` : region ? ` Set it in ${region}, using its real local architecture.` : ''
@@ -108,15 +109,17 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     // The feed's saved photos of the matched landmark shape the building; house covers set the look (same as story pictures).
     const photosByPlace = t?.landmark_reference_images && typeof t.landmark_reference_images === 'object' ? t.landmark_reference_images as Record<string, Array<{ url?: string }>> : {}
     const photoUrls = scene.landmark ? (photosByPlace[scene.landmark] ?? []).map((p) => p?.url).filter((u): u is string => typeof u === 'string').slice(0, 2) : []
-    const photos = photoUrls.length ? await loadReferenceImagesFromUrls(photoUrls, 'subject') : []
-    const styles = photos.length && (!t?.illustration_style || t.illustration_style === 'editorial_illustrative') ? await loadStyleReferences() : []
+    const photosLoaded = photoUrls.length ? await loadReferenceImagesFromUrls(photoUrls, 'subject') : []
+    const styles = (!t?.illustration_style || t.illustration_style === 'editorial_illustrative') ? await loadStyleReferences() : []
+    // Place photos only ride alongside the house covers (as for stories); alone they pull in photographic detail.
+    const photos = styles.length ? photosLoaded : []
     const key = Deno.env.get('OPENAI_API_KEY')
     let res: Response
-    if (photos.length) {
+    if (styles.length) {
       const form = new FormData()
-      form.append('model', 'gpt-image-1.5')
-      form.append('prompt', `${prompt}${styles.length ? STYLE_REFERENCE_NOTE : ''}${SUBJECT_REFERENCE_NOTE}`)
-      form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', 'low')
+      form.append('model', 'gpt-image-2')
+      form.append('prompt', `${prompt}${STYLE_REFERENCE_NOTE}${photos.length ? SUBJECT_REFERENCE_NOTE : ''}`)
+      form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', 'medium')
       form.append('output_format', 'webp'); form.append('output_compression', '70')
       for (const r of [...styles.slice(0, 2), ...photos]) form.append('image[]', r.blob, r.name)
       console.log('group art references', styles.length, 'style', photos.length, 'place')
@@ -125,7 +128,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       res = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'gpt-image-1.5', prompt, n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
+        body: JSON.stringify({ model: 'gpt-image-2', prompt, n: 1, size: '1536x1024', quality: 'medium', output_format: 'webp', output_compression: 70 }),
       })
     }
     if (!res.ok) {
