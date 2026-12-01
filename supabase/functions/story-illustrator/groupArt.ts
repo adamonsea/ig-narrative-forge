@@ -63,7 +63,8 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
   } else {
     const { data: t } = await service.from('topics').select('created_by, region, illustration_style, illustration_primary_color, branding_config').eq('id', c.topic_id).single()
     const picked = await pickIllustrationColours(service, c.topic_id, t?.illustration_primary_color ?? '#10B981')
-    const color = c.accent_color ?? picked.color
+    // Picture colours follow the feed's own picture settings; the group's accent only colours the card.
+    const color = picked.color
     const payer = t?.created_by ?? null
     const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits: GROUP_ART_CREDITS, refId: c.id, chargeUser: true })
     if (meter.charge && payer) {
@@ -73,7 +74,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     const res = await fetch('https://api.openai.com/v1/images/generations', {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, c.accent_color ? null : picked.set), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
+      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
     })
     if (!res.ok) {
       console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
