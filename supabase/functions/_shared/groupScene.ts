@@ -41,12 +41,12 @@ export function pickGroupLandmark(i: GroupSceneInput): string | null {
 export function groupScene(i: GroupSceneInput): GroupScene {
   const theme = [i.name, ...i.tags.filter((t) => t.toLowerCase() !== i.name.toLowerCase())].slice(0, 4).join(', ')
   const landmark = pickGroupLandmark(i)
-  const desc = landmark ? (i.descriptions[landmark] ?? '').trim() : ''
-  const hint = landmark ? (desc ? `${landmark} (${desc.slice(0, 300)})` : landmark) : null
-  // One simple subject, not a panorama: the place itself plus one small sign of the theme.
-  const subject = landmark
-    ? `one simple, wide, low view of ${landmark}${i.region ? ` in ${i.region}` : ''}, with one small clear sign of ${theme}; no crowd, no wide street scene`
-    : `one simple object or small corner scene suggesting ${theme}${i.region ? `, set in ${i.region}` : ''}; no crowd, no wide street scene`
+  // Background only: the landmark's name, never its detailed description, so the place stays a quiet silhouette.
+  const hint = landmark ? `a simple flat silhouette of ${landmark} far in the background` : null
+  // The event's activity is the subject (easel and canvas, guitar and amp, wreath); architecture is only background.
+  const subject = `the activity of ${theme} events shown through one or two simple objects or one small figure doing it, in the foreground` +
+    (landmark ? `, with ${landmark}${i.region ? ` in ${i.region}` : ''} as a faint, simple background silhouette` : i.region ? `, with a hint of ${i.region} as a faint background shape` : '') +
+    '; no crowd, no street scene, no detailed buildings'
   return { landmark, hint, subject }
 }
 

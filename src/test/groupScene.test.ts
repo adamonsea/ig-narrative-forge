@@ -17,8 +17,8 @@ describe('group picture setting', () => {
     expect(s.landmark).toBeNull()
     expect(s.subject).toContain('Eastbourne')
   })
-  it('passes the saved description as the place hint', () => {
-    expect(groupScene({ ...base, venues: ['Devonshire Park Theatre'] }).hint).toContain('Victorian theatre front')
+  it('keeps the landmark as background only, without its detailed description', () => {
+    expect(groupScene({ ...base, venues: ['Devonshire Park Theatre'] }).hint).not.toContain('Victorian theatre front')
   })
 })
 

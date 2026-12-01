@@ -5,7 +5,7 @@ import { meterUsage } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
 import { buildIllustrativePrompt } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
-import { loadReferenceImagesFromUrls, loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
+import { loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
 import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 
@@ -31,10 +31,10 @@ export function groupArtPrompt(name: string, tags: string[], style: string | nul
   if (!style || style === 'editorial_illustrative') {
     let p = buildIllustrativePrompt('uplifting', scene?.subject ?? `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'current')
     p += set ? colourSetRule(set) : `\nCOLOUR LIMIT: three inks at most: ${color ?? '#10B981'}, one deep ink and the paper colour. No other colours.`
-    return `${p} Print-block look: few large flat shapes, no fine linework, no hatching, no small windows or texture detail. No text, signs, lettering, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.${LETTERBOX_RULE}`
+    return `${p} Print-block look: 12 to 20 large flat shapes in total, the event activity is the subject and any building is a plain flat background silhouette with no windows, brickwork or ornament, no fine linework, no hatching, no small windows or texture detail. No text, signs, lettering, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.${LETTERBOX_RULE}`
   }
   const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
-  const place = scene?.hint ? ` Set it at ${scene.hint}${region ? ` in ${region}` : ''}.` : region ? ` Set it in ${region}, using its real local architecture.` : ''
+  const place = scene?.hint ? ` Set it at ${scene.hint}${region ? ` in ${region}` : ''}.` : region ? ` Set it in ${region}, with local buildings only as faint background shapes.` : ''
   return `${STYLE[style ?? ''] ?? STYLE.editorial_illustrative}.${place} A wide banner evoking "${theme}" events in a local area: an everyday scene or objects, no people's faces in close-up. ` +
     `Use ${color ?? '#10B981'} as the main colour with white and dark ink tints. No text, letters, numbers, logos or frames.${LETTERBOX_RULE}`
 }
@@ -42,7 +42,7 @@ export function groupArtPrompt(name: string, tags: string[], style: string | nul
 /** The group card shows the picture as a wide letterbox band with date cards over its centre; compose for that, not a 3:2 story cover. */
 export const LETTERBOX_RULE = '\n\nFORMAT (overrides any 3:2 composition above): this picture is shown as a WIDE LETTERBOX BAND, about 2.2:1. ' +
   'Only the middle horizontal band (roughly the central 60% of the height) is visible; the top and bottom fifths are cropped away. ' +
-  'Compose for that band: keep every important shape, including the whole building and its roofline, inside the middle band, with sky and ground as plain flat fill above and below. ' +
+  'Compose for that band: keep every important shape inside the middle band (a background building may be cut off), with sky and ground as plain flat fill above and below. ' +
   'Small date cards sit over the centre, so keep the centre calm and open, with the main subject spread to the left and right thirds. ' +
   'A wide, low, panoramic arrangement, never a tall or close-cropped subject.'
 
@@ -113,13 +113,9 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       if (!d?.success) return json({ error: 'Not enough credits' }, 402, cors)
     }
     const prompt = groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set, scene)
-    // The feed's saved photos of the matched landmark shape the building; house covers set the look (same as story pictures).
-    const photosByPlace = t?.landmark_reference_images && typeof t.landmark_reference_images === 'object' ? t.landmark_reference_images as Record<string, Array<{ url?: string }>> : {}
-    const photoUrls = scene.landmark ? (photosByPlace[scene.landmark] ?? []).map((p) => p?.url).filter((u): u is string => typeof u === 'string').slice(0, 2) : []
-    const photosLoaded = photoUrls.length ? await loadReferenceImagesFromUrls(photoUrls, 'subject') : []
     const styles = (!t?.illustration_style || t.illustration_style === 'editorial_illustrative') ? await loadStyleReferences() : []
-    // Place photos only ride alongside the house covers (as for stories); alone they pull in photographic detail.
-    const photos = styles.length ? photosLoaded : []
+    // No venue photos: they pulled in architectural detail; the house covers alone set the look.
+    const photos: Array<{ blob: Blob; name: string }> = []
     const key = Deno.env.get('OPENAI_API_KEY')
     // Moderation is non-deterministic and sometimes trips on real place photos: retry once without them.
     const call = (withPhotos: boolean): Promise<Response> => {
