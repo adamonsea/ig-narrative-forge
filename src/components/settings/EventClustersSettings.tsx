@@ -95,7 +95,7 @@ function GroupLookDrawer({ cluster, topicId, swatches, feedColor, onClose, save 
 
   return (
     <WorkspaceDrawer open onOpenChange={(o) => { if (!o) onClose(); }} title={cluster.name}>
-      <div className="relative h-40 overflow-hidden rounded-xl" style={{ background: fill }} aria-hidden="true">
+      <div className="relative aspect-[2.2/1] overflow-hidden rounded-xl" style={{ background: fill }} aria-hidden="true">
         {art && "imageUrl" in art && <img src={art.imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
         {art && "category" in art && <EventCategoryIllustration category={art.category} color={fill} angled={false} className="absolute inset-0 h-full w-full" />}
       </div>
