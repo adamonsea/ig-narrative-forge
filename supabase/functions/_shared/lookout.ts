@@ -161,3 +161,22 @@ export function arrivalRule(input: {
   const placeGate = input.regional && (input.lookout || national);
   return { trusted, placeGate };
 }
+
+/** How much of a story the "opening" covers: headline plus roughly the first paragraphs. */
+export const OPENING_CHARS = 600;
+
+/**
+ * Where a story names a place on the patch. "strong" = in the headline or opening, or named
+ * twice or more; "weak" = only one late mention (needs a context check); null = none.
+ */
+export function placeEvidence(
+  title: string, body: string, places: PatchPlaces,
+): { place: string; strength: "strong" | "weak" } | null {
+  const place = lookoutPlace(title, body, places);
+  if (!place) return null;
+  if (lookoutPlace(title, (body || "").slice(0, OPENING_CHARS), places)) return { place, strength: "strong" };
+  const text = `${title || ""} \n ${body || ""}`;
+  const pattern = place.trim().split(/\s+/).map(escapeRegex).join("[\\s-]+");
+  const hits = text.match(new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, "gu"))?.length ?? 0;
+  return { place, strength: hits >= 2 ? "strong" : "weak" };
+}

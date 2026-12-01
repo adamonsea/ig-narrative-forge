@@ -1,3 +1,4 @@
+import { stripFurnitureHtml } from './articleBody.ts';
 import { ContentExtractionResult } from './types.ts';
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36';
@@ -107,7 +108,7 @@ export function extractContentFromHTML(html: string, url: string): ContentExtrac
   console.log(`🔍 Starting progressive content extraction for: ${url}`);
   
   // Clean HTML from scripts, styles, and other noise
-  let cleanHtml = html
+  let cleanHtml = stripFurnitureHtml(html)
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
     .replace(/<nav[^>]*>[\s\S]*?<\/nav>/gi, '')

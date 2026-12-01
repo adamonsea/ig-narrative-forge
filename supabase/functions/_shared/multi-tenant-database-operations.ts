@@ -1,7 +1,10 @@
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { calculateRegionalRelevance, TopicRegionalConfig } from './region-config.ts'
 import { calculateTopicRelevance, TopicConfig } from './hybrid-content-scoring.ts'
-import { arrivalRule, isLookout, lookoutPlace, mentionsTerm, outsideNetworkSection } from './lookout.ts'
+import { arrivalRule, isLookout, placeEvidence, mentionsTerm, outsideNetworkSection } from './lookout.ts'
+import { articleBodyText } from './articleBody.ts'
+import { storyIsAboutPlace } from './placeCheck.ts'
+import { logApiUsage } from './allowance.ts'
 import { parseNearbyPlaces } from './news-values.ts'
 
 // UUID validation helper to prevent "invalid input syntax for type uuid" errors
@@ -240,6 +243,8 @@ export class MultiTenantDatabaseOperations {
     for (const article of allowedArticles) {
       try {
         result.articlesProcessed++
+        // Keep only the story itself (no menus, related links or promo boxes) for matching and storage.
+        if (article.body) article.body = articleBodyText(article.body)
 
         if (outsideNetworkSection(article.source_url, sourceFeedUrl)) {
           console.log(`   ❌ DROPPED: another region's section of this network (${article.source_url})`)
@@ -252,10 +257,24 @@ export class MultiTenantDatabaseOperations {
           trusted: isTrustedSource, lookout, regional: topic.topic_type === 'regional',
         })
         const trustedHere = rule.trusted
-        if (rule.placeGate && !lookoutPlace(article.title || '', article.body || '', patch)) {
-          console.log(`   ❌ DROPPED: story from a broad/national site names no place on the patch: "${article.title?.substring(0, 60)}"`)
-          result.rejectedLowRelevance++
-          continue
+        if (rule.placeGate) {
+          // The place must come from the story itself: headline/opening counts fully; one late mention gets a context check.
+          const evidence = placeEvidence(article.title || '', article.body || '', patch)
+          if (!evidence) {
+            console.log(`   ❌ DROPPED: story from a broad/national site names no place on the patch: "${article.title?.substring(0, 60)}"`)
+            result.rejectedLowRelevance++
+            continue
+          }
+          if (evidence.strength === 'weak') {
+            const about = await storyIsAboutPlace(evidence.place, article.title || '', article.body || '')
+            await logApiUsage(this.supabase, { service_name: 'lovable_ai', operation: 'place_check', user_id: topic.created_by ?? null, topic_id: topicId })
+            if (about === false) {
+              console.log(`   ❌ DROPPED: only a passing mention of ${evidence.place}: "${article.title?.substring(0, 60)}"`)
+              result.rejectedLowRelevance++
+              continue
+            }
+            // null = check unavailable: the story goes on to normal scoring rather than being lost.
+          }
         }
 
         // Phase 1: Apply topic-specific filtering with competing region detection

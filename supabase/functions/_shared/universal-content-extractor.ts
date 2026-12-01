@@ -1,3 +1,4 @@
+import { stripFurnitureHtml, articleBodyText } from './articleBody.ts';
 import { ContentExtractionResult, StructuredArticleCandidate } from './types.ts';
 
 const MAX_JSONLD_SCRIPTS = 10;
@@ -1132,7 +1133,7 @@ export class UniversalContentExtractor {
     console.log(`🔍 Starting enhanced content extraction for ${this.domain}`);
     
     // Clean HTML from noise before processing
-    const cleanHtml = this.cleanHTML(html);
+    const cleanHtml = this.cleanHTML(stripFurnitureHtml(html));
     
     const structuredEntries = this.parseStructuredData(cleanHtml);
 
@@ -1148,7 +1149,7 @@ export class UniversalContentExtractor {
     if (!published_at) published_at = this.extractPublishedDate(cleanHtml);
     
     // Extract main content using enhanced strategies
-    const content = this.extractMainContent(cleanHtml);
+    const content = articleBodyText(this.extractMainContent(cleanHtml));
     
     // Calculate metrics
     const wordCount = this.countWords(content);

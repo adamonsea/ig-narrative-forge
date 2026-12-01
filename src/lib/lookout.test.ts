@@ -122,3 +122,54 @@ describe("Parallel sources never share a scraper", () => {
     out.forEach((urls, i) => expect(urls[0]!.startsWith(sources[i]!.url)).toBe(true));
   });
 });
+
+import { readFileSync } from "node:fs";
+import { articleBodyText, stripFurnitureHtml, placeEvidence } from "./lookout";
+
+const FOREMAN = readFileSync(new URL("./__fixtures__/bbc-foreman.txt", import.meta.url), "utf8");
+const FOREMAN_TITLE = "Lindsay and Craig Foreman back on hunger strike in Iran prison";
+
+describe("Article body only", () => {
+  it("drops the BBC menu and the related links that named Eastbourne", () => {
+    expect(FOREMAN).toContain("Charity in Eastbourne");
+    const body = articleBodyText(FOREMAN);
+    expect(body.slice(0, 120)).toContain("Lindsay and Craig Foreman have been detained");
+    expect(body).toContain("Lindsay and Craig Foreman, from East Sussex");
+    expect(body).toContain("home with their family");
+    expect(body).not.toContain("Eastbourne");
+    expect(body).not.toContain("Close menu");
+  });
+
+  it("keeps the Foreman story out of Eastbourne once only the story is read", () => {
+    expect(placeEvidence(FOREMAN_TITLE, FOREMAN, PATCH)).not.toBeNull(); // the old, cluttered text matched
+    expect(placeEvidence(FOREMAN_TITLE, articleBodyText(FOREMAN), PATCH)).toBeNull();
+  });
+
+  it("removes nav, footer and related boxes from HTML but keeps body paragraphs", () => {
+    const html = `<nav>Eastbourne news</nav><article><h1>Bus strike</h1><p>Drivers walked out.</p>
+      <div class="related-stories"><a>Charity in Eastbourne</a></div></article><footer>Seaford</footer>`;
+    const out = stripFurnitureHtml(html);
+    expect(out).toContain("Drivers walked out.");
+    expect(out).not.toContain("Eastbourne");
+    expect(out).not.toContain("Seaford");
+  });
+
+  it("leaves a story without furniture untouched", () => {
+    const text = "Drivers in Eastbourne walked out today over pay. The strike affects routes to Seaford.";
+    expect(articleBodyText(text)).toBe(text);
+  });
+});
+
+describe("Place evidence", () => {
+  const filler = "The council said work would continue next year. ".repeat(20);
+  it("counts the headline or opening fully", () => {
+    expect(placeEvidence("Eastbourne bus strike", filler, PATCH)?.strength).toBe("strong");
+    expect(placeEvidence("Bus strike", `Drivers in Polegate walked out. ${filler}`, PATCH)?.strength).toBe("strong");
+  });
+  it("marks one late, isolated mention as weak so it gets a context check", () => {
+    expect(placeEvidence("Iran couple on hunger strike", `${filler} A vigil was once held in Eastbourne.`, PATCH)?.strength).toBe("weak");
+  });
+  it("counts repeated later mentions as strong", () => {
+    expect(placeEvidence("Bus strike", `${filler} Eastbourne routes stop. Eastbourne depot shut.`, PATCH)?.strength).toBe("strong");
+  });
+});
