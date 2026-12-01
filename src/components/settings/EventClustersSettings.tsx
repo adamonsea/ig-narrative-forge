@@ -13,7 +13,7 @@ import { feedBrandPalette, toCss } from "@/lib/feedBrandColor";
 import { groupArt } from "@/lib/eventGroupLook";
 import { cn } from "@/lib/utils";
 import {
-  refreshClusters, saveGroupPicture, useEventClusters, useSetClusterLook, useSetClusterStatus, type EventCluster,
+  refreshClusters, reuseGroupPicture, saveGroupPicture, useGroupLibrary, useEventClusters, useSetClusterLook, useSetClusterStatus, type EventCluster,
 } from "@/hooks/useEventClusters";
 
 const CATEGORIES = (Object.keys(EVENT_CATEGORY_LABELS) as EventCategory[]).filter((k) => k !== "other");
@@ -62,11 +62,20 @@ function GroupLookDrawer({ cluster, topicId, swatches, feedColor, onClose, save 
 }) {
   const qc = useQueryClient();
   const file = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<"upload" | "make" | null>(null);
+  const [busy, setBusy] = useState<"upload" | "make" | "reuse" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const look = lookOf(cluster);
   const fill = toCss(feedBrandPalette(cluster.accent_color ?? feedColor).light.fill);
   const art = groupArt(cluster);
+  const library = useGroupLibrary(cluster.id).data ?? [];
+  const reuse = async (storyId: string) => {
+    setError(null);
+    setBusy("reuse");
+    const err = await reuseGroupPicture(cluster.id, storyId);
+    setBusy(null);
+    if (err) setError(err);
+    await refreshClusters(qc, topicId);
+  };
 
   const picture = async (upload?: File) => {
     setError(null);
@@ -105,6 +114,17 @@ function GroupLookDrawer({ cluster, topicId, swatches, feedColor, onClose, save 
             );
           })}
         </div>
+        {library.length > 0 && (
+          <div className="grid grid-cols-4 gap-2">
+            {library.map((p) => (
+              <button key={p.storyId} type="button" aria-label={p.title} title={p.title} disabled={busy !== null}
+                onClick={() => void reuse(p.storyId)}
+                className="h-14 overflow-hidden rounded-lg ring-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-purple-bright">
+                <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void picture(f); }} />

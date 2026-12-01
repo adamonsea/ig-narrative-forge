@@ -21,3 +21,19 @@ describe('group picture setting', () => {
     expect(groupScene({ ...base, venues: ['Devonshire Park Theatre'] }).hint).toContain('Victorian theatre front')
   })
 })
+
+import { libraryMatches } from '../../supabase/functions/_shared/groupScene'
+describe('library pictures for a group', () => {
+  const rows = [
+    { id: 'a', title: 'New exhibition opens at Towner Art Gallery', cover_illustration_url: 'u1' },
+    { id: 'b', title: 'Council tax rises', cover_illustration_url: 'u2' },
+    { id: 'c', title: 'Local artists show work', cover_illustration_url: 'u3' },
+    { id: 'd', title: 'Art fair returns', cover_illustration_url: null },
+  ]
+  it('offers only fitting pictures, venue first', () => {
+    expect(libraryMatches('Art exhibition', ['art'], 'Towner Art Gallery', rows).map((p) => p.storyId)).toEqual(['a'])
+  })
+  it('nothing fits, nothing offered', () => {
+    expect(libraryMatches('Comedy', ['comedy'], null, rows)).toEqual([])
+  })
+})

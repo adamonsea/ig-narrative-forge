@@ -49,3 +49,21 @@ export function groupScene(i: GroupSceneInput): GroupScene {
     : `one simple object or small corner scene suggesting ${theme}${i.region ? `, set in ${i.region}` : ''}; no crowd, no wide street scene`
   return { landmark, hint, subject }
 }
+
+export interface LibraryPicture { storyId: string; imageUrl: string; title: string }
+
+/** Story pictures whose headline names the group's theme or venue (whole words, plain plurals), venue matches first; max 8. */
+export function libraryMatches(name: string, tags: string[], landmark: string | null,
+  rows: Array<{ id: string; title: string | null; cover_illustration_url: string | null }>): LibraryPicture[] {
+  const terms = [...new Set([...words(name), ...tags.flatMap(words)])].filter((w) => !GENERIC.has(w))
+  const lm = landmark?.toLowerCase() ?? null
+  const scored = rows.flatMap((r) => {
+    if (!r.cover_illustration_url || !r.title) return []
+    const t = r.title.toLowerCase()
+    const tw = new Set(words(t))
+    let score = lm && t.includes(lm) ? 3 : 0
+    for (const w of terms) if (tw.has(w) || tw.has(`${w}s`) || (w.endsWith('s') && tw.has(w.slice(0, -1)))) score += 1
+    return score ? [{ score, p: { storyId: r.id, imageUrl: r.cover_illustration_url, title: r.title } }] : []
+  })
+  return scored.sort((a, b) => b.score - a.score).slice(0, 8).map((x) => x.p)
+}

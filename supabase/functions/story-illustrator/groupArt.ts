@@ -6,7 +6,7 @@ import { requireTopicManager } from '../_shared/auth.ts'
 import { buildIllustrativePrompt } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
 import { loadReferenceImagesFromUrls, loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
-import { groupScene, type GroupScene } from '../_shared/groupScene.ts'
+import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 
 export const GROUP_ART_CREDITS = 2
@@ -55,9 +55,30 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
   const denied = await requireTopicManager(req, service, c.topic_id, cors)
   if (denied) return denied
 
+  // Library: this feed's own story pictures whose headline fits the group (name, tags, matched venue).
+  const libraryOf = async () => {
+    const { data: t } = await service.from('topics').select('region, landmarks, landmark_descriptions').eq('id', c.topic_id).single()
+    const { data: rows } = await service.from('stories')
+      .select('id, title, cover_illustration_url, topic_article:topic_article_id!inner(topic_id)')
+      .eq('topic_article.topic_id', c.topic_id).not('cover_illustration_url', 'is', null)
+      .order('created_at', { ascending: false }).limit(1000)
+    const scene = groupScene({ region: t?.region ?? null, name: c.name, tags: c.tags ?? [], venues: [],
+      landmarks: Array.isArray(t?.landmarks) ? t.landmarks.filter((l: unknown): l is string => typeof l === 'string') : [], descriptions: {} })
+    return libraryMatches(c.name, c.tags ?? [], scene.landmark, (rows ?? []) as Array<{ id: string; title: string | null; cover_illustration_url: string | null }>)
+  }
+  if (body.groupArt === 'library') return json({ pictures: await libraryOf() }, 200, cors)
+
   let bytes: Uint8Array
   let ext: string
-  if (body.groupArt === 'upload') {
+  if (body.groupArt === 'reuse') {
+    const pick = (await libraryOf()).find((p) => p.storyId === body.storyId)
+    if (!pick) return json({ error: 'Picture not found' }, 404, cors)
+    const r = await fetch(pick.imageUrl)
+    if (!r.ok) return json({ error: 'Picture could not be saved' }, 502, cors)
+    const type = r.headers.get('content-type') ?? 'image/webp'
+    ext = TYPES[type.split(';')[0]] ?? 'webp'
+    bytes = new Uint8Array(await r.arrayBuffer())
+  } else if (body.groupArt === 'upload') {
     const type = String(body.contentType ?? '')
     ext = TYPES[type] ?? ''
     if (!ext || typeof body.data !== 'string') return json({ error: 'Use a JPG, PNG or WebP picture' }, 400, cors)

@@ -38,6 +38,26 @@ export async function saveGroupPicture(clusterId: string, upload?: { data: strin
   return null;
 }
 
+export type LibraryPicture = { storyId: string; imageUrl: string; title: string };
+
+/** The feed's own story pictures that fit this group. */
+export function useGroupLibrary(clusterId: string) {
+  return useQuery({
+    queryKey: ["event-group-library", clusterId],
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<LibraryPicture[]> => {
+      const { data } = await supabase.functions.invoke("story-illustrator", { body: { groupArt: "library", clusterId } });
+      return (data?.pictures as LibraryPicture[] | undefined) ?? [];
+    },
+  });
+}
+
+export async function reuseGroupPicture(clusterId: string, storyId: string): Promise<string | null> {
+  const { data, error } = await supabase.functions.invoke("story-illustrator", { body: { groupArt: "reuse", clusterId, storyId } });
+  if (error || !data?.imageUrl) return (data?.error as string | undefined) ?? "Picture could not be saved. Try again.";
+  return null;
+}
+
 export function useSetClusterStatus(topicId: string | undefined) {
   const qc = useQueryClient();
   return async (clusterId: string, status: "active" | "dismissed") => {
