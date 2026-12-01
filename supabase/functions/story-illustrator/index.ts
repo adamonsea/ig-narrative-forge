@@ -161,7 +161,7 @@ serve(async (req) => {
 
     // Parse and validate request body
     const body = await req.json();
-    if (body?.groupArt === 'generate' || body?.groupArt === 'upload') return await handleGroupArt(req, body, corsHeaders);
+    if (['generate', 'upload', 'library', 'reuse'].includes(body?.groupArt)) return await handleGroupArt(req, body, corsHeaders);
     const validated = requestSchema.safeParse(body);
     
     if (!validated.success) {

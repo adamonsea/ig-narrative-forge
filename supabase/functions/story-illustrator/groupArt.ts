@@ -121,22 +121,28 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     // Place photos only ride alongside the house covers (as for stories); alone they pull in photographic detail.
     const photos = styles.length ? photosLoaded : []
     const key = Deno.env.get('OPENAI_API_KEY')
-    let res: Response
-    if (styles.length) {
-      const form = new FormData()
-      form.append('model', 'gpt-image-2')
-      form.append('prompt', `${prompt}${STYLE_REFERENCE_NOTE}${photos.length ? SUBJECT_REFERENCE_NOTE : ''}`)
-      form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', 'medium')
-      form.append('output_format', 'webp'); form.append('output_compression', '70')
-      for (const r of [...styles.slice(0, 2), ...photos]) form.append('image[]', r.blob, r.name)
-      console.log('group art references', styles.length, 'style', photos.length, 'place')
-      res = await fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form })
-    } else {
-      res = await fetch('https://api.openai.com/v1/images/generations', {
+    // Moderation is non-deterministic and sometimes trips on real place photos: retry once without them.
+    const call = (withPhotos: boolean): Promise<Response> => {
+      if (!styles.length) return fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: 'gpt-image-2', prompt, n: 1, size: '1536x1024', quality: 'medium', output_format: 'webp', output_compression: 70 }),
       })
+      const refs = withPhotos ? photos : []
+      const form = new FormData()
+      form.append('model', 'gpt-image-2')
+      form.append('prompt', `${prompt}${STYLE_REFERENCE_NOTE}${refs.length ? SUBJECT_REFERENCE_NOTE : ''}`)
+      form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', 'medium')
+      form.append('output_format', 'webp'); form.append('output_compression', '70')
+      for (const r of [...styles.slice(0, 2), ...refs]) form.append('image[]', r.blob, r.name)
+      console.log('group art references', styles.length, 'style', refs.length, 'place')
+      return fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form })
+    }
+    let res = await call(true)
+    if (!res.ok && res.status === 400) {
+      const text = await res.text()
+      console.warn('group art first try refused', text.slice(0, 200))
+      res = text.includes('moderation') ? await call(false) : new Response(text, { status: 400 })
     }
     if (!res.ok) {
       console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
