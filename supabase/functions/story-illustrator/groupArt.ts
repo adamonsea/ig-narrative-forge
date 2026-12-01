@@ -5,6 +5,7 @@ import { meterUsage } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
 import { buildIllustrativePrompt } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
+import { groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 
 export const GROUP_ART_CREDITS = 2
@@ -22,16 +23,17 @@ const STYLE: Record<string, string> = {
 }
 
 /** Prompt for a group picture: the group's theme, the feed's style, one colour, no text. */
-export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null, region?: string | null, set?: ColourSet | null): string {
+export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null, region?: string | null, set?: ColourSet | null, scene?: GroupScene | null): string {
   const theme0 = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
   // House look: the same brief and colour set the feed's story pictures use, so group cards match the feed.
   if (!style || style === 'editorial_illustrative') {
-    let p = buildIllustrativePrompt('uplifting', `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, null, 'quick')
+    let p = buildIllustrativePrompt('uplifting', scene?.subject ?? `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'quick')
     if (set) p += colourSetRule(set)
     return `${p} No text, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.`
   }
   const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
-  return `${STYLE[style ?? ''] ?? STYLE.editorial_illustrative}. A wide banner evoking "${theme}" events in a local area: an everyday scene or objects, no people's faces in close-up. ` +
+  const place = scene?.hint ? ` Set it at ${scene.hint}${region ? ` in ${region}` : ''}.` : region ? ` Set it in ${region}, using its real local architecture.` : ''
+  return `${STYLE[style ?? ''] ?? STYLE.editorial_illustrative}.${place} A wide banner evoking "${theme}" events in a local area: an everyday scene or objects, no people's faces in close-up. ` +
     `Use ${color ?? '#10B981'} as the main colour with white and dark ink tints. No text, letters, numbers, logos or frames.`
 }
 
@@ -61,10 +63,19 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     bytes = Uint8Array.from(atob(body.data), (ch) => ch.charCodeAt(0))
     if (bytes.length > MAX_UPLOAD) return json({ error: 'Picture is over 3MB' }, 400, cors)
   } else {
-    const { data: t } = await service.from('topics').select('created_by, region, illustration_style, illustration_primary_color, branding_config').eq('id', c.topic_id).single()
+    const { data: t } = await service.from('topics').select('created_by, region, illustration_style, illustration_primary_color, branding_config, landmarks, landmark_descriptions').eq('id', c.topic_id).single()
     const picked = await pickIllustrationColours(service, c.topic_id, t?.illustration_primary_color ?? '#10B981')
     // Picture colours follow the feed's own picture settings; the group's accent only colours the card.
     const color = picked.color
+    // Stage the picture in the feed's own area: the landmark the group's events happen at, with its saved description.
+    const today = new Date().toISOString().slice(0, 10)
+    const { data: evs } = (c.tags?.length
+      ? await service.from('events').select('location').eq('topic_id', c.topic_id).overlaps('tags', c.tags).gte('start_date', today).limit(60)
+      : { data: [] }) as { data: Array<{ location: string | null }> | null }
+    const descs = t?.landmark_descriptions && typeof t.landmark_descriptions === 'object' && !Array.isArray(t.landmark_descriptions) ? t.landmark_descriptions as Record<string, string> : {}
+    const scene = groupScene({ region: t?.region ?? null, name: c.name, tags: c.tags ?? [], venues: (evs ?? []).map((e) => e.location ?? '').filter(Boolean),
+      landmarks: Array.isArray(t?.landmarks) ? t.landmarks.filter((l: unknown): l is string => typeof l === 'string') : [], descriptions: descs })
+    console.log('group art scene', c.name, scene.landmark ?? 'local streets')
     const payer = t?.created_by ?? null
     const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits: GROUP_ART_CREDITS, refId: c.id, chargeUser: true })
     if (meter.charge && payer) {
@@ -74,7 +85,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     const res = await fetch('https://api.openai.com/v1/images/generations', {
       method: 'POST',
       headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
+      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set, scene), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
     })
     if (!res.ok) {
       console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
