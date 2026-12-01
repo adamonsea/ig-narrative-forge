@@ -3,14 +3,25 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { meterUsage } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
-import { buildIllustrativePrompt } from '../_shared/prompt-helpers.ts'
+import { buildIllustrativePrompt, extractSubjectMatter } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
 import { loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
 import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 
-// Same model and tier as story pictures (gpt-image-2 medium), so group pictures carry the house print look.
-export const GROUP_ART_CREDITS = 4
+// Exactly the news picture pipeline: same scene writer, 'quick' screen-print brief, gpt-image-2 low, house covers, 1 credit.
+export const GROUP_ART_CREDITS = 1
+const GROUP_ART_QUALITY = 'low'
+const TRADEMARK_RULE = 'Never depict trademarked, copyrighted or franchise characters, creatures, mascots, logos, brand marks or product packaging; use only original, generic shapes.'
+
+/** Scene-writer direction for a group: show what the events mean and feel like, not a venue or a poster. */
+export const EVENT_SCENE_DIRECTION = 'These are upcoming local events that belong together as one group. Show what this kind of event is about and how it feels to be there: the activity, the people taking part and the atmosphere (e.g. visitors studying big canvases at an exhibition, a band playing to a small crowd, families round a lit Christmas tree). One clear moment. Any venue is only a simple background. Not a poster, not a listing, not a building portrait. Name no real people.'
+
+/** The events the scene writer reads, as story-like text. */
+export function groupStoryText(name: string, events: Array<{ title?: string | null; description?: string | null }>): Array<{ content: string }> {
+  const lines = events.slice(0, 12).map((e) => [e.title, (e.description ?? '').slice(0, 160)].filter(Boolean).join(': ')).filter(Boolean)
+  return [{ content: `Event group: ${name}` }, ...lines.map((content) => ({ content }))]
+}
 const MAX_UPLOAD = 3 * 1024 * 1024
 const TYPES: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
@@ -25,13 +36,14 @@ const STYLE: Record<string, string> = {
 }
 
 /** Prompt for a group picture: the group's theme, the feed's style, one colour, no text. */
-export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null, region?: string | null, set?: ColourSet | null, scene?: GroupScene | null): string {
+export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null, region?: string | null, set?: ColourSet | null, scene?: GroupScene | null, subject?: string | null): string {
   const theme0 = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
   // House look: the same brief and colour set the feed's story pictures use, so group cards match the feed.
   if (!style || style === 'editorial_illustrative') {
-    let p = buildIllustrativePrompt('uplifting', scene?.subject ?? `${theme0} events and the everyday scene around them`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'current')
-    p += set ? colourSetRule(set) : `\nCOLOUR LIMIT: three inks at most: ${color ?? '#10B981'}, one deep ink and the paper colour. No other colours.`
-    return `${p} Print-block look: 12 to 20 large flat shapes in total, the event activity is the subject and any building is a plain flat background silhouette with no windows, brickwork or ornament, no fine linework, no hatching, no small windows or texture detail. No text, signs, lettering, letters, numbers or logos. Never depict trademarked or franchise characters, mascots or brand marks.${LETTERBOX_RULE}`
+    // Same 'quick' screen-print brief as low-tier news pictures; the scene writer's subject carries the event's meaning.
+    let p = buildIllustrativePrompt('uplifting', subject ?? scene?.subject ?? `${theme0}: people taking part, the moment that makes this kind of event`, `${name} events`, color ?? '#10B981', region ?? undefined, scene?.hint ?? null, 'quick')
+    if (set) p += colourSetRule(set)
+    return `${p} ${TRADEMARK_RULE}${LETTERBOX_RULE}`
   }
   const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
   const place = scene?.hint ? ` Set it at ${scene.hint}${region ? ` in ${region}` : ''}.` : region ? ` Set it in ${region}, with local buildings only as faint background shapes.` : ''
@@ -100,8 +112,8 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     // Stage the picture in the feed's own area: the landmark the group's events happen at, with its saved description.
     const today = new Date().toISOString().slice(0, 10)
     const { data: evs } = (c.tags?.length
-      ? await service.from('events').select('location').eq('topic_id', c.topic_id).overlaps('tags', c.tags).gte('start_date', today).limit(60)
-      : { data: [] }) as { data: Array<{ location: string | null }> | null }
+      ? await service.from('events').select('title, description, location').eq('topic_id', c.topic_id).overlaps('tags', c.tags).gte('start_date', today).order('start_date').limit(60)
+      : { data: [] }) as { data: Array<{ title: string | null; description: string | null; location: string | null }> | null }
     const descs = t?.landmark_descriptions && typeof t.landmark_descriptions === 'object' && !Array.isArray(t.landmark_descriptions) ? t.landmark_descriptions as Record<string, string> : {}
     const scene = groupScene({ region: t?.region ?? null, name: c.name, tags: c.tags ?? [], venues: (evs ?? []).map((e) => e.location ?? '').filter(Boolean),
       landmarks: Array.isArray(t?.landmarks) ? t.landmarks.filter((l: unknown): l is string => typeof l === 'string') : [], descriptions: descs })
@@ -112,23 +124,29 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       const { data: d } = await service.rpc('deduct_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Event group picture: ${c.name}` })
       if (!d?.success) return json({ error: 'Not enough credits' }, 402, cors)
     }
-    const prompt = groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set, scene)
-    const styles = (!t?.illustration_style || t.illustration_style === 'editorial_illustrative') ? await loadStyleReferences() : []
+    const key = Deno.env.get('OPENAI_API_KEY')
+    const houseLook = !t?.illustration_style || t.illustration_style === 'editorial_illustrative'
+    // Same scene writer as news pictures, reading the group's own upcoming events.
+    const subject = houseLook && key
+      ? await extractSubjectMatter(groupStoryText(c.name, evs ?? []), key, `${c.name} events`, scene.hint, EVENT_SCENE_DIRECTION)
+      : null
+    console.log('group art subject', subject)
+    const prompt = groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set, scene, subject && subject !== 'local news scene' ? subject : null)
+    const styles = houseLook ? await loadStyleReferences() : []
     // No venue photos: they pulled in architectural detail; the house covers alone set the look.
     const photos: Array<{ blob: Blob; name: string }> = []
-    const key = Deno.env.get('OPENAI_API_KEY')
     // Moderation is non-deterministic and sometimes trips on real place photos: retry once without them.
     const call = (withPhotos: boolean): Promise<Response> => {
       if (!styles.length) return fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'gpt-image-2', prompt, n: 1, size: '1536x1024', quality: 'medium', output_format: 'webp', output_compression: 70 }),
+        body: JSON.stringify({ model: 'gpt-image-2', prompt, n: 1, size: '1536x1024', quality: GROUP_ART_QUALITY, output_format: 'webp', output_compression: 70 }),
       })
       const refs = withPhotos ? photos : []
       const form = new FormData()
       form.append('model', 'gpt-image-2')
       form.append('prompt', `${prompt}${STYLE_REFERENCE_NOTE}${refs.length ? SUBJECT_REFERENCE_NOTE : ''}`)
-      form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', 'medium')
+      form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', GROUP_ART_QUALITY)
       form.append('output_format', 'webp'); form.append('output_compression', '70')
       for (const r of [...styles.slice(0, 2), ...refs]) form.append('image[]', r.blob, r.name)
       console.log('group art references', styles.length, 'style', refs.length, 'place')
@@ -142,7 +160,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     }
     if (!res.ok) {
       console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
-      if (meter.charge && payer) await service.rpc('add_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Refund: event group picture ${c.name}` }).catch(() => null)
+      if (meter.charge && payer) await service.rpc('add_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Refund: event group picture ${c.name}` }).then(() => null, () => null)
       return json({ error: 'Picture could not be made. Try again.' }, 502, cors)
     }
     const b64 = (await res.json())?.data?.[0]?.b64_json

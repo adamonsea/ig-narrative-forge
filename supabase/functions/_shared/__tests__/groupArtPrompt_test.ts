@@ -1,0 +1,19 @@
+import { assert, assertEquals } from 'https://deno.land/std@0.192.0/testing/asserts.ts'
+import { GROUP_ART_CREDITS, groupArtPrompt, groupStoryText } from '../../story-illustrator/groupArt.ts'
+
+Deno.test('group pictures cost the same as a news picture: 1 credit', () => {
+  assertEquals(GROUP_ART_CREDITS, 1)
+})
+
+Deno.test('group pictures use the news screen-print brief with the event scene as subject', () => {
+  const p = groupArtPrompt('Art exhibition', ['art'], 'editorial_illustrative', '#10B981', 'Eastbourne', null, null, 'Visitors studying large canvases in a bright gallery')
+  assert(p.startsWith('SIMPLE SCREEN-PRINT ILLUSTRATION'))
+  assert(p.includes('Subject: Visitors studying large canvases'))
+  assert(p.includes('WIDE LETTERBOX BAND'))
+  assert(!p.includes('deep-ink outlines'))
+})
+
+Deno.test('the scene writer reads the group events', () => {
+  const s = groupStoryText('Christmas', [{ title: 'Carols on the pier', description: 'Sing along' }])
+  assertEquals(s[1]?.content, 'Carols on the pier: Sing along')
+})
