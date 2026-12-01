@@ -1,6 +1,7 @@
 // run with: bun test ./src/lib/lookout.test.ts
 import { describe, expect, it } from "bun:test";
-import { isLookout, lookoutByDefault, lookoutPlace, mentionsTerm, outsideNetworkSection, isGenericLocalWord } from "./lookout";
+import { arrivalRule, sameSite, siteOf, isLookout, lookoutByDefault, lookoutPlace, mentionsTerm, outsideNetworkSection, isGenericLocalWord } from "./lookout";
+import { mapIsolated } from "../../supabase/functions/_shared/sourceIsolation.ts";
 import { calculateRegionalRelevance } from "../../supabase/functions/_shared/region-config.ts";
 
 const PATCH = {
@@ -71,5 +72,53 @@ describe("Whole-word arrival matching", () => {
   it("a story naming no place with only generic words scores nothing", () => {
     const cfg = { keywords: ["police", "community", "hospital", "nhs", "prom"], region_name: "Eastbourne", landmarks: [], postcodes: [], organizations: [] };
     expect(calculateRegionalRelevance("NHS hospital and police promise community support in Leeds.", "Leeds update", cfg, "national")).toBeLessThan(3);
+  });
+});
+
+describe("Trust covers only the source's own site", () => {
+  const argus = "https://www.theargus.co.uk/news/local/eastbourne/";
+  it("keeps trust for the source's own articles", () => {
+    expect(arrivalRule({ articleUrl: "https://www.theargus.co.uk/news/123.story/", feedUrl: argus, trusted: true, lookout: false, regional: true }))
+      .toEqual({ trusted: true, placeGate: false });
+  });
+  it("drops trust for another site's article stored under the source", () => {
+    expect(arrivalRule({ articleUrl: "https://www.eastbourneherald.co.uk/news/x", feedUrl: argus, trusted: true, lookout: false, regional: true }).trusted).toBe(false);
+  });
+  it("always place-checks national articles, whatever source gathered them", () => {
+    expect(arrivalRule({ articleUrl: "https://www.bbc.co.uk/news/articles/cxyz", feedUrl: argus, trusted: true, lookout: false, regional: true }))
+      .toEqual({ trusted: false, placeGate: true });
+  });
+  it("no place gate on subject feeds", () => {
+    expect(arrivalRule({ articleUrl: "https://www.bbc.co.uk/news/articles/cxyz", feedUrl: "https://www.bbc.co.uk/news", trusted: false, lookout: true, regional: false }).placeGate).toBe(false);
+  });
+  it("reads sites with two-part endings", () => {
+    expect(siteOf("https://news.theargus.co.uk/a")).toBe("theargus.co.uk");
+    expect(sameSite("https://www.eastbourneunltd.co.uk/x", "eastbourneunltd.co.uk")).toBe(true);
+    expect(sameSite("https://www.bbc.co.uk/news/x", "https://www.eastbourneunltd.co.uk")).toBe(false);
+  });
+});
+
+describe("Parallel sources never share a scraper", () => {
+  class StatefulScraper {
+    baseUrl = "";
+    async scrape(feedUrl: string, delay: number) {
+      this.baseUrl = feedUrl;
+      await new Promise((r) => setTimeout(r, delay));
+      return [`${this.baseUrl}/article`];
+    }
+  }
+  const sources = [
+    { url: "https://www.bbc.co.uk/news", delay: 30 },
+    { url: "https://www.theargus.co.uk/news", delay: 5 },
+    { url: "https://www.eastbourneunltd.co.uk", delay: 15 },
+  ];
+  it("one shared scraper mixes sources up (the old bug)", async () => {
+    const shared = new StatefulScraper();
+    const out = await Promise.all(sources.map((s) => shared.scrape(s.url, s.delay)));
+    expect(out.some((urls, i) => !urls[0]!.startsWith(sources[i]!.url))).toBe(true);
+  });
+  it("each source keeps only its own articles", async () => {
+    const out = await Promise.all(mapIsolated(sources, () => new StatefulScraper(), (s, sc) => sc.scrape(s.url, s.delay)));
+    out.forEach((urls, i) => expect(urls[0]!.startsWith(sources[i]!.url)).toBe(true));
   });
 });

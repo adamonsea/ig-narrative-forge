@@ -125,3 +125,39 @@ export function mentionsTerm(text: string, term: string | null | undefined): boo
 }
 
 export const isGenericLocalWord = (term: string) => GENERIC_LOCAL_WORDS.has(term.trim().toLowerCase());
+
+/** The site an address belongs to ("www.theargus.co.uk/news" → "theargus.co.uk"). */
+export function siteOf(url: string | null | undefined): string | null {
+  const u = parse(url);
+  if (!u) return null;
+  const parts = u.hostname.replace(/^www\./, "").toLowerCase().split(".").filter(Boolean);
+  if (parts.length < 2) return parts[0] ?? null;
+  const secondLevel = /^(co|org|gov|ac|com|net|ltd|plc|me|sch|nhs|police)$/;
+  const take = parts.length >= 3 && secondLevel.test(parts[parts.length - 2]!) && parts[parts.length - 1]!.length === 2 ? 3 : 2;
+  return parts.slice(-take).join(".");
+}
+
+/** True when the article is hosted on the same site as the source's address. */
+export function sameSite(articleUrl: string | null | undefined, feedUrl: string | null | undefined): boolean {
+  const a = siteOf(articleUrl), f = siteOf(feedUrl);
+  return !!a && a === f;
+}
+
+/**
+ * How one arriving story is checked. Trust (skip relevance checks) covers only articles on the
+ * source's own site, never a national site. On place-based feeds a story must name a place on
+ * the patch when its source is Lookout or the article itself sits on a national site, whatever
+ * source gathered it.
+ */
+export function arrivalRule(input: {
+  articleUrl: string | null | undefined;
+  feedUrl: string | null | undefined;
+  trusted: boolean;
+  lookout: boolean;
+  regional: boolean;
+}): { trusted: boolean; placeGate: boolean } {
+  const national = lookoutByDefault(input.articleUrl);
+  const trusted = input.trusted && !national && sameSite(input.articleUrl, input.feedUrl);
+  const placeGate = input.regional && (input.lookout || national);
+  return { trusted, placeGate };
+}

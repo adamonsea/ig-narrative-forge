@@ -1,7 +1,7 @@
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { calculateRegionalRelevance, TopicRegionalConfig } from './region-config.ts'
 import { calculateTopicRelevance, TopicConfig } from './hybrid-content-scoring.ts'
-import { isLookout, lookoutPlace, mentionsTerm, outsideNetworkSection } from './lookout.ts'
+import { arrivalRule, isLookout, lookoutPlace, mentionsTerm, outsideNetworkSection } from './lookout.ts'
 import { parseNearbyPlaces } from './news-values.ts'
 
 // UUID validation helper to prevent "invalid input syntax for type uuid" errors
@@ -246,8 +246,14 @@ export class MultiTenantDatabaseOperations {
           result.rejectedLowRelevance++
           continue
         }
-        if (lookoutGate && !lookoutPlace(article.title || '', article.body || '', patch)) {
-          console.log(`   ❌ DROPPED: Lookout story names no place on the patch: "${article.title?.substring(0, 60)}"`)
+        // Trust only covers the source's own site; national sites always need a place on the patch.
+        const rule = arrivalRule({
+          articleUrl: article.source_url, feedUrl: sourceFeedUrl,
+          trusted: isTrustedSource, lookout, regional: topic.topic_type === 'regional',
+        })
+        const trustedHere = rule.trusted
+        if (rule.placeGate && !lookoutPlace(article.title || '', article.body || '', patch)) {
+          console.log(`   ❌ DROPPED: story from a broad/national site names no place on the patch: "${article.title?.substring(0, 60)}"`)
           result.rejectedLowRelevance++
           continue
         }
@@ -275,14 +281,15 @@ export class MultiTenantDatabaseOperations {
         
         // Phase 3: Hard rejection filter - reject negative or below threshold scores
         // TRUSTED SOURCE BYPASS: Skip all relevance/quality checks
-        if (!isTrustedSource) {
+        if (!trustedHere) {
           if (relevanceScore < 0) {
             console.log(`   ❌ REJECTED: Competing region detected (score: ${relevanceScore})`)
             result.rejectedCompeting++
             continue
           }
           
-          if (relevanceScore < relevanceThreshold || qualityScore < qualityThreshold) {
+          // Relevance floor: on place-based feeds nothing with zero local relevance reaches review.
+          if (relevanceScore < relevanceThreshold || relevanceScore <= 0 || qualityScore < qualityThreshold) {
             console.log(`   ❌ REJECTED: Below threshold`)
             if (relevanceScore < relevanceThreshold) {
               console.log(`      - Relevance too low: ${relevanceScore} < ${relevanceThreshold}`)

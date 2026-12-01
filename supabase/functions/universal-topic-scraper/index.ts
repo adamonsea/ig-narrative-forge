@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { MultiTenantDatabaseOperations } from '../_shared/multi-tenant-database-operations.ts';
 import { FastTrackScraper } from '../_shared/fast-track-scraper.ts';
+import { mapIsolated } from '../_shared/sourceIsolation.ts';
 import { StandardizedScraperResponse, ScraperSourceResult } from '../_shared/scraper-response-types.ts';
 import { resolveDomainProfile } from '../_shared/domain-profiles.ts';
 // Additive-only helpers: these run after the existing path has found nothing,
@@ -322,7 +323,7 @@ serve(async (req) => {
     console.log(`🔍 DIAGNOSTIC: Starting pre-validation for ${targetSources.length} sources`);
     console.log(`${'='.repeat(80)}\n`);
 
-    const scraper = new FastTrackScraper(supabase);
+    // Each source gets its own scraper (see _shared/sourceIsolation.ts): the scraper keeps per-run state.
     const dbOps = new MultiTenantDatabaseOperations(supabase as any);
     const results: ScraperSourceResult[] = [];
     let processedCount = 0;
@@ -555,7 +556,7 @@ serve(async (req) => {
       console.log(`${'='.repeat(80)}\n`);
 
       // Process all sources in this batch in parallel
-      const batchPromises = batch.map(async (source: any) => {
+      const batchPromises = mapIsolated(batch, () => new FastTrackScraper(supabase), async (source: any, scraper) => {
         processedCount++;
         console.log(`\n${'='.repeat(80)}`);
         console.log(`🔄 SCRAPING [${processedCount}/${validSources.length}]: ${source.source_name}`);
