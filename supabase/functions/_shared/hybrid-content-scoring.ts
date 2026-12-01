@@ -3,6 +3,7 @@
 
 import { calculateRegionalRelevance, TopicRegionalConfig } from './region-config.ts';
 import { getDial, NearbyPlace, parseNearbyPlaces } from './news-values.ts';
+import { mentionsTerm } from './lookout.ts';
 
 export interface TopicConfig {
   id: string;
@@ -151,15 +152,15 @@ function calculateKeywordRelevance(
       const uniqueTokens = Array.from(new Set(tokenCandidates));
 
       if (uniqueTokens.length >= 2) {
-        const matchedTokens = uniqueTokens.filter(token => fullText.includes(token));
+        const matchedTokens = uniqueTokens.filter(token => mentionsTerm(fullText, token));
         const minimumMatches = Math.min(
           uniqueTokens.length,
           Math.max(2, Math.ceil(uniqueTokens.length * 0.6))
         );
 
         if (matchedTokens.length >= minimumMatches) {
-          const titleTokenMatches = matchedTokens.filter(token => titleText.includes(token)).length;
-          const firstParaTokenMatches = matchedTokens.filter(token => firstParagraph.includes(token)).length;
+          const titleTokenMatches = matchedTokens.filter(token => mentionsTerm(titleText, token)).length;
+          const firstParaTokenMatches = matchedTokens.filter(token => mentionsTerm(firstParagraph, token)).length;
           const bodyTokenMatches = matchedTokens.length - titleTokenMatches - firstParaTokenMatches;
 
           const fuzzyScore = titleTokenMatches * 8 + Math.min(firstParaTokenMatches * 5, 15) + Math.min(bodyTokenMatches * 2, 10);

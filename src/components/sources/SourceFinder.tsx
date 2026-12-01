@@ -95,8 +95,8 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
       const domain = new URL(s.url).hostname.replace('www.', '');
       const { data: existingSource } = await supabase
         .from('content_sources').select('id')
-        .or(`feed_url.eq.${s.url},canonical_domain.eq.${domain}`)
-        .maybeSingle();
+        .eq('feed_url', s.url)
+        .limit(1).maybeSingle();
       let sourceId = existingSource?.id;
       if (!sourceId) {
         let credibility = Math.round(s.confidence_score * 0.8);

@@ -1,6 +1,8 @@
 import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { calculateRegionalRelevance, TopicRegionalConfig } from './region-config.ts'
 import { calculateTopicRelevance, TopicConfig } from './hybrid-content-scoring.ts'
+import { isLookout, lookoutPlace, mentionsTerm, outsideNetworkSection } from './lookout.ts'
+import { parseNearbyPlaces } from './news-values.ts'
 
 // UUID validation helper to prevent "invalid input syntax for type uuid" errors
 const isValidUUID = (str: string | undefined | null): boolean => {
@@ -206,25 +208,48 @@ export class MultiTenantDatabaseOperations {
 
     console.log(`🛡️ Phase 3 suppression: ${allowedArticles.length}/${recentArticles.length} articles passed suppression check`)
 
+    // Source data, read once: credibility, type, and the Lookout / network-section rules.
+    let credibilityScore = 50;
+    let sourceType = 'national';
+    let sourceFeedUrl: string | null = null;
+    let lookout = false;
+    if (isValidUUID(sourceId)) {
+      const { data: sourceData } = await this.supabase
+        .from('content_sources')
+        .select('credibility_score, source_type, feed_url, scraping_config')
+        .eq('id', sourceId)
+        .single();
+      credibilityScore = sourceData?.credibility_score || 50;
+      sourceType = sourceData?.source_type || 'national';
+      sourceFeedUrl = sourceData?.feed_url ?? null;
+      lookout = isLookout(sourceData?.scraping_config, sourceFeedUrl);
+    } else {
+      console.warn(`⚠️ Invalid/missing sourceId "${sourceId}", using defaults (credibility: 50, type: national)`);
+    }
+    // Lookout sources on place-based feeds: a story must name a place on the patch, even when trusted.
+    const lookoutGate = lookout && topic.topic_type === 'regional'
+    const patch = {
+      region: topic.region || null,
+      nearby: parseNearbyPlaces(topic.nearby_places).map((p) => p.name),
+      landmarks: topic.landmarks || [],
+      organizations: topic.organizations || [],
+      postcodes: topic.postcodes || [],
+    }
+    if (lookoutGate) console.log(`🔭 LOOKOUT source: stories must name a place on the patch`)
+
     for (const article of allowedArticles) {
       try {
         result.articlesProcessed++
 
-        // Get source data for credibility and source type (with UUID validation)
-        let credibilityScore = 50;
-        let sourceType = 'national';
-        
-        if (isValidUUID(sourceId)) {
-          const { data: sourceData } = await this.supabase
-            .from('content_sources')
-            .select('credibility_score, source_type')
-            .eq('id', sourceId)
-            .single();
-          
-          credibilityScore = sourceData?.credibility_score || 50;
-          sourceType = sourceData?.source_type || 'national';
-        } else {
-          console.warn(`⚠️ Invalid/missing sourceId "${sourceId}", using defaults (credibility: 50, type: national)`);
+        if (outsideNetworkSection(article.source_url, sourceFeedUrl)) {
+          console.log(`   ❌ DROPPED: another region's section of this network (${article.source_url})`)
+          result.rejectedLowRelevance++
+          continue
+        }
+        if (lookoutGate && !lookoutPlace(article.title || '', article.body || '', patch)) {
+          console.log(`   ❌ DROPPED: Lookout story names no place on the patch: "${article.title?.substring(0, 60)}"`)
+          result.rejectedLowRelevance++
+          continue
         }
 
         // Phase 1: Apply topic-specific filtering with competing region detection
@@ -606,7 +631,7 @@ export class MultiTenantDatabaseOperations {
     
     // Keyword relevance boost for title
     for (const keyword of keywords) {
-      if (title.includes(keyword.toLowerCase())) {
+      if (mentionsTerm(title, keyword)) {
         score += 15 // Big boost for keyword in title
       }
     }
@@ -614,7 +639,7 @@ export class MultiTenantDatabaseOperations {
     // Regional relevance boost
     if (topic.topic_type === 'regional' && topic.region) {
       const region = topic.region.toLowerCase()
-      if (title.includes(region)) score += 20 // Big boost for region in title
+      if (mentionsTerm(title, region)) score += 20 // Big boost for region in title
       
       // Check landmarks and postcodes
       const landmarks = topic.landmarks || []
@@ -623,7 +648,7 @@ export class MultiTenantDatabaseOperations {
       
       const allLocationItems = landmarks.concat(postcodes).concat(organizations)
       for (const item of allLocationItems) {
-        if (title.includes(item.toLowerCase())) {
+        if (mentionsTerm(title, item)) {
           score += 15
         }
       }
@@ -642,8 +667,7 @@ export class MultiTenantDatabaseOperations {
     const keywords = topic.keywords || []
     
     for (const keyword of keywords) {
-      const keywordLower = keyword.toLowerCase()
-      if (title.includes(keywordLower) || body.includes(keywordLower)) {
+      if (mentionsTerm(title, keyword) || mentionsTerm(body, keyword)) {
         matches.push(keyword)
       }
     }

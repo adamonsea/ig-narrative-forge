@@ -8,6 +8,7 @@ import { londonToday, eventSourceKindLabel } from "@/lib/whatsOn";
 import { attentionOrder, newsSourceHealth, typicalGapDays, type HealthVerdict } from "@/lib/sourceHealth";
 import { EventSourcePanel, host, useEventSourcesDeck, type EventSourceCardData } from "@/components/events/EventSources";
 import { SourceCard, SourceIcon, hostOf, type SourceFigure } from "./SourceCard";
+import { isLookout } from "@/lib/lookout";
 import { NewsSourcePanel, type NewsSourceSettings, type NewsSourceView } from "./NewsSourcePanel";
 
 interface Rhythm { source_id: string; added_at: string | null; last_arrival_at: string | null; arrival_days: string[] | null; last7: number[] | null }
@@ -121,7 +122,7 @@ export function SourceShelves(p: SourceShelvesProps) {
             {activeNews.map((c) => {
               const busy = p.gatheringId === c.source.id;
               return (
-                <SourceCard key={c.source.id} name={c.name} domain={c.source.canonical_domain || hostOf(c.source.feed_url)} kind="news"
+                <SourceCard key={c.source.id} name={c.name} domain={c.source.canonical_domain || hostOf(c.source.feed_url)} kind="news" lookout={isLookout(c.source.scraping_config, c.source.feed_url)}
                   health={c.health} healthLabel={c.verdict.label} dots={c.dots}
                   figures={periodFigures(periodOf.get(`news:${c.source.id}`), "Stories")} busy={busy}
                   onOpen={() => setOpenNews(c.source.id)}

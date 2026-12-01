@@ -77,8 +77,8 @@ export function SourceFigures({ figures }: { figures: SourceFigure[] }) {
  * One source on the Sources tab. At rest: a muted health-coloured fill, name, 7-day dots and a mini W/M/Y table.
  * Hover (or first tap) shows Gather; click opens the side panel with everything else.
  */
-export function SourceCard({ name, domain, kind, health, healthLabel, dots, figures, action, busy, onOpen }: {
-  name: string; domain: string; kind: "news" | "events"; health: SourceHealth; healthLabel: string;
+export function SourceCard({ name, domain, kind, health, healthLabel, dots, figures, action, busy, onOpen, lookout }: {
+  name: string; domain: string; kind: "news" | "events"; health: SourceHealth; healthLabel: string; lookout?: boolean | undefined;
   dots: number[]; figures: SourceFigure[]; action?: ReactNode | undefined; busy?: boolean | undefined; onOpen: () => void;
 }) {
   const flagged = health === "failing" || health === "quiet";
@@ -89,7 +89,12 @@ export function SourceCard({ name, domain, kind, health, healthLabel, dots, figu
       onOpen={onOpen}
       keepActions={busy}
       className={cn(HEALTH_FILL[health])}
-      badges={flagged ? <span className={cn("text-sm font-medium", HEALTH_TEXT[health])}>{healthLabel}</span> : null}
+      badges={flagged || lookout ? (
+        <span className="flex gap-3">
+          {flagged && <span className={cn("text-sm font-medium", HEALTH_TEXT[health])}>{healthLabel}</span>}
+          {lookout && <span className="text-sm text-muted-foreground">Lookout</span>}
+        </span>
+      ) : null}
       meta={
         <span className="flex w-full items-end justify-between gap-3">
           <SourceDots counts={dots} dotClass={HEALTH_DOT[health]} />

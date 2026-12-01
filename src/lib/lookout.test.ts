@@ -1,0 +1,75 @@
+// run with: bun test ./src/lib/lookout.test.ts
+import { describe, expect, it } from "bun:test";
+import { isLookout, lookoutByDefault, lookoutPlace, mentionsTerm, outsideNetworkSection, isGenericLocalWord } from "./lookout";
+import { calculateRegionalRelevance } from "../../supabase/functions/_shared/region-config.ts";
+
+const PATCH = {
+  region: "Eastbourne",
+  nearby: ["seaford", "polegate", "hailsham"],
+  landmarks: ["prom", "pier", "downs", "town hall", "Beachy Head", "Sovereign Harbour"],
+  organizations: ["Eastbourne District General Hospital (DGH)"],
+  postcodes: ["BN21"],
+};
+
+describe("Lookout auto-detection", () => {
+  it("marks national feeds as Lookout", () => {
+    expect(lookoutByDefault("https://feeds.bbci.co.uk/news/science_and_environment/rss.xml")).toBe(true);
+    expect(lookoutByDefault("https://www.bbc.co.uk/news")).toBe(true);
+    expect(lookoutByDefault("https://www.bylinesnetwork.org/sussex/feed/")).toBe(true);
+  });
+  it("leaves local pages and local outlets alone", () => {
+    expect(lookoutByDefault("https://www.bbc.co.uk/news/topics/c51z9jlylxlt")).toBe(false);
+    expect(lookoutByDefault("https://www.theargus.co.uk/local-news/eastbourne-news/")).toBe(false);
+    expect(lookoutByDefault("https://eastbourne.news")).toBe(false);
+  });
+  it("the owner's choice wins over auto-detection", () => {
+    expect(isLookout({ lookout: false }, "https://www.bbc.co.uk/news")).toBe(false);
+    expect(isLookout({ lookout: true }, "https://eastbourne.news")).toBe(true);
+    expect(isLookout(null, "https://www.bbc.co.uk/news")).toBe(true);
+  });
+});
+
+describe("Lookout place gate", () => {
+  it("drops stories that name nowhere on the patch", () => {
+    expect(lookoutPlace("Lake District charity aims to help young jobseekers", "A community project in Cumbria.", PATCH)).toBeNull();
+    expect(lookoutPlace("Wildflowers in Teesdale protected", "The pier and town hall in Durham were lit up.", PATCH)).toBeNull();
+    expect(lookoutPlace("Markets have their ups and downs", "Investors made promises about sovereignty.", PATCH)).toBeNull();
+  });
+  it("keeps stories that name the town, a nearby town, a landmark or a postcode", () => {
+    expect(lookoutPlace("Lifeboat called out", "Crews launched from Eastbourne on Sunday.", PATCH)).toBe("Eastbourne");
+    expect(lookoutPlace("Road closed", "The A27 near Polegate was shut.", PATCH)).toBe("polegate");
+    expect(lookoutPlace("Cliff fall", "A walker was rescued at Beachy Head.", PATCH)).toBe("Beachy Head");
+    expect(lookoutPlace("Homes plan", "Land in BN21 could be used.", PATCH)).toBe("BN21");
+    expect(lookoutPlace("Hospital beds", "Eastbourne District General Hospital opened a ward.", PATCH)).not.toBeNull();
+  });
+});
+
+describe("Regional network sections", () => {
+  const feed = "https://www.bylinesnetwork.org/sussex/feed/";
+  it("drops another region's article", () => {
+    expect(outsideNetworkSection("https://www.bylinesnetwork.org/east-anglia/beyond-medication/", feed)).toBe(true);
+    expect(outsideNetworkSection("https://www.bylinesnetwork.org/west-england/new-parts-of-people/", feed)).toBe(true);
+  });
+  it("keeps the configured region and leaves other sites alone", () => {
+    expect(outsideNetworkSection("https://www.bylinesnetwork.org/sussex/a-story/", feed)).toBe(false);
+    expect(outsideNetworkSection("https://www.theargus.co.uk/news/123/", "https://www.theargus.co.uk/local-news/eastbourne-news/")).toBe(false);
+  });
+});
+
+describe("Whole-word arrival matching", () => {
+  it("never matches inside longer words", () => {
+    expect(mentionsTerm("they promise to promote it", "prom")).toBe(false);
+    expect(mentionsTerm("a row over sovereignty", "sovereign")).toBe(false);
+    expect(mentionsTerm("a walk along the prom", "prom")).toBe(true);
+    expect(mentionsTerm("Sovereign Harbour marina", "sovereign harbour")).toBe(true);
+    expect(mentionsTerm("three new exhibitions", "exhibition")).toBe(true);
+  });
+  it("treats everyday words as generic", () => {
+    for (const w of ["police", "community", "hospital", "NHS"]) expect(isGenericLocalWord(w)).toBe(true);
+    expect(isGenericLocalWord("Beachy Head")).toBe(false);
+  });
+  it("a story naming no place with only generic words scores nothing", () => {
+    const cfg = { keywords: ["police", "community", "hospital", "nhs", "prom"], region_name: "Eastbourne", landmarks: [], postcodes: [], organizations: [] };
+    expect(calculateRegionalRelevance("NHS hospital and police promise community support in Leeds.", "Leeds update", cfg, "national")).toBeLessThan(3);
+  });
+});

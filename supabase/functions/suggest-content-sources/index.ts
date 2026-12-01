@@ -3,6 +3,7 @@ import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { meterUsage, logApiUsage } from '../_shared/allowance.ts';
 import { llmFetch } from '../_shared/llm-router.ts';
+import { lookoutByDefault } from '../_shared/lookout.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -222,8 +223,7 @@ PRIORITIZE (in order):
 2. WordPress sites (built-in RSS at /feed/)
 3. Substack newsletters (built-in RSS feeds)
 4. Official .gov and .org sites with RSS
-5. Major news organizations with RSS (BBC, Reuters, AP)
-6. Well-maintained local newspapers with RSS feeds
+${topicType === 'regional' ? '5. Well-maintained local newspapers and local sections with RSS feeds' : '5. Major news organizations with RSS (BBC, Reuters, AP)\n6. Well-maintained local newspapers with RSS feeds'}
 
 WHY RSS MATTERS:
 - Structured, predictable content format
@@ -237,7 +237,7 @@ AVOID suggesting:
 - Small independent sites
 - Sites known to block scrapers
 - Paywalled content
-
+${topicType === 'regional' ? '- National or international outlets and their general or subject feeds (e.g. BBC Science, Guardian UK)\n' : ''}
 SUGGEST RSS URLs directly when possible (e.g., example.com/feed/ rather than just example.com)
 
 For each source, provide exactly this JSON format:
@@ -299,6 +299,8 @@ Return ONLY a valid JSON array of suggestions, no other text or formatting.`;
           const host = new URL(s.url.startsWith('http') ? s.url : `https://${s.url}`).hostname.replace(/^www\./, '');
           if (seenHosts.has(host)) return false;
           if (/facebook|twitter|x\.com|instagram|linkedin|tiktok/i.test(host)) return false;
+          // Place-based feeds never get broad national feeds as ordinary sources.
+          if (topicType === 'regional' && lookoutByDefault(s.url)) return false;
           seenHosts.add(host);
           return true;
         } catch {

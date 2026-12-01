@@ -16,13 +16,13 @@ export interface NearbyPlace {
 }
 
 export interface NewsValuesConfig {
-  region?: string | null;
-  landmarks?: string[] | null;
-  postcodes?: string[] | null;
-  organizations?: string[] | null;
-  nearby_places?: NearbyPlace[] | null;
-  locality_strength?: number | null;
-  big_story_override?: boolean | null;
+  region?: string | null | undefined;
+  landmarks?: string[] | null | undefined;
+  postcodes?: string[] | null | undefined;
+  organizations?: string[] | null | undefined;
+  nearby_places?: NearbyPlace[] | null | undefined;
+  locality_strength?: number | null | undefined;
+  big_story_override?: boolean | null | undefined;
 }
 
 export interface DialSettings {
@@ -91,7 +91,7 @@ export const LOCALITY_DIAL: Record<number, DialSettings> = {
 
 export function getDial(strength?: number | null): DialSettings {
   const step = Math.min(5, Math.max(1, Math.round(strength ?? 3)));
-  return LOCALITY_DIAL[step];
+  return LOCALITY_DIAL[step]!;
 }
 
 export function parseNearbyPlaces(value: unknown): NearbyPlace[] {

@@ -11,6 +11,7 @@ import { rhythmSentence, type HealthVerdict } from "@/lib/sourceHealth";
 import { SourceDots } from "./SourceDots";
 import { SourceIcon } from "./SourceCard";
 import { useTrustGuard } from "@/hooks/useTrustGuard";
+import { isLookout } from "@/lib/lookout";
 import { Figure, BackfillFold, HealthLine, InfoTip, PanelSection } from "./SourcePanelParts";
 
 export interface NewsSourceView {
@@ -28,7 +29,7 @@ export interface NewsSourceView {
   scraping_config?: any | undefined;
 }
 
-export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDays: number }
+export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDays: number; lookout: boolean }
 
 /** Everything about one news source, in the same right-hand panel the Desk uses for stories. */
 export function NewsSourcePanel({
@@ -41,6 +42,7 @@ export function NewsSourcePanel({
   const [url, setUrl] = useState("");
   const [trust, setTrust] = useState(false);
   const [trustDays, setTrustDays] = useState(1);
+  const [lookout, setLookout] = useState(false);
   const [saving, setSaving] = useState(false);
   const trustCheck = useTrustGuard(topicId);
   const broad = Boolean(source) && trustCheck({ url: source?.feed_url || source?.canonical_domain || "", name: source?.source_name ?? "" }) === "broad";
@@ -49,11 +51,13 @@ export function NewsSourcePanel({
     setUrl(source?.feed_url ?? "");
     setTrust(Boolean(source?.scraping_config?.trust_content_relevance));
     setTrustDays(Number(source?.scraping_config?.trusted_max_age_days) || 1);
+    setLookout(isLookout(source?.scraping_config, source?.feed_url));
   }, [source?.id, source?.feed_url, source?.scraping_config]);
 
   const gathered7d = dots.reduce((a, b) => a + b, 0);
   const published7d = source?.stories_published_7d ?? 0;
   const changed = source && (url.trim() !== (source.feed_url ?? "") || trust !== Boolean(source.scraping_config?.trust_content_relevance)
+    || lookout !== isLookout(source.scraping_config, source.feed_url)
     || (trust && trustDays !== (Number(source.scraping_config?.trusted_max_age_days) || 1)));
   const archived = source?.is_active === false;
   const problem = source?.last_failure_reason || source?.last_error;
@@ -129,6 +133,10 @@ export function NewsSourcePanel({
                 <InfoTip label="About trust everything">Skips the relevance check. Keep the time window short.</InfoTip>
               </div>
               {broad && <p className="text-sm text-muted-foreground">Broad site — keyword filtering recommended</p>}
+              <div className="flex items-start gap-3">
+                <Checkbox id="source-lookout" checked={lookout} onCheckedChange={(c) => setLookout(c === true)} className="mt-0.5" />
+                <Label htmlFor="source-lookout" className="text-base font-normal leading-snug">Lookout</Label>
+              </div>
               {trust && (
                 <Select value={String(trustDays)} onValueChange={(v) => setTrustDays(Number(v))}>
                   <SelectTrigger aria-label="Time window"><SelectValue /></SelectTrigger>
@@ -141,7 +149,7 @@ export function NewsSourcePanel({
                 </Select>
               )}
               <Button variant="outline" disabled={!changed || !url.trim() || saving}
-                onClick={async () => { setSaving(true); try { await onSave({ feed_url: url.trim(), trust, trustDays }); } finally { setSaving(false); } }}>
+                onClick={async () => { setSaving(true); try { await onSave({ feed_url: url.trim(), trust, trustDays, lookout }); } finally { setSaving(false); } }}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Save changes
               </Button>
             </PanelSection>

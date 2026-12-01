@@ -5,6 +5,7 @@ import {
   NewsValueDecision,
   NewsValuesConfig,
 } from './news-values.ts';
+import { isGenericLocalWord, mentionsTerm } from './lookout.ts';
 
 export interface TopicRegionalConfig {
   keywords: string[];
@@ -64,21 +65,19 @@ export function calculateRegionalRelevanceDetailed(
 
   // Topical signals only count once a place is established.
   if (place.tier !== 'nowhere') {
-    const keywordMatches = (topicConfig.keywords || []).filter((keyword) =>
-      keyword && text.includes(keyword.toLowerCase())
-    ).length;
+    const keywordMatches = (topicConfig.keywords || []).filter((keyword) => mentionsTerm(text, keyword)).length;
     raw += Math.min(keywordMatches, 5) * 8;
 
     if (topicConfig.landmarks?.length) {
-      const landmarkMatches = topicConfig.landmarks.filter((l) => l && text.includes(l.toLowerCase())).length;
+      const landmarkMatches = topicConfig.landmarks.filter((l) => mentionsTerm(text, l)).length;
       raw += Math.min(landmarkMatches, 3) * 15;
     }
     if (topicConfig.postcodes?.length) {
-      const postcodeMatches = topicConfig.postcodes.filter((p) => p && text.includes(p.toLowerCase())).length;
+      const postcodeMatches = topicConfig.postcodes.filter((p) => mentionsTerm(text, p)).length;
       raw += Math.min(postcodeMatches, 2) * 20;
     }
     if (topicConfig.organizations?.length) {
-      const orgMatches = topicConfig.organizations.filter((o) => o && text.includes(o.toLowerCase())).length;
+      const orgMatches = topicConfig.organizations.filter((o) => mentionsTerm(text, o)).length;
       raw += Math.min(orgMatches, 3) * 12;
     }
 
@@ -87,8 +86,9 @@ export function calculateRegionalRelevanceDetailed(
     raw += sourceBonus;
   } else {
     // Nowhere: a small topical read only, so the nowhere cap has something to bite on.
+    // Everyday words (police, community, hospital, NHS...) never count as local on their own.
     const keywordMatches = (topicConfig.keywords || []).filter((keyword) =>
-      keyword && text.includes(keyword.toLowerCase())
+      keyword && !isGenericLocalWord(keyword) && mentionsTerm(text, keyword)
     ).length;
     raw += Math.min(keywordMatches, 3) * 5;
   }

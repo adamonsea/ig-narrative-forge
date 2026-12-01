@@ -1790,7 +1790,7 @@ export const UnifiedSourceManager = ({
           onRemove={(s) => handleDeleteSource(s.id, s.source_name)}
           onSave={(s, v) => handleUpdateSource(s.id, {
             feed_url: v.feed_url,
-            scraping_config: { ...(s.scraping_config || {}), trust_content_relevance: v.trust, trusted_max_age_days: v.trustDays },
+            scraping_config: { ...(s.scraping_config || {}), trust_content_relevance: v.trust, trusted_max_age_days: v.trustDays, lookout: v.lookout },
           })}
           onTest={(s) => handleTestSource(s as ContentSource)}
           onBackfill={(s, days) => handleBackfill(days, s.id)}
