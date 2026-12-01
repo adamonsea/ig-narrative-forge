@@ -17,3 +17,19 @@ Deno.test('"other" and broken answers leave events as they are', () => {
   assertEquals(readAnswers('not json', 1, allowedCategories([])).size, 0);
   assertEquals(readAnswers('```json\n[{"i":0,"category":"markets"}]\n```', 1, allowedCategories([])).get(0), 'markets');
 });
+
+import { cleanTags, normaliseTag, rankTags, readTagAnswers, tagPrompt } from '../_shared/taxonomy.ts';
+Deno.test('tag variants merge onto the base term', () => {
+  assertEquals(['Xmas', 'festive', 'Yuletide', 'Christmas'].map(normaliseTag), ['christmas', 'christmas', 'christmas', 'christmas']);
+});
+Deno.test('tags are lower-case, deduped, max three', () => {
+  assertEquals(cleanTags(['Live Music', 'gig', 'Beer Festival', 'family']), ['live music', 'beer festival', 'family']);
+});
+Deno.test('malformed tag answers are skipped', () => {
+  assertEquals(readTagAnswers('nope', 2).size, 0);
+  assertEquals([...readTagAnswers('{"results":[{"i":0,"tags":["Xmas"]},{"i":9,"tags":["x"]}]}', 2)], [[0, ['christmas']]]);
+});
+Deno.test('tag prompt offers the feed\'s existing tags first', () => {
+  assertEquals(tagPrompt({ existingTags: ['christmas', 'live music'] }).includes('already uses: christmas, live music'), true);
+  assertEquals(rankTags([['a'], ['b', 'a'], null]), ['a', 'b']);
+});

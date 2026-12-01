@@ -1534,6 +1534,7 @@ export type Database = {
           start_date: string
           start_time: string | null
           status: string
+          tags: string[] | null
           ticket_note: string | null
           ticket_url: string | null
           title: string
@@ -1587,6 +1588,7 @@ export type Database = {
           start_date: string
           start_time?: string | null
           status?: string
+          tags?: string[] | null
           ticket_note?: string | null
           ticket_url?: string | null
           title: string
@@ -1639,6 +1641,7 @@ export type Database = {
           start_date?: string
           start_time?: string | null
           status?: string
+          tags?: string[] | null
           ticket_note?: string | null
           ticket_url?: string | null
           title?: string
@@ -4170,6 +4173,7 @@ export type Database = {
           slide_type: string | null
           slug: string | null
           status: string
+          tags: string[] | null
           title: string
           tone: string | null
           topic_article_id: string | null
@@ -4222,6 +4226,7 @@ export type Database = {
           slide_type?: string | null
           slug?: string | null
           status?: string
+          tags?: string[] | null
           title: string
           tone?: string | null
           topic_article_id?: string | null
@@ -4273,6 +4278,7 @@ export type Database = {
           slide_type?: string | null
           slug?: string | null
           status?: string
+          tags?: string[] | null
           title?: string
           tone?: string | null
           topic_article_id?: string | null

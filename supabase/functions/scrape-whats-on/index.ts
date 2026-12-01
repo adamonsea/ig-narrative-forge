@@ -3,7 +3,7 @@ import { factsHash } from '../_shared/editorial/caption.ts';
 import { cutOff, fetchFullDescriptions } from './detailPage.ts';
 import { generateEventCopy } from '../_shared/editorial/generate.ts';
 import { currencyFromUrls } from '../_shared/currency.ts';
-import { checkOtherCategories, inBackground } from './categoryCheck.ts';
+import { checkOtherCategories, inBackground, tagUpcomingEvents } from './categoryCheck.ts';
 import { placeholderImages } from './eventImage.ts';
 import { cleanupPhotos, removePhotosOf, savePhotos } from './eventPhotos.ts';
 /**
@@ -59,6 +59,7 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('update'), sourceId: z.string().uuid(), url: Url.optional(), name: z.string().trim().min(1).max(120).optional() }),
   z.object({ action: z.literal('refresh'), sourceId: z.string().uuid(), quiet: z.boolean().optional(), noCopy: z.boolean().optional() }),
   z.object({ action: z.literal('photos') }),
+  z.object({ action: z.literal('tag'), topicId: z.string().uuid().optional() }),
   z.object({ action: z.literal('remove'), sourceId: z.string().uuid() }),
   z.object({ action: z.literal('refresh_all') }),
   z.object({ action: z.literal('discover'), topicId: z.string().uuid(), url: Url.optional() }),
@@ -365,6 +366,8 @@ async function storeEvents(supabase: Db, reader: EventReader, source: Source, ev
   }
   // Events the rules left as "Other": one model check, after this response
   inBackground(checkOtherCategories(supabase, source.topic_id, source.id));
+  // Tags for new upcoming events (shared tagging module), also after this response
+  inBackground(tagUpcomingEvents(supabase, source.topic_id));
   // Drop upcoming events from this source that it no longer lists
   const keep = unique.map((r) => `"${String(r.external_id).replace(/"/g, '')}"`).join(',');
   if (profileOn) {
@@ -628,6 +631,19 @@ Deno.serve(async (req) => {
       const removed = await cleanupPhotos(supabase, topicIds);
       const saved = await savePhotos(supabase, { limit: 60 });
       return json({ success: true, removed, saved });
+    }
+
+    if (body.action === 'tag') {
+      // Backfill: tag upcoming untagged events, one feed or every feed (system only)
+      if (!isSystem) return json({ error: 'Unauthorized' }, 401);
+      let ids = body.topicId ? [body.topicId] : [];
+      if (!body.topicId) {
+        const { data } = await supabase.from('events').select('topic_id').is('tags', null).gte('start_date', londonToday()).limit(5000);
+        ids = [...new Set((data || []).map((r: { topic_id: string }) => r.topic_id))];
+      }
+      const results: Record<string, number> = {};
+      for (const id of ids) results[id] = await tagUpcomingEvents(supabase, id).catch(() => 0);
+      return json({ success: true, results });
     }
 
     if (body.action === 'suggest') return await suggestEvent(supabase, profiles, req, body);

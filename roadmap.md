@@ -1,6 +1,7 @@
 # Roadmap — Editorial profile / Lisboa List
 
 - [x] Theme cards Phase 1: broad-source arrival gate (Lookout sources, whole-word matching, Bylines sections, Eastbourne clean-up, discovery fix). Phase 2 waits for Adam's go-ahead.
+- [x] Theme cards Phase 2 only: shared tagger in `_shared/taxonomy.ts`, `tags` on events and stories, new events tagged after each gather, upcoming events backfilled. Phase 3 waits for Adam.
 - [x] Fix home-screen installs after in-app navigation: saved browser prompts are tied to the active manifest and invalidated when it changes; Curatr home → Eastbourne, direct-feed branding and all four icons verified, 50 tests passed, reader UI unchanged. Real Pixel installation still requires a post-publish retry.
 - [x] Home-screen install Phase 4 only: fixed metric delivery and feed-ID resolution, one launch per device/feed, engaged-reader install totals, owner Readership stat and funnel; all seven metric types verified from preview, transactional dedupe/engagement/tenant checks passed, 197 tests and smoke 14/15 (existing Lisbon picture gap); signed-in visual check unavailable on user-managed Supabase.
 - [x] Home-screen install Phase 3 only: word-boundary names, padded maskable icons, single card/session via shared hook, sign-up follow-on, iOS steps and pwa_shown; mobile flows checked (native prompt/email response simulated), regression tests passed; smoke 14/15 (existing Lisbon picture gap). Phase 4 not started.

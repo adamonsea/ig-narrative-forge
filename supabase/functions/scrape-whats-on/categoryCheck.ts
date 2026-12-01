@@ -7,6 +7,7 @@
 import { llmFetch } from '../_shared/llm-router.ts';
 import { STARTING_EVENT_CATEGORIES, SPARE_EVENT_CATEGORIES } from '../_shared/eventCategories.ts';
 import { londonToday } from './extract.ts';
+import { rankTags, tagItems } from '../_shared/taxonomy.ts';
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -95,4 +96,34 @@ export function inBackground(task: Promise<unknown>) {
   // deno-lint-ignore no-explicit-any
   const rt = (globalThis as any).EdgeRuntime;
   if (rt?.waitUntil) rt.waitUntil(safe);
+}
+
+/**
+ * Event tags: upcoming events with no tags yet get 1–3 tags from the shared tagging
+ * module (taxonomy.ts), one question per event name (repeat dates share the answer).
+ * Runs in the background after a gather, and as the `tag` backfill action.
+ */
+export async function tagUpcomingEvents(supabase: Db, topicId: string, maxTitles = 120): Promise<number> {
+  const { data } = await supabase.from('events').select('id, title, description, location')
+    .eq('topic_id', topicId).is('tags', null).gte('start_date', londonToday()).limit(1000);
+  const rows = (data || []) as { id: string; title: string; description: string | null; location: string | null }[];
+  if (!rows.length) return 0;
+  const byTitle = new Map<string, typeof rows>();
+  for (const r of rows) byTitle.set(key(r.title), [...(byTitle.get(key(r.title)) || []), r]);
+  const groups = [...byTitle.values()].slice(0, maxTitles);
+  const [{ data: used }, { data: topic }] = await Promise.all([
+    supabase.from('events').select('tags').eq('topic_id', topicId).not('tags', 'is', null).limit(2000),
+    supabase.from('topics').select('name').eq('id', topicId).maybeSingle(),
+  ]);
+  const answers = await tagItems(
+    groups.map((g) => ({ title: g[0].title, text: g[0].description, place: g[0].location })),
+    { feedName: topic?.name ?? null, existingTags: rankTags((used || []).map((r: { tags: string[] }) => r.tags)) },
+  );
+  let tagged = 0;
+  for (const [i, tags] of answers) {
+    const { count } = await supabase.from('events').update({ tags }, { count: 'exact' }).in('id', groups[i].map((r) => r.id)).is('tags', null);
+    tagged += count ?? 0;
+  }
+  console.log(`event tags ${topicId}: asked ${groups.length}, tagged ${tagged}`);
+  return tagged;
 }

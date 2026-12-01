@@ -1,3 +1,4 @@
+import { llmFetch } from './llm-router.ts';
 // Shared helpers for the story categorisation system.
 
 export interface CategoryRow {
@@ -122,4 +123,90 @@ export function parseJsonSalvage<T>(raw: string): T {
     const closed = text.slice(0, safeEnd + 1) + safeStack.reverse().join('');
     return JSON.parse(closed) as T;
   }
+}
+
+// ─── Tagging module (modular core) ───────────────────────────────────────────
+// One entry point, `tagItems`: items (title, text) + the feed's existing tags in,
+// 1–3 lower-case canonical tags per item out. Events use it now; stories and
+// publisher archives later. Feed specifics are passed in, never hard-coded.
+
+export interface TagItem { title: string; text?: string | null; place?: string | null }
+export interface TagContext { feedName?: string | null; existingTags: readonly string[] }
+export const MAX_TAGS = 3;
+const TAG_BATCH = 40;
+
+/** Variants that always land on one base term, whatever the model says. */
+const BASE_TERMS: Record<string, string> = {
+  xmas: 'christmas', 'x-mas': 'christmas', yuletide: 'christmas', yule: 'christmas', festive: 'christmas', 'festive season': 'christmas',
+  pantomime: 'panto', gig: 'live music', gigs: 'live music', 'family friendly': 'family', kids: 'family',
+};
+
+export function normaliseTag(raw: string): string | null {
+  const t = String(raw ?? '').toLowerCase().replace(/^#/, '').replace(/[^a-z0-9&' -]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (t.length < 2 || t.length > 30 || t.split(' ').length > 3) return null;
+  return BASE_TERMS[t] ?? t;
+}
+
+export function cleanTags(raw: unknown): string[] {
+  const out: string[] = [];
+  for (const r of Array.isArray(raw) ? raw : []) {
+    const t = normaliseTag(String(r));
+    if (t && !out.includes(t)) out.push(t);
+    if (out.length === MAX_TAGS) break;
+  }
+  return out;
+}
+
+export function readTagAnswers(raw: string, count: number): Map<number, string[]> {
+  const out = new Map<number, string[]>();
+  let data: unknown;
+  try { data = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { return out; }
+  const list = Array.isArray(data) ? data : (data as { results?: unknown })?.results;
+  if (!Array.isArray(list)) return out;
+  for (const item of list) {
+    const i = Number((item as { i?: unknown })?.i);
+    const tags = cleanTags((item as { tags?: unknown })?.tags);
+    if (Number.isInteger(i) && i >= 0 && i < count && tags.length) out.set(i, tags);
+  }
+  return out;
+}
+
+export function tagPrompt(ctx: TagContext): string {
+  const known = ctx.existingTags.slice(0, 80);
+  return [
+    `You tag items${ctx.feedName ? ` for the feed "${ctx.feedName}"` : ''} so similar ones can be grouped.`,
+    `Give each item 1-${MAX_TAGS} short lower-case tags (1-3 words) naming its theme, occasion or kind (e.g. christmas, beer festival, live music, family, fringe).`,
+    known.length ? `This feed already uses: ${known.join(', ')}. Reuse these first. Only create a new tag when none fits.` : '',
+    'Always prefer the common base term: "christmas", never "xmas", "yuletide" or "festive". Singular unless the plural is the usual name.',
+    'No place names, dates, venues or prices. Reply with JSON only: {"results":[{"i":0,"tags":["christmas","family"]}]}',
+  ].filter(Boolean).join('\n');
+}
+
+/** Most-used tags first. */
+export function rankTags(rows: readonly (readonly string[] | null)[]): string[] {
+  const n = new Map<string, number>();
+  for (const r of rows) for (const t of r ?? []) n.set(t, (n.get(t) ?? 0) + 1);
+  return [...n.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+}
+
+export async function tagItems(items: readonly TagItem[], ctx: TagContext): Promise<Map<number, string[]>> {
+  const out = new Map<number, string[]>();
+  const known = [...ctx.existingTags];
+  for (let start = 0; start < items.length; start += TAG_BATCH) {
+    const batch = items.slice(start, start + TAG_BATCH);
+    const lines = batch.map((it, i) => `${i}. ${it.title}${it.place ? ` | ${it.place}` : ''}${it.text ? ` | ${String(it.text).slice(0, 200)}` : ''}`);
+    const resp = await llmFetch({
+      body: {
+        model: 'deepseek-v4-flash', temperature: 0, max_tokens: 1600, response_format: { type: 'json_object' },
+        messages: [{ role: 'system', content: tagPrompt({ ...ctx, existingTags: known }) }, { role: 'user', content: lines.join('\n') }],
+      },
+    }, { context: 'tagging' });
+    if (!resp.ok) continue;
+    const json = await resp.json().catch(() => null);
+    for (const [i, tags] of readTagAnswers(String(json?.choices?.[0]?.message?.content ?? ''), batch.length)) {
+      out.set(start + i, tags);
+      for (const t of tags) if (!known.includes(t)) known.push(t); // later batches reuse new tags
+    }
+  }
+  return out;
 }
