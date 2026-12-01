@@ -1,4 +1,5 @@
 import { EventClustersSettings } from "@/components/settings/EventClustersSettings";
+import { feedSwatches } from "@/lib/eventGroupLook";
 import { opt } from "@/lib/optionalProps";
 import { FIRST_PAGE_NOTE_LABEL, OWNER_LINE } from '@/lib/howCuratrWorks';
 import { useEffect, useRef, useState } from "react";
@@ -353,7 +354,7 @@ export function EditorialControlCenter({
           <Page title={label} purpose={purpose}>
             <ShowEventsInFeedSetting topicId={topic.id} />
             <FeedLeadSettings topicId={topic.id} lead={topic.feed_lead} cards={topic.event_cards} currency={topic.event_currency} photos={topic.event_photos_enabled} onSaved={(values) => patch(values)} />
-            <EventClustersSettings topicId={topic.id} />
+            <EventClustersSettings topicId={topic.id} swatches={feedSwatches(topic as any)} feedColor={(topic as any).branding_config?.primary_color || (topic as any).illustration_primary_color || null} />
             <EventCaptionsSettings topicId={topic.id} />
           </Page>
         )}

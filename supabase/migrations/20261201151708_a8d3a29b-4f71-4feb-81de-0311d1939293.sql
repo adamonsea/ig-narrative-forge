@@ -1,0 +1,2 @@
+CREATE OR REPLACE FUNCTION public.request_role() RETURNS text LANGUAGE sql STABLE SET search_path = public AS $$ SELECT coalesce(auth.role(), 'none') $$;
+GRANT EXECUTE ON FUNCTION public.request_role() TO anon, authenticated, service_role;

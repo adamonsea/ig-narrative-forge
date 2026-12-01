@@ -1,0 +1,85 @@
+// Event group pictures (Illustration module): one picture per Featured event group,
+// made once in the feed's own style or uploaded by the owner, then saved on the group.
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { meterUsage } from '../_shared/allowance.ts'
+
+export const GROUP_ART_CREDITS = 2
+const MAX_UPLOAD = 3 * 1024 * 1024
+const TYPES: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
+
+const STYLE: Record<string, string> = {
+  editorial_illustrative: 'flat editorial poster illustration, bold flat shapes, no shading, no gradients, printed grain',
+  cartoon: 'friendly flat cartoon illustration, clean outlines, flat colour',
+  anime: 'flat anime-inspired illustration, clean cel colour',
+  illustrated_icon: 'simple bold illustrated icon scene, flat colour',
+  satirical: 'flat editorial poster illustration, bold flat shapes',
+  editorial_photographic: 'flat editorial poster illustration, bold flat shapes',
+  bw_editorial_photo: 'flat black and white poster illustration, bold shapes',
+}
+
+/** Prompt for a group picture: the group's theme, the feed's style, one colour, no text. */
+export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null): string {
+  const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
+  return `${STYLE[style ?? ''] ?? STYLE.editorial_illustrative}. A wide banner evoking "${theme}" events in a local area: an everyday scene or objects, no people's faces in close-up. ` +
+    `Use ${color ?? '#10B981'} as the main colour with white and dark ink tints. No text, letters, numbers, logos or frames.`
+}
+
+const json = (body: unknown, status: number, headers: Record<string, string>) =>
+  new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
+
+export async function handleGroupArt(req: Request, body: any, cors: Record<string, string>): Promise<Response> {
+  const auth = req.headers.get('Authorization') ?? ''
+  const url = Deno.env.get('SUPABASE_URL') ?? ''
+  const service = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', { auth: { persistSession: false } })
+  const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY') ?? '', { auth: { persistSession: false }, global: { headers: { Authorization: auth } } })
+  const isService = auth.replace('Bearer ', '') === (Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
+  const clusterId = typeof body?.clusterId === 'string' ? body.clusterId : ''
+  if (!/^[0-9a-f-]{36}$/i.test(clusterId)) return json({ error: 'Invalid request' }, 400, cors)
+
+  const { data: c } = await service.from('topic_event_clusters').select('id, topic_id, name, tags, status, accent_color').eq('id', clusterId).maybeSingle()
+  if (!c) return json({ error: 'Not found' }, 404, cors)
+  if (!isService) {
+    const { data: ok, error } = await asUser.rpc('can_manage_topic', { p_topic_id: c.topic_id })
+    if (error || ok !== true) return json({ error: 'Not allowed' }, 403, cors)
+  }
+
+  let bytes: Uint8Array
+  let ext: string
+  if (body.groupArt === 'upload') {
+    const type = String(body.contentType ?? '')
+    ext = TYPES[type] ?? ''
+    if (!ext || typeof body.data !== 'string') return json({ error: 'Use a JPG, PNG or WebP picture' }, 400, cors)
+    bytes = Uint8Array.from(atob(body.data), (ch) => ch.charCodeAt(0))
+    if (bytes.length > MAX_UPLOAD) return json({ error: 'Picture is over 3MB' }, 400, cors)
+  } else {
+    const { data: t } = await service.from('topics').select('created_by, illustration_style, illustration_primary_color, branding_config').eq('id', c.topic_id).single()
+    const color = c.accent_color ?? (t?.branding_config as any)?.primary_color ?? t?.illustration_primary_color ?? null
+    const payer = t?.created_by ?? null
+    const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits: GROUP_ART_CREDITS, refId: c.id, chargeUser: true })
+    if (meter.charge && payer) {
+      const { data: d } = await service.rpc('deduct_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Event group picture: ${c.name}` })
+      if (!d?.success) return json({ error: 'Not enough credits' }, 402, cors)
+    }
+    const res = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${Deno.env.get('OPENAI_API_KEY')}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'gpt-image-1.5', prompt: groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color), n: 1, size: '1536x1024', quality: 'low', output_format: 'webp', output_compression: 70 }),
+    })
+    if (!res.ok) {
+      console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
+      if (meter.charge && payer) await service.rpc('add_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Refund: event group picture ${c.name}` }).catch(() => null)
+      return json({ error: 'Picture could not be made. Try again.' }, 502, cors)
+    }
+    const b64 = (await res.json())?.data?.[0]?.b64_json
+    if (!b64) return json({ error: 'Picture could not be made. Try again.' }, 502, cors)
+    bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+    ext = 'webp'
+  }
+
+  const path = `event-groups/${c.topic_id}/${c.id}-${Date.now()}.${ext}`
+  const { error: upErr } = await service.storage.from('visuals').upload(path, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}` })
+  if (upErr) { console.error('group art upload', upErr.message); return json({ error: 'Picture could not be saved' }, 500, cors) }
+  const imageUrl = `${url}/storage/v1/object/public/visuals/${path}`
+  await service.from('topic_event_clusters').update({ art_image_url: imageUrl, art_category: null, updated_at: new Date().toISOString() }).eq('id', c.id)
+  return json({ imageUrl }, 200, cors)
+}

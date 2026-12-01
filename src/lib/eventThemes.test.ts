@@ -24,15 +24,23 @@ describe("self-waking reader themes", () => {
     const sets = readerEventSets([], [theme("x", [event("late", "2026-12-03"), event("pm", "2026-12-02", "18:00:00"), event("am", "2026-12-02", "09:00:00")])]);
     expect(sets[0]?.events.map((e) => e.id)).toEqual(["am", "pm", "late"]);
   });
-  it("selects at most two themes by their soonest event", () => {
-    const make = (id: string, date: string) => theme(id, [event(id+"1", date), event(id+"2", date), event(id+"3", date)]);
-    expect(readerEventSets([], [make("far", "2026-12-21"), make("near", "2026-12-02"), make("next", "2026-12-03")]).map((s) => s.label)).toEqual(["near", "next"]);
+  it("selects at most two themes by how busy their next 14 days are", () => {
+    const make = (id: string, next14: number) => ({ ...theme(id, [event(id+"1"), event(id+"2"), event(id+"3")]), next14 });
+    expect(readerEventSets([], [make("quiet", 3), make("busiest", 40), make("busy", 12)]).map((s) => s.label)).toEqual(["busiest", "busy"]);
   });
-  it("moves a theme forward when its earliest event approaches", () => {
+  it("breaks equal busyness by soonest event", () => {
+    const make = (id: string, date: string) => ({ ...theme(id, [event(id+"1", date), event(id+"2", date), event(id+"3", date)]), next14: 3 });
+    expect(readerEventSets([], [make("far", "2026-12-10"), make("near", "2026-12-02")]).map((s) => s.label)).toEqual(["near", "far"]);
+  });
+  it("a pinned awake group always ranks first", () => {
+    const make = (id: string, next14: number, pinned = false) => ({ ...theme(id, [event(id+"1"), event(id+"2"), event(id+"3")]), next14, pinned });
+    expect(readerEventSets([], [make("busiest", 40), make("pinned", 1, true)]).map((s) => s.label)).toEqual(["pinned", "busiest"]);
+    expect(readerEventSets([], [{ ...make("asleep", 2, true), upcoming: 2 }, make("busiest", 40)]).map((s) => s.label)).toEqual(["busiest"]);
+  });
+  it("puts the top theme straight after the first time slot", () => {
     const week: WhatsOnSet<WhatsOnFeedEvent> = { kind: "week", label: "This week", events: [event("gig", "2026-12-04")] };
-    const make = (date: string) => theme("Christmas", [event("a",date),event("b",date),event("c",date)]);
-    expect(readerEventSets([today, week], [make("2026-12-21")]).map((s) => s.label)).toEqual(["Today", "This week", "Christmas"]);
-    expect(readerEventSets([today, week], [make("2026-12-02")]).map((s) => s.label)).toEqual(["Today", "Christmas", "This week"]);
+    const t = { ...theme("Christmas", [event("a","2026-12-21"),event("b","2026-12-21"),event("c","2026-12-21")]), next14: 0 };
+    expect(readerEventSets([today, week], [t]).map((s) => s.label)).toEqual(["Today", "Christmas", "This week"]);
   });
   it("never repeats Today events in themes or repeats events between themes", () => {
     const shared = event("shared");

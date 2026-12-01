@@ -8,6 +8,7 @@ const AUTO_PICTURE_CREDITS = 1
 function imageTokenCostUsd(textIn: number, imageIn: number, out: number) {
   return (textIn * 5 + imageIn * 8 + out * 30) / 1_000_000
 }
+import { handleGroupArt } from './groupArt.ts'
 import { feedAllowsAutoPictures } from '../_shared/illustration-gate.ts'
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -160,6 +161,7 @@ serve(async (req) => {
 
     // Parse and validate request body
     const body = await req.json();
+    if (body?.groupArt === 'generate' || body?.groupArt === 'upload') return await handleGroupArt(req, body, corsHeaders);
     const validated = requestSchema.safeParse(body);
     
     if (!validated.success) {

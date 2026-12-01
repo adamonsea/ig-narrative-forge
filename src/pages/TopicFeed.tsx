@@ -14,6 +14,7 @@ import { whatsOnPositions, eventCardMode, eventsLedRun, newsSlotsWithin, eventSe
 import { resolveStoryCoverStyle } from "@/lib/storyCoverStyle";
 import { feedSurfaceStyles, livePillTone } from "@/lib/feedSurfaces";
 import { WhatsOnCard } from "@/components/events/WhatsOnCard";
+import { groupArt } from "@/lib/eventGroupLook";
 import { EventCard } from "@/components/events/EventCard";
 import { FeedViewToggle } from "@/components/feed/FeedViewToggle";
 import { effectiveFeedView, showFeedViewToggle, viewShowsEvents, type FeedView } from "@/lib/feedView";
@@ -408,8 +409,8 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
   const renderGroupedEvents = (set: ReaderEventSet, key: string) => (
     <div key={key} className="w-full max-w-2xl">
       <WhatsOnCard events={set.events} label={set.themeId ? "" : set.label}
-        {...(set.themeId ? { title: set.label } : {})}
-        today={whatsOnToday} brandColor={feedBrand} isOwner={isOwnFeed}
+        {...(set.themeId ? { title: set.label, art: set.theme ? groupArt(set.theme) : null } : {})}
+        today={whatsOnToday} brandColor={set.theme?.accent_color || feedBrand} isOwner={isOwnFeed}
         suggestTopicId={topicMetadata?.readerEventSubmissions ? topic?.id : null} />
     </div>
   );

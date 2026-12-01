@@ -5284,10 +5284,14 @@ export type Database = {
       }
       topic_event_clusters: {
         Row: {
+          accent_color: string | null
+          art_category: string | null
+          art_image_url: string | null
           created_at: string
           decided_at: string | null
           id: string
           name: string
+          pinned: boolean
           status: string
           tags: string[]
           topic_id: string
@@ -5295,20 +5299,28 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accent_color?: string | null
+          art_category?: string | null
+          art_image_url?: string | null
           created_at?: string
           decided_at?: string | null
           id?: string
           name: string
+          pinned?: boolean
           status?: string
           tags: string[]
           topic_id: string
           updated_at?: string
         }
         Update: {
+          accent_color?: string | null
+          art_category?: string | null
+          art_image_url?: string | null
           created_at?: string
           decided_at?: string | null
           id?: string
           name?: string
+          pinned?: boolean
           status?: string
           tags?: string[]
           topic_id?: string
@@ -7935,8 +7947,12 @@ export type Database = {
       get_topic_event_clusters: {
         Args: { p_topic_id: string }
         Returns: {
+          accent_color: string
+          art_category: string
+          art_image_url: string
           id: string
           name: string
+          pinned: boolean
           status: string
           tags: string[]
           upcoming: number
@@ -8490,6 +8506,16 @@ export type Database = {
       set_event_category: {
         Args: { p_category: string; p_event_id: string }
         Returns: number
+      }
+      set_event_cluster_look: {
+        Args: {
+          p_accent_color: string
+          p_art_category: string
+          p_art_image_url: string
+          p_cluster_id: string
+          p_pinned: boolean
+        }
+        Returns: undefined
       }
       set_event_cluster_status: {
         Args: { p_cluster_id: string; p_status: string }

@@ -6,6 +6,8 @@ import { feedBrandPalette, toCss } from "@/lib/feedBrandColor";
 import { eventLinkKind, recordEventClick } from "@/lib/eventClicks";
 import { SuggestEventButton } from "@/components/events/SuggestEventDialog";
 import { completeDescription } from "@/lib/eventDescription";
+import { optimizeImageUrl } from "@/lib/imageOptimization";
+import { EventCategoryIllustration } from "@/components/events/EventCategoryIllustration";
 import { coverLines, dateBadge, eventGroup, eventTime, type WhatsOnFeedEvent } from "@/lib/whatsOn";
 
 function brandVars(color?: string | null) {
@@ -32,13 +34,15 @@ interface WhatsOnCardProps {
   isOwner?: boolean | undefined;
   /** Set when the feed lets readers suggest events: shows "+ Add an event" on the cover and last slide. */
   suggestTopicId?: string | null | undefined;
+  /** Featured groups only: the group's picture behind the cover dates. */
+  art?: { imageUrl: string } | { category: string } | null | undefined;
 }
 
 /**
  * The feed's "What's on" card set, built like a story card: a cover naming the
  * first events, then one event per swipe. Facts and a link back to the source only.
  */
-export function WhatsOnCard({ events, today, label = "Next 2 weeks", title = "What's on", brandColor, isOwner = false, suggestTopicId = null }: WhatsOnCardProps) {
+export function WhatsOnCard({ events, today, label = "Next 2 weeks", title = "What's on", brandColor, isOwner = false, suggestTopicId = null, art = null }: WhatsOnCardProps) {
   const [slide, setSlide] = useState(0);
   if (!events.length) return null;
   const { lines, more } = coverLines(events, today);
@@ -49,6 +53,12 @@ export function WhatsOnCard({ events, today, label = "Next 2 weeks", title = "Wh
   const cover = (
     <div key="cover" className="flex h-full flex-col">
       <div className={`relative flex h-64 w-full items-center justify-center overflow-hidden md:h-80 ${FILL}`} aria-hidden="true">
+        {art && "imageUrl" in art && (
+          <img src={optimizeImageUrl(art.imageUrl, { width: 768 }) ?? art.imageUrl} alt="" loading="lazy" decoding="async" width={768} height={512} className="absolute inset-0 h-full w-full object-cover" />
+        )}
+        {art && "category" in art && (
+          <EventCategoryIllustration category={art.category} color="var(--ev-fill)" angled={false} className="absolute inset-0 h-full w-full" />
+        )}
         {fan.map((e, i) => {
           const b = dateBadge(e.start_date);
           const pos = fan.length === 1 ? 1 : fan.length === 2 ? [0.5, 1.5][i] : i;
