@@ -428,11 +428,11 @@ export function buildIllustrativePrompt(
   const placeGuidance = mentionsLocalPlace ? `
 PLACE-SPECIFIC ELEMENTS (${region}):
 - PRIORITIZE STORY CONTEXT: The image should illustrate the STORY'S subject matter, not default to famous landmarks
-- Use local architectural styles (Victorian, Georgian, Art Deco, flint walls, local vernacular) as BACKGROUND context, not as the main subject
+- Use ${region}'s own real architectural styles and local vernacular as BACKGROUND context, not as the main subject
 - Landmarks (pier, seafront, etc.) should ONLY appear if directly relevant to the story—do NOT use them as generic backdrops
 - Focus on: everyday streetscapes, local shops, residential areas, community spaces, workplaces—whatever the story actually depicts
 - If the story is about a person, business, or event: show THAT context, not tourist attractions
-- Authentically British details: signage, street furniture, weather, architecture—but keep it contextually appropriate to the story
+- Details authentic to ${region}: signage, street furniture, weather, architecture—but keep it contextually appropriate to the story
 ` : '';
 
   // Location accuracy section for identified landmarks
