@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import ExplorePile from "@/pages/ExplorePile";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// Old address: Sift now lives under the feed (/@slug/sift) so home-screen apps keep it in-app.
 export const Route = createFileRoute("/explore/$slug")({
-  component: ExplorePile,
+  beforeLoad: ({ params, location }) => {
+    throw redirect({ href: `/@${params.slug}/sift${location.searchStr ?? ""}`, statusCode: 301 });
+  },
 });

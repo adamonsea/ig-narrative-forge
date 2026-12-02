@@ -119,7 +119,7 @@ export const StoryRatingCard = ({ storyId, topicSlug }: StoryRatingCardProps) =>
   if (topicSlug) {
     return (
       <Link 
-        to={`/play/${topicSlug}`} 
+        to={`/@${topicSlug}/play`} 
         className="block hover:opacity-80 transition-opacity"
       >
         {cardContent}

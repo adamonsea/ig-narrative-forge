@@ -97,7 +97,7 @@ export const useTopicMetadata = (topicId: string | undefined, slug: string | und
       {
         queryKey: ['topic-insight-settings', topicId],
         queryFn: async () => {
-          if (!topicId) return { playModeEnabled: true, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
+          if (!topicId) return { playModeEnabled: false, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
           
           const { data, error } = await supabase
             .from('topic_insight_settings')
@@ -107,13 +107,13 @@ export const useTopicMetadata = (topicId: string | undefined, slug: string | und
 
           if (error) {
             console.log('Error fetching insight settings:', error);
-            return { playModeEnabled: true, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
+            return { playModeEnabled: false, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
           }
 
           // No row found - use defaults
           if (!data) {
             console.log('No insight settings row found for topic, using defaults');
-            return { playModeEnabled: true, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
+            return { playModeEnabled: false, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
           }
 
           console.log('Insight settings loaded:', { 
@@ -124,7 +124,7 @@ export const useTopicMetadata = (topicId: string | undefined, slug: string | und
           });
 
           return {
-            playModeEnabled: data.play_mode_enabled !== false,
+            playModeEnabled: data.play_mode_enabled === true,
             quizCardsEnabled: data.quiz_cards_enabled ?? false,
             siftEnabled: data.sift_enabled ?? false,
             thisTimeLastMonthEnabled: data.this_time_last_month_enabled ?? false,
@@ -138,7 +138,7 @@ export const useTopicMetadata = (topicId: string | undefined, slug: string | und
         gcTime: 10 * 60 * 1000,
         // Optimistic defaults - UI renders instantly with these values
         placeholderData: { 
-          playModeEnabled: true, 
+          playModeEnabled: false, 
           quizCardsEnabled: false, 
           siftEnabled: false,
           thisTimeLastMonthEnabled: false 

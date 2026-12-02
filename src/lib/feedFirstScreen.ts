@@ -40,13 +40,13 @@ export interface InsightSettings {
   readerEventSubmissions?: boolean;
 }
 
-export const DEFAULT_INSIGHT: InsightSettings = { playModeEnabled: true, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
+export const DEFAULT_INSIGHT: InsightSettings = { playModeEnabled: false, quizCardsEnabled: false, siftEnabled: false, thisTimeLastMonthEnabled: false };
 
 /** One mapping for the insight-settings row, used by the loader and useTopicMetadata. */
 export function mapInsightSettings(data: any | null): InsightSettings {
   if (!data) return DEFAULT_INSIGHT;
   return {
-    playModeEnabled: data.play_mode_enabled !== false,
+    playModeEnabled: data.play_mode_enabled === true,
     quizCardsEnabled: data.quiz_cards_enabled ?? false,
     siftEnabled: data.sift_enabled ?? false,
     thisTimeLastMonthEnabled: data.this_time_last_month_enabled ?? false,

@@ -118,7 +118,7 @@ export default function VerifySubscription() {
               </div>
               
               <div className="flex flex-col gap-3">
-                <Button onClick={() => navigate(`/play/${topicInfo.slug}`)}>
+                <Button onClick={() => navigate(`/@${topicInfo.slug}/play`)}>
                   <Trophy className="w-4 h-4 mr-2" />
                   Try Play Mode
                 </Button>
@@ -135,7 +135,7 @@ export default function VerifySubscription() {
                 Your email is already verified for <strong>{topicInfo.name}</strong>.
               </p>
               <div className="flex flex-col gap-3">
-                <Button onClick={() => navigate(`/play/${topicInfo.slug}`)}>
+                <Button onClick={() => navigate(`/@${topicInfo.slug}/play`)}>
                   <Trophy className="w-4 h-4 mr-2" />
                   Play Mode
                 </Button>

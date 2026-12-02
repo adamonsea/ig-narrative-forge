@@ -43,7 +43,7 @@ export const SwipeModeAuth = ({
     setLoading(true);
 
     try {
-      const { error } = await signInWithMagicLink(email, undefined, `/play/${topicSlug}`);
+      const { error } = await signInWithMagicLink(email, undefined, `/@${topicSlug}/play`);
 
       if (error) {
         toast.error(error.message);

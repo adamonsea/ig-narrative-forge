@@ -77,9 +77,12 @@ export default function ExplorePile() {
         .eq('is_active', true)
         .single();
 
-      if (topicError || !topic) {
-        toast.error('Topic not found');
-        navigate('/');
+      // Missing, offline or switched off: back to the feed itself, never the Curatr home page
+      const { data: insight } = topic
+        ? await supabase.from('topic_insight_settings').select('sift_enabled').eq('topic_id', topic.id).maybeSingle()
+        : { data: null };
+      if (topicError || !topic || insight?.sift_enabled !== true) {
+        navigate(`/@${slug}`, { replace: true });
         return;
       }
 
@@ -234,7 +237,7 @@ export default function ExplorePile() {
             size="sm"
             onClick={() => weekParam 
               ? navigate(`/feed/${slug}/weekly/${weekParam}`)
-              : navigate(`/feed/${slug}`)
+              : navigate(`/@${slug}`)
             }
             className="gap-2"
           >

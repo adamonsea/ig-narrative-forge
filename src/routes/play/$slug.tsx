@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import SwipeMode from "@/pages/SwipeMode";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// Old address: Play now lives under the feed (/@slug/play) so home-screen apps keep it in-app.
 export const Route = createFileRoute("/play/$slug")({
-  component: SwipeMode,
+  beforeLoad: ({ params }) => {
+    throw redirect({ href: `/@${params.slug}/play`, statusCode: 301 });
+  },
 });

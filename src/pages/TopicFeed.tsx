@@ -1109,13 +1109,13 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
                   showPulse={shouldShowNotificationPrompt}
                 />
 
-                {/* Play Mode - Shows immediately, hides only if explicitly disabled */}
+                {/* Play / Sift: shown only when switched on in Extras */}
                 <PlayModeMenu 
                   slug={slug!} 
                   showPulse={showPlayModePulse}
                   showLabel={false}
                   siftEnabled={siftEnabled}
-                  hidden={playModeEnabled === false}
+                  playEnabled={playModeEnabled === true}
                 />
 
                 {/* Hamburger menu with about, filter, daily/weekly, archive */}
@@ -1248,13 +1248,13 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
                 />
               </div>
 
-              {/* Play Mode - Shows immediately, hides only if explicitly disabled */}
+              {/* Play / Sift: shown only when switched on in Extras */}
               <div data-onboarding="play-mode">
                 <PlayModeMenu 
                   slug={slug!} 
                   showPulse={showPlayModePulse}
                   siftEnabled={siftEnabled}
-                  hidden={playModeEnabled === false}
+                  playEnabled={playModeEnabled === true}
                 />
               </div>
 

@@ -532,7 +532,7 @@ export default function WeeklyRoundupList() {
                   size="sm"
                   asChild
                 >
-                  <Link to={`/explore/${slug}?week=${weekStart}`}>
+                  <Link to={`/@${slug}/sift?week=${weekStart}`}>
                     <Sparkles className="w-4 h-4 mr-2" />
                     Explore
                   </Link>

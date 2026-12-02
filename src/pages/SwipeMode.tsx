@@ -72,9 +72,12 @@ export default function SwipeMode() {
         .eq('is_archived', false)
         .single();
 
-      if (error || !data) {
-        toast.error('Topic not found');
-        navigate('/');
+      // Missing, offline or switched off: back to the feed itself, never the Curatr home page
+      const { data: insight } = data
+        ? await supabase.from('topic_insight_settings').select('play_mode_enabled').eq('topic_id', data.id).maybeSingle()
+        : { data: null };
+      if (error || !data || insight?.play_mode_enabled !== true) {
+        navigate(`/@${slug}`, { replace: true });
         return;
       }
 
@@ -164,7 +167,7 @@ export default function SwipeMode() {
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => navigate(`/feed/${slug}`)}
+            onClick={() => navigate(`/@${slug}`)}
             className="gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -248,7 +251,7 @@ export default function SwipeMode() {
                 <Heart className="w-4 h-4" />
                 View Liked Stories
               </Button>
-              <Button variant="outline" onClick={() => navigate(`/feed/${slug}`)}>
+              <Button variant="outline" onClick={() => navigate(`/@${slug}`)}>
                 Back to Feed
               </Button>
             </div>

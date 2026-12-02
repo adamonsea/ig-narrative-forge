@@ -44,6 +44,10 @@ const classifyPage = (path: string): PageClassification => {
   if (playMatch) {
     return { pageType: 'play', topicSlug: playMatch[1]! };
   }
+  const feedPlayMatch = path.match(/^\/feed\/([^/]+)\/play(?:\/|$)/);
+  if (feedPlayMatch) {
+    return { pageType: 'play', topicSlug: feedPlayMatch[1]! };
+  }
   
   // Story page: /feed/:topicSlug/story/:storyId
   const storyMatch = path.match(/^\/feed\/([^/]+)\/story\/[^/]+/);

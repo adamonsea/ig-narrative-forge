@@ -278,7 +278,7 @@ export function getDevicePerformanceTier(): DevicePerformanceTier {
  */
 export function getDeviceOptimizations(): PerformanceOptimizations {
   const tier = getDevicePerformanceTier();
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   
   switch (tier) {
     case 'modern-ios':
@@ -328,7 +328,7 @@ export function getDeviceOptimizations(): PerformanceOptimizations {
  */
 export function getAnimationPresets(): AnimationPresets {
   const tier = getDevicePerformanceTier();
-  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const prefersReducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   
   // If user prefers reduced motion, use gentlest settings with no visual effects
   if (prefersReducedMotion) {
