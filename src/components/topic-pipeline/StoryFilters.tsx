@@ -5,7 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 
 export type StoryTypeFilter = "all" | "regular" | "parliamentary";
-export type StorySort = "newest" | "oldest" | "source";
+export type StorySort = "newest" | "oldest" | "source" | "queue";
 
 interface StoryFiltersProps {
   storyFilter: StoryTypeFilter;
@@ -18,15 +18,17 @@ interface StoryFiltersProps {
   onSourceFilter: (s: string) => void;
   sortMode: StorySort;
   onSortMode: (s: StorySort) => void;
+  /** The order this list starts in. "queue" keeps the story pool's own release order. */
+  defaultSort?: StorySort | undefined;
   onRefresh: () => void;
   loading?: boolean | undefined;
 }
 
 /** One filter button: story type, source, sort and refresh in a small popover. */
 export function StoryFilters({
-  storyFilter, onStoryFilter, allLabel, regularCount, parliamentaryCount, sources, sourceFilter, onSourceFilter, sortMode, onSortMode, onRefresh, loading,
+  storyFilter, onStoryFilter, allLabel, regularCount, parliamentaryCount, sources, sourceFilter, onSourceFilter, sortMode, onSortMode, defaultSort = "newest", onRefresh, loading,
 }: StoryFiltersProps) {
-  const active = storyFilter !== "all" || sourceFilter !== "all" || sortMode !== "newest";
+  const active = storyFilter !== "all" || sourceFilter !== "all" || sortMode !== defaultSort;
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -71,6 +73,7 @@ export function StoryFilters({
           <Select value={sortMode} onValueChange={(v) => onSortMode(v as StorySort)}>
             <SelectTrigger className="text-sm" aria-label="Sort stories"><SelectValue /></SelectTrigger>
             <SelectContent>
+              {defaultSort === "queue" && <SelectItem value="queue">First out first</SelectItem>}
               <SelectItem value="newest">Newest first</SelectItem>
               <SelectItem value="oldest">Oldest first</SelectItem>
               <SelectItem value="source">Source A–Z</SelectItem>
@@ -82,7 +85,7 @@ export function StoryFilters({
             variant="ghost"
             size="sm"
             className={cn("text-sm text-muted-foreground", !active && "invisible")}
-            onClick={() => { onStoryFilter("all"); onSourceFilter("all"); onSortMode("newest"); }}
+            onClick={() => { onStoryFilter("all"); onSourceFilter("all"); onSortMode(defaultSort); }}
           >
             Clear
           </Button>

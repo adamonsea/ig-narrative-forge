@@ -619,6 +619,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
               <PublishedStoriesList
                 repeatOf={repeatOf}
                 stories={queuedStories}
+                defaultSort="queue"
                 processingItems={writingIntoQueue}
                 onCancelProcessing={handleMultiTenantCancelQueue}
                 onSkip={(s) => archiveWithUndo([s], true)}

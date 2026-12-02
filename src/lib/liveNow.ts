@@ -104,7 +104,7 @@ export function groupHeld<T extends LiveNowStory & { scheduled_publish_at?: stri
   return { toCheck, queued, other };
 }
 
-/** Queue order: the story due out first at the top; unscheduled ones after, newest first. */
+/** Queue order: the story due out first at the top; unscheduled ones after, oldest first. */
 export function byReleaseOrder(
   a: { scheduled_publish_at?: string | null | undefined; created_at: string },
   b: { scheduled_publish_at?: string | null | undefined; created_at: string },
@@ -112,7 +112,7 @@ export function byReleaseOrder(
   const ta = a.scheduled_publish_at ? new Date(a.scheduled_publish_at).getTime() : Infinity;
   const tb = b.scheduled_publish_at ? new Date(b.scheduled_publish_at).getTime() : Infinity;
   if (ta !== tb) return ta - tb;
-  return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
 }
 
 const words = (t: string) => new Set(t.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter((w) => w.length > 2));

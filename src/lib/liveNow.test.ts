@@ -118,4 +118,23 @@ describe("queue release order", () => {
     const { queued } = groupHeld([mk("c", null), mk("b", "2026-12-01T06:00:00+00:00"), mk("a", "2026-11-30T18:00:00.000Z")], now);
     expect(queued.map((s: any) => s.id)).toEqual(["a", "b", "c"]);
   });
+
+  it("puts the oldest unscheduled story at the top of the unscheduled run", () => {
+    const now = Date.parse("2026-11-30T17:00:00Z");
+    const mk = (id: string, created_at: string) => ({ id, status: "ready", created_at, scheduled_publish_at: null }) as any;
+    const { queued } = groupHeld([mk("new", "2026-11-30T12:00:00Z"), mk("old", "2026-11-29T09:00:00Z"), mk("mid", "2026-11-30T08:00:00Z")], now);
+    expect(queued.map((s: any) => s.id)).toEqual(["old", "mid", "new"]);
+  });
+
+  it("keeps scheduled stories ahead of unscheduled ones, oldest first within each run", () => {
+    const now = Date.parse("2026-11-30T17:00:00Z");
+    const mk = (id: string, created_at: string, at: string | null) => ({ id, status: "ready", created_at, scheduled_publish_at: at }) as any;
+    const { queued } = groupHeld([
+      mk("late-unscheduled", "2026-11-28T09:00:00Z", null),
+      mk("early-unscheduled", "2026-11-27T09:00:00Z", null),
+      mk("late-slot", "2026-11-30T10:00:00Z", "2026-12-01T06:00:00Z"),
+      mk("early-slot", "2026-11-30T11:00:00Z", "2026-11-30T18:00:00Z"),
+    ], now);
+    expect(queued.map((s: any) => s.id)).toEqual(["early-slot", "late-slot", "early-unscheduled", "late-unscheduled"]);
+  });
 });

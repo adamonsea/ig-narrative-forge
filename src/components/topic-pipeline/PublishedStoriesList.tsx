@@ -51,6 +51,8 @@ interface PublishedStoriesListProps {
   renderAfterFeedPosition?: (position: number) => React.ReactNode;
   /** Stories arrive already in the public feed's order and are all in the feed (Live now). */
   feedOrder?: boolean | undefined;
+  /** The order this list starts in. "queue" keeps the order the story pool gave it. */
+  defaultSort?: StorySort | undefined;
   /** Drafts waiting for the owner's OK: Publish and Skip always showing, no filters or pages. */
   toCheck?: boolean | undefined;
   onSkip?: (story: PublishedStory) => void;
@@ -89,6 +91,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
   readingNowIds = [],
   renderAfterFeedPosition,
   feedOrder = false,
+  defaultSort = 'newest',
   toCheck = false,
   onSkip,
   repeatOf,
@@ -111,7 +114,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [storyFilter, setStoryFilter] = useState<StoryTypeFilter>('all');
   const [sourceFilter, setSourceFilter] = useState<string>('all');
-  const [sortMode, setSortMode] = useState<StorySort>('newest');
+  const [sortMode, setSortMode] = useState<StorySort>(defaultSort);
   const pageSize = 10;
   const [illustrationStyle, setIllustrationStyle] = useState<string>('editorial_illustrative');
   const [animationModalStory, setAnimationModalStory] = useState<PublishedStory | null>(null);
@@ -198,7 +201,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
       sorted.sort((a, b) =>
         storySourceLabel(a).localeCompare(storySourceLabel(b)) || byNewest(a, b)
       );
-    } else if (!feedOrder) sorted.sort(byNewest);
+    } else if (!feedOrder && sortMode !== 'queue') sorted.sort(byNewest);
     return sorted;
   }, [stories, storyFilter, sourceFilter, sortMode, feedOrder]);
 
@@ -379,6 +382,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
           onSourceFilter={(s) => { setSourceFilter(s); resetPage(); }}
           sortMode={sortMode}
           onSortMode={(m) => { setSortMode(m); resetPage(); }}
+          defaultSort={defaultSort}
           onRefresh={onRefresh}
           loading={loading}
         />
