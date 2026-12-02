@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { storyLengthRules, withinStoryLength } from '@/lib/storyLength';
+import { storyLengthRules, withinStoryLength, adaptiveCardLimits, updateAdaptiveCardLimits } from '@/lib/storyLength';
 describe('Feed story lengths', () => {
   it('Snapshot is a headline and one summary slide', () => {
     expect(storyLengthRules('snapshot')).toMatchObject({ slides: 2, bodyWords: 45 });
@@ -50,6 +50,44 @@ describe('Feed story lengths', () => {
   });
   it('Adaptive still respects a manual Desk length', () => {
     expect(storyLengthRules('adaptive', 'short', false, { wordCount: 800, relevance: 90, quality: 90 }).slides).toBe(4);
+  });
+});
+
+describe('Adaptive news-summary card bounds', () => {
+  const short = { wordCount: 200, relevance: 90, quality: 90 };
+  const long = { wordCount: 800, relevance: 90, quality: 90 };
+  it('keeps existing Adaptive defaults at two to five cards', () => {
+    expect(adaptiveCardLimits()).toEqual({ minCards: 2, maxCards: 5 });
+    expect(storyLengthRules('adaptive', 'feed', false, short).slides).toBe(2);
+    expect(storyLengthRules('adaptive', 'feed', false, long).slides).toBe(5);
+  });
+  it('raises the normal short-story target to the saved minimum', () => {
+    expect(storyLengthRules('adaptive', 'feed', false, short, { minCards: 3, maxCards: 5 }).slides).toBe(3);
+  });
+  it('caps a rich-story target at the saved maximum', () => {
+    expect(storyLengthRules('adaptive', 'feed', false, long, { minCards: 2, maxCards: 4 }).slides).toBe(4);
+  });
+  it('allows a single chosen card count', () => {
+    expect(storyLengthRules('adaptive', 'feed', false, long, { minCards: 4, maxCards: 4 }).slides).toBe(4);
+  });
+  it('keeps explicit per-story lengths outside Adaptive bounds', () => {
+    expect(storyLengthRules('adaptive', 'extensive', false, long, { minCards: 2, maxCards: 3 }).slides).toBe(12);
+  });
+  it('does not apply Adaptive bounds to other writing modes', () => {
+    expect(storyLengthRules('indepth', 'feed', false, short, { minCards: 2, maxCards: 3 }).slides).toBe(7);
+  });
+  it('keeps the existing snippet safety cap even with a higher minimum', () => {
+    expect(storyLengthRules('adaptive', 'feed', true, short, { minCards: 7, maxCards: 12 }).slides).toBe(3);
+  });
+  it('bounds numeric input at two to twelve cards', () => {
+    expect(adaptiveCardLimits(-2, 99)).toEqual({ minCards: 2, maxCards: 12 });
+    expect(adaptiveCardLimits(Number.NaN, null)).toEqual({ minCards: 2, maxCards: 5 });
+  });
+  it('moves the maximum along when minimum crosses it', () => {
+    expect(updateAdaptiveCardLimits({ minCards: 2, maxCards: 5 }, 'minCards', 7)).toEqual({ minCards: 7, maxCards: 7 });
+  });
+  it('moves the minimum along when maximum crosses it', () => {
+    expect(updateAdaptiveCardLimits({ minCards: 4, maxCards: 7 }, 'maxCards', 3)).toEqual({ minCards: 3, maxCards: 3 });
   });
 });
 

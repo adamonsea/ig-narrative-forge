@@ -6054,6 +6054,8 @@ export type Database = {
           region: string | null
           rss_enabled: boolean | null
           slug: string | null
+          story_adaptive_max_cards: number
+          story_adaptive_min_cards: number
           story_cover_style: string
           story_length: string
           topic_type: string
@@ -6141,6 +6143,8 @@ export type Database = {
           region?: string | null
           rss_enabled?: boolean | null
           slug?: string | null
+          story_adaptive_max_cards?: number
+          story_adaptive_min_cards?: number
           story_cover_style?: string
           story_length?: string
           topic_type?: string
@@ -6227,6 +6231,8 @@ export type Database = {
           region?: string | null
           rss_enabled?: boolean | null
           slug?: string | null
+          story_adaptive_max_cards?: number
+          story_adaptive_min_cards?: number
           story_cover_style?: string
           story_length?: string
           topic_type?: string

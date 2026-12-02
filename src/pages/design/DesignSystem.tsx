@@ -23,6 +23,8 @@ import { HEALTH_DOT, HEALTH_FILL, HEALTH_TEXT, SourceFigures } from "@/component
 import { LiveFeedControl } from "@/components/feed/LiveFeedControl";
 import { ReadershipLines } from "@/components/readership/ReadershipLines";
 import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
+import { AdaptiveLengthControls } from "@/components/settings/AdaptiveLengthControls";
+import { DEFAULT_ADAPTIVE_CARD_LIMITS } from "@/lib/storyLength";
 import { FeedLookPreview } from "@/components/settings/look/FeedLookPreview";
 
 /**
@@ -141,6 +143,7 @@ export default function DesignSystem() {
   const [flowKey, setFlowKey] = useState(0);
   const [settleKey, setSettleKey] = useState(0);
   const [phoneTab, setPhoneTab] = useState<"pool" | "live" | "events">("live");
+  const [adaptiveLimits, setAdaptiveLimits] = useState(DEFAULT_ADAPTIVE_CARD_LIMITS);
 
   // The role arrives just after sign-in; wait for it so admins aren't bounced to the dashboard
   if (loading || (user && userRole === null)) return <main className="min-h-dvh bg-background p-8"><Skeleton className="h-8 w-48" /></main>;
@@ -322,6 +325,7 @@ export default function DesignSystem() {
               </Spec>
             </div>
             <Spec name="Story length"><StoryLengthSelect value="standard" onChange={() => {}} /></Spec>
+            <Spec name="Adaptive card limits"><AdaptiveLengthControls value={adaptiveLimits} onChange={setAdaptiveLimits} /></Spec>
             <Spec name="Edit picture · replace or move within the frame (event: square with Card and Poster guides)">
               <div className="max-w-sm">
                 <PictureEditor aspect={1} guides={[{ aspect: 2, label: "Card" }, { aspect: 9 / 16, label: "Poster" }]}

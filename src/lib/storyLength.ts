@@ -1,1 +1,1 @@
-export { STORY_LENGTHS, storyLengthRules, withinStoryLength, adaptiveStoryLength, type FeedStoryLength } from '../../supabase/functions/_shared/storyLength';
+export { STORY_LENGTHS, storyLengthRules, withinStoryLength, adaptiveStoryLength, adaptiveCardLimits, updateAdaptiveCardLimits, ADAPTIVE_CARD_RANGE, DEFAULT_ADAPTIVE_CARD_LIMITS, type FeedStoryLength, type AdaptiveCardLimits } from '../../supabase/functions/_shared/storyLength';

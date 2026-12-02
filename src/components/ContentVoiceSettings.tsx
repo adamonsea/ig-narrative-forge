@@ -1,10 +1,11 @@
 import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
+import { AdaptiveLengthControls } from "@/components/settings/AdaptiveLengthControls";
 import { useAuth } from "@/hooks/useAuth";
 import { RememberedFold, openFold } from "@/components/settings/RememberedFold";
-import type { FeedStoryLength } from "@/lib/storyLength";
+import { adaptiveCardLimits, type AdaptiveCardLimits, type FeedStoryLength } from "@/lib/storyLength";
 import { SettingRow } from "@/components/settings/SettingRow";
-import { SaveIndicator } from "@/components/ui/editorial";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { InlineError, SaveIndicator } from "@/components/ui/editorial";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,6 +20,8 @@ interface ContentVoiceSettingsProps {
   topicType?: 'regional' | 'keyword' | string | undefined;
   region?: string | null | undefined;
   currentStoryLength?: FeedStoryLength | string | undefined;
+  currentAdaptiveMinCards?: number | undefined;
+  currentAdaptiveMaxCards?: number | undefined;
   currentExpertise?: 'beginner' | 'intermediate' | 'expert' | undefined;
   currentTone?: 'formal' | 'conversational' | 'engaging' | 'satirical' | 'rhyming_couplet' | undefined;
   currentWritingStyle?: 'journalistic' | 'educational' | 'listicle' | 'story_driven' | undefined;
@@ -39,6 +42,8 @@ export const ContentVoiceSettings = ({
   topicType,
   region,
   currentStoryLength,
+  currentAdaptiveMinCards,
+  currentAdaptiveMaxCards,
   currentExpertise,
   currentTone,
   currentWritingStyle,
@@ -60,6 +65,42 @@ export const ContentVoiceSettings = ({
   }, [topicId, user?.id]);
   const [storyLength, setStoryLength] = useState(currentStoryLength ?? 'standard');
   useEffect(() => { setStoryLength(currentStoryLength ?? 'standard'); }, [currentStoryLength, topicId]);
+  const [adaptiveLimits, setAdaptiveLimits] = useState(() => adaptiveCardLimits(currentAdaptiveMinCards, currentAdaptiveMaxCards));
+  const savedLimits = useRef(adaptiveLimits);
+  const [limitsSaveState, setLimitsSaveState] = useState<'saved' | 'saving' | 'not-saved'>('saved');
+  const [failedLimits, setFailedLimits] = useState<AdaptiveCardLimits | null>(null);
+  const limitsSaving = useRef(false);
+  useEffect(() => {
+    const next = adaptiveCardLimits(currentAdaptiveMinCards, currentAdaptiveMaxCards);
+    setAdaptiveLimits(next);
+    savedLimits.current = next;
+    setFailedLimits(null);
+    setLimitsSaveState('saved');
+  }, [currentAdaptiveMinCards, currentAdaptiveMaxCards, topicId]);
+  const saveAdaptiveLimits = async (next: AdaptiveCardLimits) => {
+    if (limitsSaving.current) return;
+    limitsSaving.current = true;
+    setAdaptiveLimits(next);
+    setLimitsSaveState('saving');
+    setFailedLimits(null);
+    try {
+      const { error } = await supabase.from('topics').update({
+        story_adaptive_min_cards: next.minCards,
+        story_adaptive_max_cards: next.maxCards,
+        updated_at: new Date().toISOString(),
+      }).eq('id', topicId).select('id').single();
+      if (error) throw error;
+      savedLimits.current = next;
+      setLimitsSaveState('saved');
+      onUpdate?.();
+    } catch {
+      setAdaptiveLimits(savedLimits.current);
+      setFailedLimits(next);
+      setLimitsSaveState('not-saved');
+    } finally {
+      limitsSaving.current = false;
+    }
+  };
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [houseStyleNotes, setHouseStyleNotes] = useState(currentHouseStyleNotes ?? '');
   const presets = useMemo(
@@ -129,6 +170,15 @@ export const ContentVoiceSettings = ({
           <SaveIndicator state={saveState === 'saving' ? 'saving' : saveState === 'error' ? 'not-saved' : 'saved'} />
           <StoryLengthSelect value={storyLength} onChange={(value) => { setStoryLength(value); void autoSave('story_length', value); }} />
         </SettingRow>
+        {storyLength === 'adaptive' && <SettingRow label="Card limits" hint="Headline included. Very short sources stay within three." className="flex-col gap-4 sm:flex-row">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <AdaptiveLengthControls value={adaptiveLimits} disabled={limitsSaveState === 'saving'} onChange={next => void saveAdaptiveLimits(next)} />
+              <SaveIndicator state={limitsSaveState} />
+            </div>
+            {failedLimits && <InlineError message="Card limits weren’t saved." actionLabel="Retry" onAction={() => void saveAdaptiveLimits(failedLimits)} />}
+          </div>
+        </SettingRow>}
         <SettingRow label="House style" hint="How this feed sounds." stack>
           <div className="space-y-3">
           <Select

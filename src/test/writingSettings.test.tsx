@@ -23,6 +23,36 @@ function setup() {
   render(<ContentVoiceSettings topicId="feed-test" currentStoryLength="standard" currentTone="satirical" currentExpertise="expert" currentWritingStyle="story_driven" currentHouseStyleNotes="Keep our voice." currentHouseStyleExamples="Our example sentence." />);
 }
 describe('Writing settings save and preserve editorial control', () => {
+  it('saves Adaptive minimum and maximum together for only this feed', async () => {
+    setup();
+    fireEvent.change(screen.getAllByRole('combobox')[0] as HTMLElement, { target: { value: 'adaptive' } });
+    await waitFor(() => expect(db.update).toHaveBeenCalledWith(expect.objectContaining({ story_length: 'adaptive' })));
+    const minimum = screen.getByRole('spinbutton', { name: 'Minimum cards' });
+    fireEvent.change(minimum, { target: { value: '3' } });
+    fireEvent.blur(minimum);
+    await waitFor(() => expect(db.update).toHaveBeenCalledWith(expect.objectContaining({ story_adaptive_min_cards: 3, story_adaptive_max_cards: 5 })));
+    expect(db.eq).toHaveBeenLastCalledWith('id', 'feed-test');
+    expect(db.update.mock.calls.at(-1)?.[0]).not.toHaveProperty('story_length');
+    expect(db.update.mock.calls.at(-1)?.[0]).not.toHaveProperty('default_tone');
+  });
+  it('loads the feed’s saved Adaptive limits', () => {
+    render(<ContentVoiceSettings topicId="feed-test" currentStoryLength="adaptive" currentAdaptiveMinCards={3} currentAdaptiveMaxCards={4} />);
+    expect((screen.getByRole('spinbutton', { name: 'Minimum cards' }) as HTMLInputElement).value).toBe('3');
+    expect((screen.getByRole('spinbutton', { name: 'Maximum cards' }) as HTMLInputElement).value).toBe('4');
+  });
+  it('restores saved limits when the feed rejects the change, then retries the intended pair', async () => {
+    setup();
+    fireEvent.change(screen.getAllByRole('combobox')[0] as HTMLElement, { target: { value: 'adaptive' } });
+    await waitFor(() => expect(db.update).toHaveBeenCalled());
+    db.single.mockResolvedValueOnce({ data: null, error: { message: 'Not allowed' } });
+    const maximum = screen.getByRole('spinbutton', { name: 'Maximum cards' });
+    fireEvent.change(maximum, { target: { value: '4' } });
+    fireEvent.blur(maximum);
+    await waitFor(() => expect((maximum as HTMLInputElement).value).toBe('5'));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect((maximum as HTMLInputElement).value).toBe('4'));
+    expect(db.update).toHaveBeenLastCalledWith(expect.objectContaining({ story_adaptive_min_cards: 2, story_adaptive_max_cards: 4 }));
+  });
   it('saves Brief to this feed without changing its existing tone or house style', async () => {
     setup(); fireEvent.change(screen.getAllByRole('combobox')[0] as HTMLElement, { target: { value: 'brief' } });
     await waitFor(() => expect(db.update).toHaveBeenCalledWith(expect.objectContaining({ story_length: 'brief' })));

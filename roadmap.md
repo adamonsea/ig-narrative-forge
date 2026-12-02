@@ -1,6 +1,8 @@
 # Roadmap — Editorial profile / Lisboa List
 
 ## Story copy links and adaptive lengths
+- [x] Add per-feed Adaptive minimum/maximum cards (2–12; defaults 2/5), atomic saves, shared writer targets and snippet cap; future owned-content policy separate. 39 tests, transactional defaults/validation/owner read-back/tenant isolation passed, isolated phone/desktop controls checked, smoke 14/15 (existing Lisbon picture gap); writer deployed, site not published.
+- [ ] Adaptive signed-in Settings save and real new-summary read-back: blocked on unavailable sandbox owner session; no production stories created for testing.
 - [x] Remove inline story links, preserve source attribution; 22 tests passed, phone text slide and source opening verified, feed smoke 14/15 (existing Lisbon picture gap); not published.
 - [x] Check adaptive length controls: currently chooses 2, 3 or 5 slides; owner-set minimum/maximum would be an addition, not built.
 

@@ -1215,6 +1215,7 @@ Return in JSON format:
 
     // Get topic details for audience expertise, default tone, and drip feed settings
     let feedStoryLength = 'standard';
+    let adaptiveLimits = { minCards: 2, maxCards: 5 };
     let topicExpertise = audienceExpertise || 'intermediate';
     let effectiveTone = tone || 'conversational';
     let effectiveWritingStyle = writingStyle || 'journalistic';
@@ -1229,7 +1230,7 @@ Return in JSON format:
     if (article.topic_id) {
       const { data: topicData } = await supabase
         .from('topics')
-        .select('story_length, audience_expertise, default_tone, default_writing_style, drip_feed_enabled, auto_simplify_enabled, house_style_notes, house_style_examples, family_safe, brand_safe_pictures, topic_type, region, use_publisher_photos')
+        .select('story_length, story_adaptive_min_cards, story_adaptive_max_cards, audience_expertise, default_tone, default_writing_style, drip_feed_enabled, auto_simplify_enabled, house_style_notes, house_style_examples, family_safe, brand_safe_pictures, topic_type, region, use_publisher_photos')
         .eq('id', article.topic_id)
         .maybeSingle();
 
@@ -1261,6 +1262,7 @@ Return in JSON format:
       
       if (topicData) {
         feedStoryLength = topicData.story_length ?? 'standard';
+        adaptiveLimits = { minCards: topicData.story_adaptive_min_cards ?? 2, maxCards: topicData.story_adaptive_max_cards ?? 5 };
         topicExpertise = audienceExpertise ?? topicData.audience_expertise ?? 'intermediate';
         effectiveTone = tone ?? topicData.default_tone ?? 'conversational';
         effectiveWritingStyle = writingStyle ?? topicData.default_writing_style ?? 'journalistic';
@@ -1289,7 +1291,7 @@ Return in JSON format:
     }
 
     const isSnippet = article.word_count > 0 && article.word_count < 150;
-    const lengthRules = storyLengthRules(feedStoryLength, slideType, isSnippet, { wordCount: article.word_count, relevance: article.regional_relevance_score, quality: article.content_quality_score });
+    const lengthRules = storyLengthRules(feedStoryLength, slideType, isSnippet, { wordCount: article.word_count, relevance: article.regional_relevance_score, quality: article.content_quality_score }, adaptiveLimits);
 
     // Build enhanced prompt system
     const promptSystem = await buildPromptSystem(supabase, effectiveTone, topicExpertise, lengthRules.slideType);
