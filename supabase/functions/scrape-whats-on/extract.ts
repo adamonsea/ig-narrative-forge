@@ -482,6 +482,30 @@ export function extractJsonLdEvents(html: string, pageUrl: string): WhatsOnEvent
 
 // ---------- 2. iCal / JSON feeds ----------
 
+/**
+ * A public Google Calendar's own subscriber feed (basic.ics) from any link to it:
+ * embed pages (?src=…, several src allowed, first used), ?cid= share links, or the ical
+ * address itself. Null when the link isn't a Google Calendar.
+ */
+export function googleCalendarFeedUrl(raw: string): string | null {
+  let u: URL;
+  try { u = new URL(decodeEntities(raw.trim()).replace(/^webcal:/i, 'https:')); } catch { return null; }
+  if (!/^(calendar|www)\.google\.com$/i.test(u.hostname) || !/^\/calendar\b/.test(u.pathname)) return null;
+  const ical = u.pathname.match(/^\/calendar\/ical\/([^/]+)\/public\//);
+  let id = ical ? decodeURIComponent(ical[1]) : (u.searchParams.get('src') || u.searchParams.get('cid'));
+  if (!id) return null;
+  id = id.trim();
+  // cid share links are base64 of the calendar id
+  if (!id.includes('@') && /^[A-Za-z0-9+/_-]+=*$/.test(id)) {
+    try {
+      const dec = atob(id.replace(/-/g, '+').replace(/_/g, '/'));
+      if (/^[\w.+-]+@[\w.-]+$/.test(dec)) id = dec;
+    } catch { /* not base64 */ }
+  }
+  if (!/^[\w.+-]+@[\w.-]+$/.test(id)) return null;
+  return `https://calendar.google.com/calendar/ical/${encodeURIComponent(id)}/public/basic.ics`;
+}
+
 /** Calendar feed links advertised by the page. */
 export function findCalendarFeedLinks(html: string, pageUrl: string): string[] {
   const found = new Set<string>();
@@ -500,7 +524,14 @@ export function findCalendarFeedLinks(html: string, pageUrl: string): string[] {
       if (abs) found.add(abs);
     }
   }
-  return [...found].slice(0, 3);
+  // Google Calendars embedded in the page
+  const frameRe = /<iframe[^>]+src=["']([^"']*calendar\.google\.com\/calendar[^"']*)["']/gi;
+  const google: string[] = [];
+  while ((m = frameRe.exec(html))) {
+    const feed = googleCalendarFeedUrl(m[1].startsWith('//') ? `https:${m[1]}` : m[1]);
+    if (feed) google.push(feed);
+  }
+  return [...new Set([...google, ...found])].slice(0, 3);
 }
 
 function icsUnescape(s: string): string {
@@ -543,6 +574,9 @@ export function parseIcs(text: string, feedUrl: string): WhatsOnEvent[] {
             venue: cur.LOCATION ? clean(icsUnescape(cur.LOCATION.value).split(',')[0], 160) : null,
             url: absolute(cur.URL ? icsUnescape(cur.URL.value) : null, feedUrl),
             place: cur.LOCATION ? clean(icsUnescape(cur.LOCATION.value), 300) : null,
+            ...(cur.DESCRIPTION
+              ? { description: clean(icsUnescape(cur.DESCRIPTION.value).replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' '), 600) }
+              : {}),
           });
         }
       }

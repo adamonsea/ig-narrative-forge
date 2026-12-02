@@ -184,3 +184,18 @@ Deno.test('text events: runs listed from today with the last day, weekly lines f
   assertEquals(out.find((e) => e.title === 'WEEKLY QUIZ')!.start_time, '19:30:00');
   assertEquals(upcomingUnique(out, '2026-11-25').some((e) => e.title === 'SIREN CCC LAUNCH'), false);
 });
+
+Deno.test('Google Calendar links resolve to the public ical feed', async () => {
+  const { googleCalendarFeedUrl } = await import('./extract.ts');
+  const feed = 'https://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/public/basic.ics';
+  assertEquals(googleCalendarFeedUrl('https://calendar.google.com/calendar/u/0/embed?src=abc@group.calendar.google.com&ctz=Europe/London'), feed);
+  assertEquals(googleCalendarFeedUrl(`https://calendar.google.com/calendar/u/0?cid=${btoa('abc@group.calendar.google.com')}`), feed);
+  assertEquals(googleCalendarFeedUrl(feed), feed);
+  assertEquals(googleCalendarFeedUrl('https://example.com/calendar?src=abc@x.com'), null);
+  assertEquals(findCalendarFeedLinks('<iframe src="https://calendar.google.com/calendar/embed?src=abc%40group.calendar.google.com"></iframe>', 'https://a.org/'), [feed]);
+});
+
+Deno.test('ical descriptions carry over as plain text', () => {
+  const ics = 'BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20991201T190000\nSUMMARY:Quiz\nDESCRIPTION:Teams of <b>four</b>\\, £2 each\nEND:VEVENT\nEND:VCALENDAR';
+  assertEquals(parseIcs(ics, 'https://x.org/c.ics')[0].description, 'Teams of four , £2 each');
+});

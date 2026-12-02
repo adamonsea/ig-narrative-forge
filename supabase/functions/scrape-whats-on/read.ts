@@ -3,7 +3,7 @@ import { z } from 'npm:zod@3';
 import { createOpenAI } from 'npm:@ai-sdk/openai@4';
 import { streamText, Output } from 'npm:ai@7';
 import {
-  type WhatsOnEvent, type WhatsOnMethod, extractJsonLdEvents, findCalendarFeedLinks, parseIcs,
+  type WhatsOnEvent, type WhatsOnMethod, extractJsonLdEvents, findCalendarFeedLinks, parseIcs, googleCalendarFeedUrl,
   parseJsonFeed, htmlToText, verifyTextCandidates, anchorLinks, upcomingUnique, robotsAllows,
   pageName, londonToday,
 } from './extract.ts';
@@ -57,6 +57,8 @@ async function fetchText(
 
 const robotsCache = new Map<string, string | null>();
 export async function allowedByRobots(url: string): Promise<boolean> {
+  // Google publishes public calendars' ical feeds for subscribing apps; its robots.txt is for web pages.
+  if (/^https:\/\/calendar\.google\.com\/calendar\/ical\/[^/]+\/public\/basic\.ics$/.test(url)) return true;
   const origin = new URL(url).origin;
   if (!robotsCache.has(origin)) {
     try {
@@ -268,7 +270,10 @@ async function readFeed(url: string, text: string, type: string, today: string):
   return null;
 }
 
-export async function readWhatsOn(url: string): Promise<ReadResult> {
+export async function readWhatsOn(pasted: string): Promise<ReadResult> {
+  // A Google Calendar link (embed, share or ical) reads from that calendar's public feed
+  const url = googleCalendarFeedUrl(pasted) ?? pasted;
+  const isGoogle = url !== pasted || /calendar\.google\.com\/calendar\/ical\//.test(url);
   const today = londonToday();
   const fallbackName = (() => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } })();
 
@@ -283,11 +288,19 @@ export async function readWhatsOn(url: string): Promise<ReadResult> {
   } catch {
     return { events: [], method: null, name: fallbackName, error: 'The page didn’t respond.' };
   }
-  if (!page.ok) return { events: [], method: null, name: fallbackName, error: `The page returned an error (${page.status}).` };
+  if (!page.ok) {
+    if (isGoogle && (page.status === 403 || page.status === 404)) {
+      return { events: [], method: null, name: 'Google Calendar', error: 'This Google Calendar isn’t public. Its owner can turn on “Make available to public” in Google Calendar settings.' };
+    }
+    return { events: [], method: null, name: fallbackName, error: `The page returned an error (${page.status}).` };
+  }
 
   // The pasted URL might itself be a calendar feed
   const direct = await readFeed(page.finalUrl, page.text, page.type, today);
-  if (direct) return { ...direct, name: fallbackName };
+  if (direct) {
+    const calName = page.text.match(/^X-WR-CALNAME:(.+)$/m)?.[1]?.trim().replace(/\\([,;\\])/g, '$1');
+    return { ...direct, name: (calName && calName.slice(0, 120)) || (isGoogle ? 'Google Calendar' : fallbackName) };
+  }
 
   const html = page.text;
   const name = pageName(html, page.finalUrl);
