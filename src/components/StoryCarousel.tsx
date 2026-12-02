@@ -493,42 +493,6 @@ export default function StoryCarousel({
 
   // Last slide text is already cleaned by prepareStorySlides (stored copy untouched);
   // the byline and the bright "Read the full story" pill are rendered separately.
-  const parseContentForLastSlide = (content: string, links: any[] = [], _isLast = false) => ({
-    mainContent: content,
-    contentWithLinks: renderContentWithLinks(content, links),
-  });
-
-  const renderContentWithLinks = (content: string, links: any[] = []) => {
-    if (!links || links.length === 0) {
-      return content;
-    }
-
-    const parts = [];
-    let lastIndex = 0;
-
-    // Sort links by start position
-    const sortedLinks = [...links].sort((a: any, b: any) => a.start - b.start);
-
-    sortedLinks.forEach((link: any, index: number) => {
-      // Add text before link
-      if (link.start > lastIndex) {
-        parts.push(content.substring(lastIndex, link.start));
-      }
-
-      // Add link HTML
-      parts.push(`<a href="${link.url}" target="_blank" rel="noopener noreferrer" class="text-primary hover:text-primary/80 underline transition-colors font-medium">${link.text}</a>`);
-
-      lastIndex = link.end;
-    });
-
-    // Add remaining text
-    if (lastIndex < content.length) {
-      parts.push(content.substring(lastIndex));
-    }
-
-    return parts.join('');
-  };
-
   // Parliamentary slide renderer removed — parliamentary content now uses dedicated feed cards only
 
   // Dynamic text sizing based on content length
@@ -560,7 +524,7 @@ export default function StoryCarousel({
   const laterSlideHtml = sortedSlides.map((slide, index) => {
     if (index === 0) return '';
     const isLast = index === sortedSlides.length - 1;
-    const { mainContent } = parseContentForLastSlide(slide?.content || 'Content not available', slide?.links, isLast);
+    const mainContent = slide?.content || 'Content not available';
     const body = createSafeHTML(
       sanitizeContentWithLinks(mainContent, slide?.links),
       true

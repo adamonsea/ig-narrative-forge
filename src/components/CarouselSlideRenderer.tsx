@@ -162,7 +162,7 @@ export const CarouselSlideRenderer: React.FC<CarouselSlideRendererProps> = ({
                               `<a href="${sourceUrl}" target="_blank" rel="noopener noreferrer" class="text-primary hover:text-primary/80 underline transition-colors font-extrabold">Read the full story at $1</a>` :
                               'Read the full story at <span class="text-primary font-extrabold">$1</span>'
                           ),
-                        true
+                        false
                       )}
                     />
                   </div>

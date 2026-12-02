@@ -33,34 +33,20 @@ export const sanitizeHtml = (html: string, allowLinks: boolean = true): string =
 /**
  * Creates a safe props object for dangerouslySetInnerHTML
  * @param html - The HTML string to sanitize
- * @param allowLinks - Whether to allow anchor tags (default: true)
+ * @param allowLinks - Whether to allow anchor tags (default: false for story copy)
  * @returns Object with __html property containing sanitized HTML
  */
-export const createSafeHTML = (html: string, allowLinks: boolean = true) => ({
+export const createSafeHTML = (html: string, allowLinks: boolean = false) => ({
   __html: sanitizeHtml(html, allowLinks)
 });
 
 /**
- * Validates and sanitizes content with link replacements
+ * Sanitizes story copy without making any inline text clickable.
  * @param content - The content to process
  * @param links - Optional links array for replacement
- * @returns Sanitized HTML with safe link replacements
+ * @returns Sanitized HTML with anchor text preserved, but no links
  */
-export const sanitizeContentWithLinks = (content: string, links?: any[]): string => {
+export const sanitizeContentWithLinks = (content: string, _links?: any[]): string => {
   if (!content) return '';
-  
-  let processedContent = content;
-  
-  // Apply safe link replacements
-  processedContent = processedContent
-    .replace(
-      /visit ([^\s]+)/gi, 
-      'visit <a href="https://$1" target="_blank" rel="noopener noreferrer" class="text-primary hover:text-primary/80 underline transition-colors font-extrabold">$1</a>'
-    )
-    .replace(
-      /call (\d{5}\s?\d{6})/gi,
-      'call <a href="tel:$1" class="text-primary hover:text-primary/80 underline transition-colors font-extrabold">$1</a>'
-    );
-
-  return sanitizeHtml(processedContent, true);
+  return sanitizeHtml(content, false);
 };

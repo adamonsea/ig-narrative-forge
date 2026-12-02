@@ -1,5 +1,9 @@
 # Roadmap — Editorial profile / Lisboa List
 
+## Story copy links and adaptive lengths
+- [x] Remove inline story links, preserve source attribution; 22 tests passed, phone text slide and source opening verified, feed smoke 14/15 (existing Lisbon picture gap); not published.
+- [x] Check adaptive length controls: currently chooses 2, 3 or 5 slides; owner-set minimum/maximum would be an addition, not built.
+
 - [x] Theme cards Phase 4: Featured groups wake at 3 published upcoming events, existing swipe cards ordered/de-duplicated in All/Events; Christmas Featured on Eastbourne. 57 tests and transactional public/RLS checks passed; desktop/phone, swipe/source, News-only and scrolling checked, first-card timings no worse. Lisbon unfeatured cards/order unchanged; widgets, tagging and arrivals untouched. Smoke 13/15, same two known source-credit/Lisbon-picture failures. Not published; stopped for review.
 
 - [x] Theme suggestion tidy-up only: overlap merging, smaller-of-8-or-15% threshold, vague-tag exclusion; refreshed Eastbourne (10)/Lisbon (3) suggestions, decisions guarded. BBC Sussex local arrival confirmed; Argus fetch failed, Herald fetch retries unconfirmed. Smoke 13/15 with the same two known failures; signed-in Desk unavailable. Phase 4 waits for review.
