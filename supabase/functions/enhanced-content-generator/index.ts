@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { headlinePlaceEditRule, headlinePlaceRule } from './headlinePlace.ts';
 import { topicOwner, meterUsage, logApiUsage } from '../_shared/allowance.ts';
 import { topicIdForStory } from '../_shared/auth.ts';
@@ -1140,6 +1141,7 @@ Return in JSON format:
       audienceExpertise,
       generateIllustration = true
     } = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { articleId: topicArticleId || articleId }); if (_deny) return _deny; }
     
     // Log multi-tenant context
     const isMultiTenant = !!(topicArticleId || sharedContentId);

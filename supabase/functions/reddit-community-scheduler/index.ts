@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { FEATURES, parkedResponseBody } from '../_shared/parked-features.ts';
@@ -21,20 +22,6 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
-  // Authorize: service_role (cron/internal) or authenticated user (dashboard)
-  const authHeader = req.headers.get('Authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  let jwtRole: string | null = null;
-  try {
-    const payload = token ? JSON.parse(atob(token.split('.')[1])) : null;
-    jwtRole = payload?.role;
-  } catch {}
-  if (jwtRole !== 'service_role' && jwtRole !== 'authenticated') {
-    return new Response(
-      JSON.stringify({ error: 'Unauthorized' }),
-      { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
-  }
 
   try {
     console.log('🕐 Community Intelligence Scheduler starting...');
@@ -43,6 +30,7 @@ serve(async (req) => {
     
     // Parse request body to check for manual trigger
     const { manual_test, force_topic_id } = await req.json().catch(() => ({}));
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId: force_topic_id }); if (_deny) return _deny; }
     
     let topics;
     

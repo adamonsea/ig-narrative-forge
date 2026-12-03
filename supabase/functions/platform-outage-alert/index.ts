@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // Platform outage watchdog.
 // Designed to be called by an EXTERNAL uptime monitor (cron-job.org, UptimeRobot, etc.)
 // because pg_cron cannot fire when the database itself is unreachable.

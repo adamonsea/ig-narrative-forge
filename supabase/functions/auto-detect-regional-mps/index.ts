@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { FEATURES, parkedResponseBody } from '../_shared/parked-features.ts';
@@ -85,6 +86,7 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     const { topicId, region } = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId }); if (_deny) return _deny; }
 
     if (!topicId || !region) {
       throw new Error('Missing topicId or region');

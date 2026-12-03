@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { currentFeedSlug } from "../_shared/feedSlug.ts";
@@ -168,7 +169,11 @@ serve(async (req) => {
       .from('topics')
       .select('name, description, branding_config, illustration_primary_color, illustration_accent_color')
       .eq('slug', topic = await currentFeedSlug(supabaseClient, topic))
+      .eq('is_public', true)
+      .eq('is_active', true)
       .single();
+    // Private or offline feeds are never previewed.
+    if (!topicData) return new Response('Not found', { status: 404 });
     
     if (topicError) {
       console.error('❌ Topic lookup error:', topicError);
@@ -194,9 +199,12 @@ serve(async (req) => {
           title,
           created_at,
           cover_illustration_url,
-          slides!inner(content, slide_number)
+          slides!inner(content, slide_number),
+          topic_articles!inner(topics!inner(slug))
         `)
         .eq('id', id)
+        .eq('is_published', true)
+        .eq('topic_articles.topics.slug', topic)
         .eq('slides.slide_number', 1)
         .single();
 

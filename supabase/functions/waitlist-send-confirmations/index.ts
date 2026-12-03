@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // Owner-only backfill: send the waitlist confirmation email to specific waitlist
 // entries that predate the automatic send. Preview mode mails the owner instead.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'

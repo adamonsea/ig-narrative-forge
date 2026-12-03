@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { currentFeedSlug } from "../_shared/feedSlug.ts";
@@ -97,8 +98,12 @@ serve(async (req) => {
         .from('topics')
         .select('name, description, branding_config, illustration_primary_color, illustration_accent_color')
         .eq('slug', topicSlug)
-        .single();
+        .eq('is_public', true)
+        .eq('is_active', true)
+        .maybeSingle();
       topicData = data;
+      // Private or offline feeds are never served to crawlers.
+      if (!topicData) return new Response('Not found', { status: 404, headers: corsHeaders });
     }
 
     const topicName = topicData?.name || topicSlug || 'Curatr';
@@ -113,7 +118,7 @@ serve(async (req) => {
         .from('stories')
         .select(`
           id, title, created_at, author, cover_illustration_url, published_at, slug,
-          topic_article_id,
+          topic_article_id, is_published,
           slides(content, slide_number)
         `)
         .eq('id', storyId)
@@ -128,7 +133,7 @@ serve(async (req) => {
           .from('topic_articles')
           .select(`
             topic_id,
-            topics:topic_id(name, slug, description, branding_config),
+            topics:topic_id(name, slug, description, branding_config, is_public, is_active),
             shared_article_content:shared_content_id(url, title, author, published_at)
           `)
           .eq('id', story.topic_article_id)
@@ -136,7 +141,8 @@ serve(async (req) => {
         topicArticleData = ta;
       }
 
-      if (!story) {
+      const storyTopic: any = topicArticleData?.topics;
+      if (!story || story.is_published !== true || !storyTopic || storyTopic.is_public !== true || storyTopic.is_active !== true) {
         return new Response('Story not found', { status: 404, headers: corsHeaders });
       }
 

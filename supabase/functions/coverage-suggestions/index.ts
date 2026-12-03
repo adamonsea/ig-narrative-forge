@@ -1,3 +1,4 @@
+// access: owner — verifyTopicOwnership in this file checks the caller manages the named feed.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { llmFetch } from '../_shared/llm-router.ts';

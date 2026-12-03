@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 
 const corsHeaders = {
@@ -16,6 +17,7 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const { sourceId, topicId } = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, sourceIds: [sourceId] }); if (_deny) return _deny; }
 
     console.log('Reactivating source:', sourceId);
 

@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // One-shot follow-up nudge for waitlist signups who never answered the questionnaire.
 // Runs daily via cron (service-role caller) or manually by the owner.
 // Modes: 'dry' (list who would get it), 'preview' (mail the owner), 'send' (mail them).

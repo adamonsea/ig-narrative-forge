@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { NewsquestArcClient } from '../_shared/newsquest-arc-client.ts';
 
@@ -40,6 +41,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json() as ScrapeRequest;
     const { sourceId, domain, testMode = false, limit = 20 } = body;
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { sourceIds: [sourceId] }); if (_deny) return _deny; }
 
     console.log('🔍 Newsquest Arc Scraper invoked', { sourceId, domain, testMode, limit });
 

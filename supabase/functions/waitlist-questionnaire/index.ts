@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { z } from 'https://esm.sh/zod@3.23.8';
 import { Resend } from 'npm:resend@4.0.0';

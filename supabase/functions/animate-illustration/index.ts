@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { getUser, unauthorized, topicIdForStory } from '../_shared/auth.ts';
@@ -106,6 +107,7 @@ serve(async (req) => {
 
     // Parse request
     const { storyId, staticImageUrl, quality = 'standard', customPrompt } = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { storyId }); if (_deny) return _deny; }
 
     if (!storyId || !staticImageUrl) {
       return new Response(

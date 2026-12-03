@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // Admin-only helper: sends the waitlist confirmation email to the product owner for QA.
 import { Resend } from 'npm:resend@4.0.0'
 import {

@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // Nudges homepage leads who gave an email but never built a feed.
 // Runs daily on a schedule; only ever emails a lead once.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';

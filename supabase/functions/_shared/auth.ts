@@ -107,6 +107,87 @@ export function isServiceRole(req: Request): boolean {
   return false;
 }
 
+const verifiedServiceTokens = new Set<string>();
+
+/**
+ * True for genuine system callers: the exact service key, a service_role JWT whose signature the
+ * database accepts (never a decoded-but-unverified role), or the vault job secret.
+ */
+export async function isSystemCaller(req: Request, service: any): Promise<boolean> {
+  if (isServiceRole(req)) return true;
+  const jobSecret = req.headers.get('x-sync-secret');
+  if (jobSecret) {
+    const { data } = await service.rpc('verify_search_sync_secret', { p_secret: jobSecret });
+    if (data === true) return true;
+  }
+  const token = (req.headers.get('Authorization') ?? '').replace(/^Bearer /, '') || req.headers.get('apikey') || '';
+  if (token.split('.').length !== 3) return false;
+  if (verifiedServiceTokens.has(token)) return true;
+  let role: string | undefined;
+  try { role = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))?.role; } catch { return false; }
+  if (role !== 'service_role') return false;
+  // PostgREST checks the signature; a forged token is rejected.
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/feature_flags?select=id&limit=1`, {
+    headers: { apikey: token, Authorization: `Bearer ${token}` },
+  }).catch(() => null);
+  await res?.body?.cancel();
+  if (res?.ok) { verifiedServiceTokens.add(token); return true; }
+  return false;
+}
+
+/** Resolve the feed a source belongs to. */
+export async function topicIdForSource(service: any, sourceId: string): Promise<string | null> {
+  const { data } = await service.from('content_sources').select('topic_id').eq('id', sourceId).maybeSingle();
+  return data?.topic_id ?? null;
+}
+
+export interface CallerTarget {
+  topicId?: string | null;
+  topicIds?: (string | null | undefined)[];
+  sourceIds?: (string | null | undefined)[];
+  storyId?: string | null;
+  articleId?: string | null;
+  /** Untargeted calls (no feed named): 'system' (default) = system/admin only; 'open' = scheduled sweep left open. */
+  untargeted?: 'system' | 'open';
+}
+
+/**
+ * The one access check for edge functions that take a feed, source, story or article id.
+ * System callers pass. Otherwise every named item must resolve to feeds the signed-in caller manages
+ * (creator or admin, matching can_manage_topic). Returns a Response when refused, null when allowed.
+ */
+export async function requireFeedCaller(
+  req: Request, service: any, corsHeaders: Record<string, string>, target: CallerTarget,
+): Promise<Response | null> {
+  if (await isSystemCaller(req, service)) return null;
+  const topics = new Set<string | null>();
+  if (target.topicId) topics.add(target.topicId);
+  for (const id of target.topicIds ?? []) if (id) topics.add(id);
+  for (const id of target.sourceIds ?? []) if (id) topics.add(await topicIdForSource(service, id));
+  if (target.storyId) topics.add(await topicIdForStory(service, target.storyId));
+  if (target.articleId) {
+    const { data } = await service.from('topic_articles').select('topic_id').eq('id', target.articleId).maybeSingle();
+    let t = data?.topic_id ?? null;
+    if (!t) {
+      const { data: a } = await service.from('articles').select('topic_id').eq('id', target.articleId).maybeSingle();
+      t = a?.topic_id ?? null;
+    }
+    topics.add(t);
+  }
+  if (topics.size === 0) {
+    if (target.untargeted === 'open') return null;
+    const user = await getUser(req);
+    if (!user) return unauthorized(corsHeaders);
+    return (await isAdmin(service, user.id)) ? null : forbidden(corsHeaders);
+  }
+  const user = await getUser(req);
+  if (!user) return unauthorized(corsHeaders);
+  for (const t of topics) {
+    if (!t || !(await userOwnsTopic(service, user.id, t))) return forbidden(corsHeaders);
+  }
+  return null;
+}
+
 /**
  * Gate for owner actions on one feed: service-role callers pass; signed-in callers must own the
  * feed (or be admin). Returns a Response to send back when refused, or null when allowed.
@@ -114,7 +195,7 @@ export function isServiceRole(req: Request): boolean {
 export async function requireTopicManager(
   req: Request, service: any, topicId: string | null | undefined, corsHeaders: Record<string, string>,
 ): Promise<Response | null> {
-  if (isServiceRole(req)) return null;
+  if (await isSystemCaller(req, service)) return null;
   const user = await getUser(req);
   if (!user) return unauthorized(corsHeaders);
   if (!topicId || !(await userOwnsTopic(service, user.id, topicId))) return forbidden(corsHeaders);
@@ -125,13 +206,7 @@ export async function requireTopicManager(
 export async function requireSystemOrAdmin(
   req: Request, service: any, corsHeaders: Record<string, string>,
 ): Promise<Response | null> {
-  if (isServiceRole(req)) return null;
-  // Scheduled jobs that hold the vault-stored job secret (never the public key).
-  const jobSecret = req.headers.get('x-sync-secret');
-  if (jobSecret) {
-    const { data } = await service.rpc('verify_search_sync_secret', { p_secret: jobSecret });
-    if (data === true) return null;
-  }
+  if (await isSystemCaller(req, service)) return null;
   const user = await getUser(req);
   if (!user) return unauthorized(corsHeaders);
   return (await isAdmin(service, user.id)) ? null : forbidden(corsHeaders);

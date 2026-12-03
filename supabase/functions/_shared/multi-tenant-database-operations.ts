@@ -406,8 +406,20 @@ export class MultiTenantDatabaseOperations {
     const normalizedUrl = this.normalizeUrl(article.source_url)
     const sourceDomain = this.extractDomain(article.source_url)
 
-    // Insert or update shared content
-    const { data: sharedContent, error: contentError } = await this.supabase
+    // Shared text is written once: a later gather (any feed) only marks it seen, never overwrites it.
+    const { data: existingShared } = await this.supabase
+      .from('shared_article_content')
+      .select('id')
+      .eq('url', article.source_url)
+      .maybeSingle()
+    const { data: sharedContent, error: contentError } = existingShared
+      ? await this.supabase
+        .from('shared_article_content')
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq('id', existingShared.id)
+        .select()
+        .single()
+      : await this.supabase
       .from('shared_article_content')
       .upsert({
         url: article.source_url,

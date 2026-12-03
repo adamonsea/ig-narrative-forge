@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
@@ -23,6 +24,7 @@ serve(async (req) => {
     }
     const region: string | undefined = body?.region?.trim() || undefined;
     const topicId: string | undefined = body?.topicId || undefined;
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId }); if (_deny) return _deny; }
     const manual: boolean = body?.manual === true || !!region || !!topicId;
 
     // Safety: never requeue work that may still be actively running.

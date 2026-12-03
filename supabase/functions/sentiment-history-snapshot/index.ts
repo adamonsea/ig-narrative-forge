@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { FEATURES, parkedResponseBody } from '../_shared/parked-features.ts';
 

@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 // MCP Streamable HTTP server exposing a single Curatr feed to AI assistants.
 // Route: /functions/v1/mcp-feed/<topic-slug>
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -267,6 +268,9 @@ Deno.serve(async (req) => {
     if (!topic || !topic.mcp_enabled) return json({ error: "This feed is not available in ChatGPT or Claude" }, 404);
     const { data: hasPro } = await supabase.rpc('has_pro_access', { p_user_id: topic.created_by });
     if (!hasPro) return json({ error: 'This feed is not available in ChatGPT or Claude' }, 404);
+
+    // Without a key, only public feeds are readable.
+    if (topic.mcp_access !== "key" && topic.is_public !== true) return json({ error: "This feed is not available in ChatGPT or Claude" }, 404);
 
     if (topic.mcp_access === "key") {
       const auth = req.headers.get("authorization") || "";

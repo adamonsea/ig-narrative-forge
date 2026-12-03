@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 // Public: saves a reader's browser-notification subscription for a public feed.
 // Readers can't write signups directly (owner/service-only table), so this validates and saves.
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';

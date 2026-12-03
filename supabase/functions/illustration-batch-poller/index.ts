@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { automationGate } from '../_shared/allowance.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';

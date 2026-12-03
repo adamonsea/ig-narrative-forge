@@ -1,3 +1,4 @@
+import { isSystemCaller } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { loadCategoryGate, applyCategoryGate } from '../_shared/category-gate.ts';
 import { familySafeVerdict, familySafeReason } from '../_shared/family-safe.ts';
@@ -76,7 +77,7 @@ Deno.serve(async (req) => {
     const payload = token ? JSON.parse(atob(token.split('.')[1])) : null;
     jwtRole = payload?.role;
   } catch {}
-  const isSystemRun = jwtRole === 'service_role';
+  const isSystemRun = await isSystemCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!));
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
   const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;

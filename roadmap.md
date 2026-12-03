@@ -1,5 +1,17 @@
 # Roadmap — Editorial profile / Lisboa List
 
+## Customer separation (3 Dec)
+- [x] Credits: deductions system-only, positive amounts only.
+- [x] Private feeds: RSS, ChatGPT/Claude without a key, share/crawler pages and install manifests need a public, active feed.
+- [x] One shared check (`requireFeedCaller`) on ~40 functions naming a feed/source/story; forged-role checks replaced; clean-up jobs admin/system only; Desk recover button scoped to its feed.
+- [x] Region fallback removed; Bbc national source untrusted (local sites mislabelled national kept trusted).
+- [x] Gathers no longer overwrite saved article text; sources record who added them.
+- [x] Found and closed: same-town owners could see/edit each other's sources and legacy articles/posts/visuals (region rule).
+- [x] Tenant isolation check: SQL 18/18, live 23/23; feed smoke 14/15 (known Lisbon picture gap).
+- [ ] Scheduled sweeps called with the public key (publish-ready-stories, daily-content-monitor, expire-stale-arrivals, cleanup-temp-uploads, sentiment-history-snapshot, roundups) stay open when no feed is named; move those crons to the job secret, then lock.
+- [ ] ingest-chamber-events cron is refused (its cron token doesn't match); was failing before this work.
+- [ ] Owned content stream estimate parked until Adam returns to it.
+
 ## Story copy links and adaptive lengths
 - [x] Add per-feed Adaptive minimum/maximum cards (2–12; defaults 2/5), atomic saves, shared writer targets and snippet cap; future owned-content policy separate. 39 tests, transactional defaults/validation/owner read-back/tenant isolation passed, isolated phone/desktop controls checked, smoke 14/15 (existing Lisbon picture gap); writer deployed, site not published.
 - [ ] Adaptive signed-in Settings save and real new-summary read-back: blocked on unavailable sandbox owner session; no production stories created for testing.

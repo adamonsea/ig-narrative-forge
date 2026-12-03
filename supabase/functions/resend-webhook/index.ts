@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 // Resend delivery webhook: records bounces and spam complaints against waitlist
 // entries so future sends skip dead addresses.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'

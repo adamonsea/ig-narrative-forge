@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { llmFetch } from '../_shared/llm-router.ts';
@@ -46,6 +47,7 @@ serve(async (req) => {
     
     // Parse request body to get specific topic IDs
     const { topic_ids } = await req.json().catch(() => ({}));
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicIds: Array.isArray(topic_ids) ? topic_ids : [] }); if (_deny) return _deny; }
     
     if (!topic_ids || !Array.isArray(topic_ids) || topic_ids.length === 0) {
       throw new Error('topic_ids array required - processor must be told which topics to process');

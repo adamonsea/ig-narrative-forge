@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 // UK Parliament Voting Record Collector
 // Fetches comprehensive MP voting records for regional topics
 // Stores data in parliamentary_mentions ONLY — no stories/slides created
@@ -147,6 +148,7 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const { topicId, region, mode = 'daily', forceRefresh = false } = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId }); if (_deny) return _deny; }
 
     if (!topicId || !region) {
       return new Response(

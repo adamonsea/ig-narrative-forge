@@ -513,7 +513,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
 
   const recoverStuck = async () => {
     try {
-      const { data, error } = await supabase.functions.invoke('auto-recover-stuck-stories');
+      const { data, error } = await supabase.functions.invoke('auto-recover-stuck-stories', { body: { topicId: selectedTopicId } });
       if (error) throw error;
       const recovered = data?.totalRecovered || 0;
       const processed = data?.processedNow || 0;

@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { SITE_URL } from "../_shared/brandConfig.ts";
@@ -38,6 +39,7 @@ serve(async (req: Request) => {
       .select("id, name, slug, description, rss_enabled, branding_config, created_by")
       .eq("slug", await currentFeedSlug(supabase, slug))
       .eq("is_active", true)
+      .eq("is_public", true)
       .single();
 
     if (topicError || !topic) {

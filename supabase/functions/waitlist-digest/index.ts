@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // Weekly digest of waitlist runs that were started but never finished, so they
 // can be followed up by hand. Scheduled via pg_cron.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';

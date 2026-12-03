@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { EnhancedScrapingStrategies } from '../_shared/enhanced-scraping-strategies.ts';
@@ -36,6 +37,7 @@ serve(async (req) => {
 
   // Parse request body once and make variables available for error handling
   const { feedUrl, sourceId, region } = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { sourceIds: [sourceId] }); if (_deny) return _deny; }
 
   try {
 
@@ -117,47 +119,12 @@ serve(async (req) => {
         console.log(`📍 Using topic: ${topicData.name} (${topicData.topic_type})`);
       }
     } else {
-      // Fallback: find regional topic matching this region
-      const { data: topicData, error: topicError } = await supabase
-        .from('topics')
-        .select('*')
-        .eq('topic_type', 'regional')
-        .eq('region', region)
-        .eq('is_active', true)
-        .maybeSingle();
-
-      if (topicData && !topicError) {
-        topicId = topicData.id;
-        topicConfig = {
-          id: topicData.id,
-          topic_type: topicData.topic_type,
-          keywords: topicData.keywords || [],
-          region: topicData.region,
-          landmarks: topicData.landmarks || [],
-          postcodes: topicData.postcodes || [],
-          organizations: topicData.organizations || []
-        };
-
-        // Get other regional topics for dynamic negative scoring
-        const { data: otherTopics } = await supabase
-          .from('topics')
-          .select('region, keywords, landmarks')
-          .eq('topic_type', 'regional')
-          .neq('id', topicId)
-          .eq('is_active', true);
-
-        otherRegionalTopics = otherTopics?.map(topic => ({
-          keywords: topic.keywords || [],
-          landmarks: topic.landmarks || [],
-          postcodes: [],
-          organizations: [],
-          region_name: topic.region || 'Unknown'
-        })) || [];
-
-        console.log(`📍 Found regional topic: ${topicData.name} for region: ${region}`);
-      } else {
-        console.warn(`⚠️ No regional topic found for region: ${region}`);
-      }
+      // A source with no feed is skipped: guessing a feed by region could hand one customer's stories to another.
+      console.warn(`⚠️ Source ${sourceId} has no feed; skipped`);
+      return new Response(
+        JSON.stringify({ success: false, error: 'Source has no feed', articlesStored: 0 }),
+        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
 

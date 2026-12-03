@@ -672,6 +672,8 @@ export type Database = {
       }
       content_sources: {
         Row: {
+          added_by: string | null
+          added_via: string | null
           articles_scraped: number | null
           avg_response_time_ms: number | null
           canonical_domain: string | null
@@ -706,6 +708,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          added_by?: string | null
+          added_via?: string | null
           articles_scraped?: number | null
           avg_response_time_ms?: number | null
           canonical_domain?: string | null
@@ -739,6 +743,8 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
+          added_by?: string | null
+          added_via?: string | null
           articles_scraped?: number | null
           avg_response_time_ms?: number | null
           canonical_domain?: string | null

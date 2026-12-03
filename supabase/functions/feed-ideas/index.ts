@@ -1,3 +1,4 @@
+// access: public — reader-facing or public data only; never returns a private feed's content.
 // Public homepage tool: turn a website address or a niche into three feed blueprints.
 // No auth required. Also records the lead once an email is known.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';

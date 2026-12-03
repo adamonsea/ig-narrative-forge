@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 
@@ -28,6 +29,7 @@ serve(async (req) => {
     );
 
     const { feedUrl, topicId, sourceId, articles, maxAgeDays = 7 } = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, sourceIds: [sourceId] }); if (_deny) return _deny; }
 
     console.log('🧪 Multi-tenant scraper test started:', {
       topicId, sourceId, articlesCount: articles?.length || 0, maxAgeDays

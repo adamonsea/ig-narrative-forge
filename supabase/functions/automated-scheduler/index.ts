@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { automationGate } from '../_shared/allowance.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';

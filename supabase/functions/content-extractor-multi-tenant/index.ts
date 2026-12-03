@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { MultiTenantDatabaseOperations } from '../_shared/multi-tenant-database-operations.ts';
@@ -40,6 +41,7 @@ serve(async (req) => {
     );
 
     const { urls, topicId, sourceId, maxConcurrent = 5, fallbackToScreenshot = true }: ExtractionRequest = await req.json();
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, sourceIds: [sourceId] }); if (_deny) return _deny; }
 
     if (!urls || !Array.isArray(urls) || urls.length === 0) {
       return new Response(

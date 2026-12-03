@@ -1,3 +1,4 @@
+// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // Daily: pull Google Search Console figures for curatr.pro feed/story pages into search_daily.
 // Internal only (service role). Needs secret GSC_SERVICE_ACCOUNT_JSON.
 import { createClient } from "npm:@supabase/supabase-js@2";

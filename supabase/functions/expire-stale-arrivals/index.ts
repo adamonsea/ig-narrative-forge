@@ -1,3 +1,4 @@
+import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 
@@ -39,6 +40,7 @@ serve(async (req) => {
       : DEFAULT_MAX_AGE_DAYS;
     const dryRun = body.dryRun === true;
     const topicId = typeof body.topicId === 'string' && body.topicId.length > 0 ? body.topicId : null;
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, untargeted: 'open' }); if (_deny) return _deny; }
 
     const cutoff = new Date(Date.now() - maxAgeDays * 24 * 60 * 60 * 1000).toISOString();
 
