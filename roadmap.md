@@ -8,8 +8,8 @@
 - [x] Gathers no longer overwrite saved article text; sources record who added them.
 - [x] Found and closed: same-town owners could see/edit each other's sources and legacy articles/posts/visuals (region rule).
 - [x] Tenant isolation check: SQL 18/18, live 23/23; feed smoke 14/15 (known Lisbon picture gap).
-- [ ] Scheduled sweeps called with the public key (publish-ready-stories, daily-content-monitor, expire-stale-arrivals, cleanup-temp-uploads, sentiment-history-snapshot, roundups) stay open when no feed is named; move those crons to the job secret, then lock.
-- [ ] ingest-chamber-events cron is refused (its cron token doesn't match); was failing before this work.
+- [x] (3 Dec) Scheduled sweeps moved to the vault job secret and locked system/admin-only; public key now refused. Was: scheduled sweeps called with the public key (publish-ready-stories, daily-content-monitor, expire-stale-arrivals, cleanup-temp-uploads, sentiment-history-snapshot, roundups) stay open when no feed is named; move those crons to the job secret, then lock.
+- [x] (3 Dec) ingest-chamber-events: cron token never matched the function's EVENTS_CRON_TOKEN; now uses the shared system check and job secret; one run imported 32 events.
 - [ ] Owned content stream estimate parked until Adam returns to it.
 
 ## Story copy links and adaptive lengths

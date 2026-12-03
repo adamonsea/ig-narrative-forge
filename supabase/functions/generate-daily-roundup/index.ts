@@ -22,7 +22,7 @@ serve(async (req) => {
   try {
     const body = await req.json();
     const { topic_id, date } = body;
-{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId: topic_id, untargeted: 'open' }); if (_deny) return _deny; }
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId: topic_id, untargeted: 'system' }); if (_deny) return _deny; }
     
     // If no topic_id provided, generate for all active topics
     if (!topic_id) {

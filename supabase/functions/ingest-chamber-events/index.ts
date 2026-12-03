@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { getUser, userOwnsTopic, isServiceRole, unauthorized, forbidden } from '../_shared/auth.ts';
+import { requireFeedCaller } from '../_shared/auth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -79,19 +79,8 @@ serve(async (req) => {
     const topicId: string | undefined = body.topicId;
     const daysAhead: number = Math.min(Math.max(Number(body.daysAhead) || 120, 7), 400);
 
-    // Authorization: cron/service-role callers pass through, users must own the topic
-    const bearer = (req.headers.get('Authorization') || '').replace('Bearer ', '').trim();
-    const cronToken = Deno.env.get('EVENTS_CRON_TOKEN') || '';
-    const isCron = cronToken.length > 0 && bearer === cronToken;
-
-    if (!isCron && !isServiceRole(req)) {
-      const user = await getUser(req);
-      if (!user) return unauthorized(corsHeaders);
-      if (!topicId || !(await userOwnsTopic(supabase, user.id, topicId))) {
-        return forbidden(corsHeaders);
-      }
-    }
-
+    // System callers (service key or vault job secret) pass; signed-in callers must manage the named feed.
+    { const _deny = await requireFeedCaller(req, supabase, corsHeaders, { topicId, untargeted: 'system' }); if (_deny) return _deny; }
 
     // Resolve which topics to process
     let query = supabase

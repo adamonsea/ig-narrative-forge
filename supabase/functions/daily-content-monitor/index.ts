@@ -27,7 +27,7 @@ Deno.serve(async (req) => {
     // Parse request body for options
     const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {}
     const { topicId } = body
-{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, untargeted: 'open' }); if (_deny) return _deny; }
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, untargeted: 'system' }); if (_deny) return _deny; }
     const autoTriggerScraping = body.autoTriggerScraping ?? true // Default to TRUE for automation
 
     console.log(`🔍 Starting daily content monitoring... (Auto-scraping: ${autoTriggerScraping ? 'ENABLED' : 'DISABLED'})`)

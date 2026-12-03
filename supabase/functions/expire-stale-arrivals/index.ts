@@ -40,7 +40,7 @@ serve(async (req) => {
       : DEFAULT_MAX_AGE_DAYS;
     const dryRun = body.dryRun === true;
     const topicId = typeof body.topicId === 'string' && body.topicId.length > 0 ? body.topicId : null;
-{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, untargeted: 'open' }); if (_deny) return _deny; }
+{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, untargeted: 'system' }); if (_deny) return _deny; }
 
     const cutoff = new Date(Date.now() - maxAgeDays * 24 * 60 * 60 * 1000).toISOString();
 

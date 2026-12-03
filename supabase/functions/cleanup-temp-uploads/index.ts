@@ -1,4 +1,4 @@
-// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
+import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 
@@ -21,6 +21,7 @@ serve(async (req) => {
     }
 
     const supabase = createClient(supabaseUrl, supabaseKey);
+    { const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny; }
 
     // Get parameters from request (optional)
     const { maxAgeHours = 24, dryRun = false } = await req.json().catch(() => ({}));

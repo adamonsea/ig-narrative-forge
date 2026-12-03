@@ -1,4 +1,4 @@
-// access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
+import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
@@ -106,6 +106,7 @@ serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const resendApiKey = Deno.env.get("RESEND_API_KEY");
   const supabase = createClient(supabaseUrl, serviceKey);
+  { const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny; }
 
   try {
     let sendEmail = true;
