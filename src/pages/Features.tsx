@@ -129,8 +129,8 @@ const Features = () => {
 
         {/* Opt-in extras */}
         <motion.section {...fade} className="mx-auto max-w-6xl border-t border-white/10 py-20">
-          <h2 className="font-display text-4xl md:text-5xl">Extras, when you’re ready</h2>
-          <p className="mt-3 max-w-2xl text-xl text-white/75">Off by default. Switch them on per feed.</p>
+          <h2 className="font-display text-4xl md:text-5xl">Extras</h2>
+          <p className="mt-3 max-w-2xl text-xl text-white/75">Switched on or off per feed.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             {EXTRAS.map((e) => (
               <span key={e} className="rounded-full border border-white/20 px-5 py-2.5 text-lg">
