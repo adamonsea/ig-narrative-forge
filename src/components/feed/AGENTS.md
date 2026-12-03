@@ -1,3 +1,4 @@
 # Feed status rules
+- Main mastheads and the Settings Look preview share `feed-masthead`: preserve aspect ratio with automatic height and bound width to 300px on phones or 400px on larger screens (and available space), so replacement SVGs cannot overflow or inflate.
 - Feed live status in the Desk header is only `LiveFeedControl` (mint Live link to the public feed; Take offline sits behind a menu and a confirm box saying nothing is lost); going offline is never one tap, so the live site is not switched off by accident.
 - Play (swipe) and Sift live at `/@slug/play` and `/@slug/sift` (old `/play/:slug`, `/explore/:slug` redirect), show in `PlayModeMenu` only when switched on (unset = off), and any missing, offline, off or broken case returns to `/@slug` (`BackToFeed`), never `/`; keeps installed home-screen apps in scope and readers on their feed.

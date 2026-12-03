@@ -12,6 +12,20 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Shared with Settings' scaled phone preview: bounded, proportional artwork. */
+.feed-masthead {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 300px);
+  max-height: 92px;
+  object-fit: contain;
+}
+
+@media (min-width: 640px) {
+  .feed-masthead { max-width: min(100%, 400px); max-height: 139px; }
+}
+
 /*
  * Design system. Colour values live in :root / .dark below as HSL components
  * (e.g. "214 50% 9%") and are mapped to Tailwind colours here, so every

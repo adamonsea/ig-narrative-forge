@@ -84,7 +84,7 @@ export function FeedLookPreview({
             Live
           </span>
           {logoUrl ? (
-            <img src={logoUrl} alt="" className="mx-auto h-[92px] max-w-[380px] object-contain" />
+            <img src={logoUrl} alt="" className="feed-masthead mx-auto" />
           ) : (
             <div className="flex items-center justify-center gap-2">
               {regional ? <MapPin className="h-6 w-6 text-primary" /> : <Hash className="h-6 w-6 text-primary" />}

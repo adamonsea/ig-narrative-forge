@@ -1206,7 +1206,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
                     <img
                       src={logoSrc}
                       alt={`${topic.name} logo`}
-                      className="h-[92px] sm:h-[139px] object-contain"
+                      className="feed-masthead"
                     />
                   </div>
                 </div>
