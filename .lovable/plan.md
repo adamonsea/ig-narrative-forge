@@ -1,75 +1,100 @@
-# Customer separation audit (before any paying customer)
+# Owned content: impact audit (planning only)
 
-Read-only audit, 3 Dec. Code read in full for edge functions; database queried read-only. Owned-content estimate parked in `.lovable/plan/owned-content-estimate.md`.
+Read-only, 3 Dec. Note: `.lovable/plan/owned-content-estimate.md` was referenced but is not on disk; figures below are re-based on today's actual spend instead.
 
-## Headline
-- No customer's data has crossed to another customer so far: 0 cross-owner stories, sources or shared articles (verified by query).
-- But many background functions can be called by anyone on the internet with a feed or source id and no check. Nobody has used this yet as far as the data shows, but it must be closed before a paying customer. This is the main finding.
-- Today there are only 3 owners; 11 of 13 active feeds are yours, so real risk is low now and rises with the first customer.
+## Own content contract (every phase keeps these)
 
-## 1. 1 Dec scraper fix
-- Per-source isolation (`mapIsolated`, `_shared/sourceIsolation.ts`) is wired into `universal-topic-scraper` and committed (`541fae7d`); the function was deployed then. Verified in code, not by a fresh live gather.
-- 30-day wrong-source check, re-run now (article domain not matching source domain):
-  - Eastbourne Briefing 72 (33 processed), Brighton List 47 (3), Original Gravity Dispatch 31 (28), Pokémon Junior 27 (17), Commercial safety at sea 9 (0).
-  - Cross-owner: 0. Source links across owners (all time): 0. Shared articles used by two owners: 0.
-  - Note: domain mismatch also catches legitimate aggregator/RSS sources (Google News, Bylines links), so these counts overstate real misfiling. Original Gravity and Pokémon were not in the 1 Dec audit; worth a closer look.
-- "Bbc" source: created 1 Dec 09:30 through the Sources add flow on Eastbourne, `source_type national`, still active, `is_whitelisted true`, 1,611 articles counted. Who clicked it cannot be told: no actor is recorded. National-as-local: now defaults to Lookout so stories must name a patch place; `is_whitelisted true` should be checked so it doesn't bypass that.
+1. Own is a flag on a source (`content_sources.is_own`), one client per feed. An item is Own only because its source is.
+2. Own items live in `library_items` until published. They enter `stories` only at publish, with `stories.origin = 'own'` (default `'news'`). Nothing else in `stories` changes shape.
+3. Public content only: we read what the client already publishes, from their own verified domain. No uploads, no private text.
+4. Never summarised by default. Headline, standfirst, the client's own picture with credit, link home. No illustration when a picture exists; never charged.
+5. Never in `shared_article_content`. Own text is feed-scoped, so it can never be shared or overwritten by another feed's gather.
+6. The place/relevance gate is skipped only for the source's own verified domain (the 1 Dec trust rule).
+7. Every new table: feed_id, RLS, guarded RPCs, `requireFeedCaller`; in the two-owner test from day one.
+8. Every phase has one switch. Off = product exactly as today. Migrations additive only; no data deleted.
+9. Readers count once: Own reads go through `topic_reader_metrics` like any story; no separate figures.
+10. Feeds without Own sources, manual queue or picture cards see zero behaviour change.
 
-## 2. Gaps you spotted
-a) Region fallback in `universal-scraper` (no topic_id → any regional topic in that region, no owner check): still live code, still callable from `SourceManager`, `UnifiedSourceManager` and `intelligent-scraper`. Sources with no topic_id today: 0. So not happening now, but one global source would trigger it. Confirmed risk, currently dormant.
-b) `universal-scraper`, `beautiful-soup-scraper`, `screenshot-ai-scraper`, `firecrawl-scraper`: no caller check, `verify_jwt=false`. Anyone can call them. `ai-scraper-recovery` is guarded (system or admin). Confirmed.
-c) Shared article text: holds only source facts (url, title, body, author, date, image, credit, domain). No owner-specific data. Add story is copy-on-write and never overwrites. Owner edits change slides, not shared text. But scrapers and `re-extract-articles` overwrite the shared row by URL, so one feed's gather can change the source text another feed later writes from. Low risk (it is the same public article), no leakage of private data.
-d) About 40 other functions take a topic/source/story id with no owner check. Worst:
-- Write/delete another feed's data anonymously: `deactivate-sources`, `reactivate-sources`, `clear-sentiment-keywords`, `sentiment-detector`, `uk-parliament-collector`, `auto-detect-regional-mps`, `auto-recover-stuck-stories`, `duplicate-detector`, `multi-tenant-scraper` (insert articles into any feed), `enhanced-content-generator` (rewrite any story's slides), `generate-*-roundup`, `generate-quiz-questions`, card generators.
-- Signed-in but no ownership: `reset-topic-swipes` (deletes every reader's swipes for a feed), `expire-stale-arrivals`, `reactivate-and-test-source`, `animate-illustration` (any account can change another's story).
-- Forged-token bypass: `auto-simplify-queue`, `topic-automation-monitor`, `reddit-community-scheduler` read the role from an unverified token.
-- Private feed leaks: `rss-feed` and `mcp-feed` (no-key mode) don't check the feed is public; `seo-page`/`share-page` serve any story to anything claiming to be a crawler; `topic-manifest` shows a private feed's name/branding.
-- Quota/cost burn: every scraper and generator above.
+## 1. Consumer table
 
-## 3. Step by step, two owners in one town
-
-| Step | How it's enforced | Verified | Risk |
+| Place | Reads | Own changes | Risk |
 |---|---|---|---|
-| Gather | Sources owned per feed; isolation per source; but scraper functions open to anyone, region fallback | yes | high |
-| Arrival/storage | topic_articles per feed; shared text by URL | yes (0 crossings) | low |
-| Story/Event pool | RLS on topic_articles/stories/events; Desk RPCs guarded | partly (RLS read, not tested as 2nd owner) | low |
-| Writing and pictures | `story-illustrator` uses requireTopicManager; `enhanced-content-generator` open | yes | high |
-| Live now / publish | Owner RPCs guarded; `auto-recover-stuck-stories` open | yes | medium |
-| Public feed, Play/Sift | `get_public_topic_feed` public+active only; keyword RPC uses `reader_can_access_feed` | yes | none |
-| Widgets | public, not archived, Pro, scoped to topic | yes | none |
-| Email and subscribers | sending owner/service only; signup table closed to apps; roundup generation open | yes | medium |
-| RSS | active+enabled+Pro, no public check | yes | medium |
-| Feed API | hashed token, token-topic match, rate limit | yes | none |
-| Webhook (outbound) | not built yet | n/a | n/a |
-| ChatGPT/Claude (MCP) | key mode safe; no-key mode ignores private | yes | medium |
-| Readership stats | guarded SECURITY DEFINER (`can_view_topic_stats`) per AGENTS.md | code yes, not tested as 2nd owner | low |
-| Billing/usage | credits RLS own only; `deduct_user_credits` callable by any signed-in user for their own balance, no positive-amount check | yes | medium (a negative amount may add credits; must test) |
+| Public feed RPCs (`get_public_topic_feed`, `get_topic_stories_with_keywords`) | stories, slides | Small: return `origin`, picture fields. Paging/order untouched | Med: first-card speed; one extra column only |
+| Feed card render (`prepareStorySlides`, slide fit) | slides | Needs work: picture story card + adaptive chooser | Med: card positions; use `feedCardPositions.ts` |
+| Play / Sift / Story page | stories | Small: fall back to news card | Low |
+| Widgets (`widget-feed-data`) | stories | Small: pass `origin`; picture card later | Low |
+| RSS (`rss-feed`) | stories | Small: enclosure rule allows credited client photo for Own only | Low: keep "no uncredited photos" |
+| Email briefings (`send-email-newsletter`, roundups) | stories, topic_articles | Nothing in MVP (Own rules after MVP); exclude or treat as story | Low |
+| Feed API (`/api/public/feed-api/v1`) | events only today | Nothing | None |
+| MCP feed (`mcp-feed`) | stories | Small: label Own, link home | Low |
+| Studio MCP (`src/lib/mcp/tools/*`) | stories, content_sources | Small: `update-sources` can set Own | Low |
+| Readership / dashboard card | `topic_reader_metrics` blocks | Nothing; Own split later | None |
+| Autopilot / `auto-simplify-queue` | topic_articles, shared content | Needs guard: skip Own (no summary) | Med: must not summarise Own |
+| `queue-processor` / `enhanced-content-generator` | queue, topic_articles, shared | Needs guard: Own never queued for writing | Med |
+| `drip-feed-scheduler` / `publish-ready-stories` / `dripSchedule.ts` | stories | Needs work: manual order + pin on publish (section 3) | Med: release timing |
+| `story-illustrator`, batch poller, `illustrateOnPublish`, `needsPublishIllustration` | stories | Small: skip when Own has picture | Low; saves credits |
+| Billing meter (`allowance.ts`) | usage | Nothing (no AI, no charge) | None |
+| Health (`feed_health`, `health-check`, `source-health-monitor`) | stories, sources | Small: Own source counted as a source; "no new stories" alert tolerant of low-volume blogs | Low |
+| Theme cards / tagging (`taxonomy.ts`) | events (stories later) | Small: tag library items with `tagItems` (Phase 2) | Low |
+| Scrapers (`universal-topic-scraper`, `storeArticles`, `lookout.ts`) | content_sources, topic_articles | Needs work: Own source routes to `library_items`, not topic_articles | Med: isolate as its own path, `mapIsolated` |
+| Add story / `promote-topic-article` | topic_articles, shared | Small: link matching an Own source becomes a library item | Low |
+| Duplicates / dedupe / expire-stale-arrivals | stories, topic_articles | Small: never dedupe Own against news; never expire library items | Low |
+| Sources UI (`UnifiedSourceManager`) | content_sources | Small: one "Own" switch | Low |
+| Desk (`useMultiTenantTopicPipeline`, pools, `PublishedStoriesList`) | stories, topic_articles | Needs work: library items in pool; queue controls | Med |
 
-## 4. Fixes, in priority order
-Credit basis: the 1 Dec work guarding owner-callable functions (`ed60631f`) and the group-art 403 fix were ~3–6 credits per batch of a dozen functions; the 1 Dec isolation work was ~8.
+## 2. Data shape
 
-1. Lock all background-only functions (scrapers, generators, collectors, maintenance) to system calls only: one shared check, applied to ~35 functions, redeploy. 10–15 credits.
-2. Owner-callable functions: add requireTopicManager to `reset-topic-swipes`, `expire-stale-arrivals`, `reactivate-and-test-source`, `animate-illustration`, `deactivate/reactivate-sources`, `manual-topic-scrape`. 4–6 credits.
-3. Replace decoded-role checks with real verification in the 3 forged-token functions. 2–3 credits.
-4. `deduct_user_credits`: system-only, reject non-positive amounts. 1–2 credits.
-5. Private feeds: RSS, MCP no-key, seo-page, share-page, topic-manifest must require public and published. 3–5 credits.
-6. Remove the region fallback; a source with no feed is skipped. Clear `is_whitelisted` on national sources. 2–3 credits.
-7. Shared text: stop gathers overwriting an existing shared row's body (refresh only last_seen). 2–3 credits.
-8. Record who added each source (actor + time). 2–3 credits.
-Total about 26–40 credits.
+Recommend `library_items` (feed_id, source_id, url, title, standfirst, picture_url, picture_credit, kind, published_on, tags, status, story_id) entering `stories` only at publish with one `origin` flag.
 
-## Test plan
-- Two zztest_ owner accounts need real sign-ins. Per project rules, no made-up addresses: needs two real inboxes from you, or I simulate both owners with SQL JWT claims (no accounts, no emails).
-- Both get a feed in the same test town with one shared source URL and one private source each.
-- Automated check (`scripts/smoke/tenant_isolation.py`, added to the after-change test beside `feed_smoke.py`):
-  - SQL as owner A: cannot read or change B's sources, pool, stories, events, subscribers, stats, credits.
-  - Every edge function: call anonymously and as A against B's ids; expect refusal. A list of all functions with an expected result, so a new unguarded function fails the test.
-  - Gather both feeds; assert no topic_articles row of A points at B's source and the 30-day cross-owner query returns 0.
-  - Public surfaces with B private: feed, RSS, MCP, widget, share, manifest return nothing.
-  - Clean up only zztest_ rows.
-- Estimate: 6–10 credits.
+Why: the 30+ consumers above only ever see a normal story plus a flag, so nothing breaks while the Library grows (backfill could be thousands of rows that must never reach feed RPCs, dedupe, expire jobs or Autopilot). It keeps client text out of `shared_article_content` (contract 5), makes pairing a simple table join later, and undo is "stop publishing from library".
+
+## 3. Queue control
+
+- Add `stories.queue_rank` (nullable) and `stories.pin_on_publish_hours` (nullable). Both null = today's behaviour.
+- `planDripReleases` takes ranked stories first (by rank), then the rest by today's order. Slots and pace unchanged; only which story fills a slot.
+- On release, `publish-ready-stories` calls the existing `set_story_pin` when `pin_on_publish_hours` is set (24/48/168).
+- `queue-processor` is untouched (writing, not release).
+- Reorder in the Queued list writes ranks via one guarded RPC. Tests added in `dripSchedule.test.ts`: no ranks = identical plan.
+
+## 4. Switches and undo
+
+| Phase | Switch | Undo |
+|---|---|---|
+| 1 Connect + picture card | `FEATURES.ownContent` + per-source Own switch; Look lean per feed | Flag off: Own sources gather as normal news; published Own stories render as news cards |
+| Queue control | per-feed, appears only once a rank is set | Clear ranks/pins: plan as today |
+| 2 Back catalogue | `FEATURES.ownLibraryBackfill` | Stop job; items stay unpublished |
+| 3 Pairing | `FEATURES.ownPairing` | Suggestions hidden; nothing auto-published |
+| 4 Packages | per-feed mix ratio (0 = off) | Ratio 0 |
+| 5 Prompts | after webhook; per-feed | Off |
+
+All migrations add columns/tables only.
+
+## 5. Separation
+
+Not covered today: `library_items` and pairings don't exist; `is_own` isn't checked. Add to `tenant_isolation.sql` / `.py`:
+- Owner B cannot read, mark Own, or publish owner A's Own source or library items.
+- An Own source's domain trust never applies to another feed.
+- Library RPCs refuse other feeds; pairing suggestions only join items of the same feed.
+- Static check: new functions declare access (existing rule).
+
+## 6. Revised estimate (credits only)
+
+Benchmarks today: separation build ~22 credits (~40 functions + 8 fixes, mostly mechanical), follow-up ~4.4 (9 functions + cron). Owned content is new UI and new data, so heavier per item.
+
+| Phase | Credits |
+|---|---|
+| 1 Connect site, Own switch, library_items, scraper route, guards in Autopilot/writer/illustrator | 12–18 |
+| 1b Picture story card + adaptive chooser + Look lean + Desk override | 10–15 |
+| Queue control (rank, pin on publish, tests) | 5–8 |
+| 2 Back catalogue (sitemap backfill, progress line, tagging) | 10–14 |
+| 3 Pairing on the Desk (match, amber moment, compare drawer, Your work pool) | 18–25 |
+| 4 Reader packages (paired card, mix ratio, widgets/RSS) | 12–18 |
+| 5 Prompts and trends (after webhook) | 8–12 |
+| Separation test additions (spread across phases) | 2–3 |
+| Total | 77–113 |
+
+MVP (Phase 1 + 1b + queue control + Phase 3 with 10–15 items added by hand through the Own source, no backfill): 45–65 credits.
 
 ## Open questions
-1. Two real test inboxes, or SQL-simulated owners only?
-2. Should team members (`topic_memberships`) count as managers? Today the shared check only accepts the creator or an admin.
-3. OK to make RSS and ChatGPT/Claude access require the feed to be public?
+1. Should the Own feed's articles still appear in the Story pool for approval, or go straight to the Library list?
+2. Is "one client per feed" a hard limit (one Own domain), or can a client have several sites?
