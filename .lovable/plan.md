@@ -1,77 +1,67 @@
-# Owned content MVP (stage 1), planning only
+# Agency accounts: credits, limits and monitoring (paid by invoice)
 
-Replaces the wider owned-content plan for now. To be saved as `.lovable/plan/owned-content-mvp.md` on approval (plan mode can only write this file). Roadmap entry added at build start for the same reason.
+Two agencies to start ("SWC Partnership", "Up There Everywhere"), kept fully separate. One switch, `FEATURES.agencies`; off = product exactly as today. Saved to .lovable/plan/agency-accounts.md on approval.
 
-Rule above all: nothing about any existing feed changes. Every change sits behind "is this source/story Own?"; when no, the exact existing path runs.
+## What exists today (checked)
+- Feed access: `can_manage_topic` allows only the feed creator (`topics.created_by`), admins and system. `topic_memberships` (topic, user, role) exists but grants **no** edit rights. So there's no working team model to reuse; agency access is added to `can_manage_topic` itself.
+- Credits are per user: `user_credits` (balance, `billing_exempt`, `billing_enforce_test`), `credit_transactions` and `credit_grants`.
+- Meter: `meterUsage` in `_shared/allowance.ts` writes `usage_events` (payer, feed, kind, credits, shadow, outcome) and calls `checkUsageAlerts` (75/90/100% owner emails). Charging happens only when `billing_enforced_for(owner)`.
+- Pause: `automationGate(feed, kind)` uses `automation_pause_reason(owner, kind)`. It is used in automated-scheduler, queue-processor, drip-feed-scheduler, auto-illustrate-stories, illustration-batch-poller and scrape-whats-on.
 
-## a) Data shape (lightest safe option)
+## a) Data shape (all new, additive)
+```text
+agencies            id, name, status (active|hold), hold_message, created_at
+agency_members      agency_id, user_id, invited_email, accepted_at        (staff logins)
+agency_feeds        topic_id (unique), agency_id, client_name, allocation_balance
+agency_ledger       id, agency_id, topic_id|null, kind, amount, pot_after,
+                    feed_after|null, invoice_ref, note, actor_id, ref_id (unique), created_at
+                    kind: topup | allocate | reallocate_out | reallocate_in | spend | adjust
+agency_alerts       agency_id, topic_id|null, level (80|100|hold), period, sent_at  (once only)
+agencies.pot_balance  (unallocated credits)
+```
+- `topics.created_by` doesn't change, so today's owner, RLS and tenant rules still hold. Agency rights are added on top.
+- `can_manage_topic(feed)` gains one more OR: the caller is in `agency_members` for that feed's agency, and the switch is on. Every existing guard (RPCs, `requireFeedCaller`) inherits it with no other edits.
+- Agency feeds use the agency ledger, not the owner's `user_credits`. Owners without an agency feed use exactly today's path.
+- Grants: authenticated users can read only through guarded RPCs, never by direct select on the ledger. Writes are security-definer RPCs only.
 
-No `library_items` yet. Additive columns only:
-- `content_sources.is_own boolean default false`, `content_sources.own_mode text default 'as_written'` ('as_written' | 'summarise'). New `scraping_config.own_path` = the address the owner gave.
-- `topic_articles.is_own boolean default false`, `topic_articles.own_mode text null` (per-story override, copied from source on arrival).
-- `stories.is_own boolean default false`, `stories.own_mode text null`.
+## b) Spend and pause
+- **Spend:** `meterUsage` gets one early branch: if the feed is in `agency_feeds` and the switch is on, call system-only `agency_spend(feed, credits, ref_id)`. It takes credits from `allocation_balance` (and never takes it below 0), writes a `spend` ledger row (idempotent on `ref_id`) and writes the same `usage_events` row with `outcome='charged'` and `shadow=false`. The shadow "would have cost" figure keeps coming from `usage_events`. Reads and free actions send 0 credits and are never recorded as spend.
+- **Pause:** `automation_pause_reason` gets one early branch for agency feeds: `agency_hold` if the agency is on hold, `agency_empty` if the feed's allocation can't cover the kind's minimum cost. No owner-level billing switch applies to agency feeds, so `automationGate` skips them for real. Both pause reasons also need a feed-level variant (today's takes an owner).
+- **Where it's checked, so nothing slips through:** the 6 gate users above, plus the paths that cost credits but aren't gated today. Step 1 confirms these by search: universal-topic-scraper / gather entry points, enhanced-content-generator (writer), story-illustrator and groupArt, animate-illustration, suggest-feed-setup / suggest-content-sources / extract-content-from-upload (the meterUsage callers). Each of these calls `automationGate` or a pre-check before spending. A manual Desk action on a paused feed returns one plain message. It never fails silently or half-runs.
+- **Never touched:** publishing, published stories, the feed, RSS, widgets, emails of existing content. Pausing never unpublishes, deletes or hides anything.
 
-Own text is stored on the feed's own `topic_articles` row (its existing per-feed content columns), never in `shared_article_content`. What it is protected from, and where:
+## c) Warnings and emails
+- **When:** after each spend, and after each allocate/reallocate, `agency_check_alerts` runs. Pot at 80% used (of what has been topped up since the last refill) or a feed allocation at 80% used gives level 80. Zero gives level 100. A hold or unhold gives level hold.
+- **Who:** all agency staff (Desk banner on that agency's feeds + email) and Adam (admin email + admin view).
+- **No repeat spam:** one row per (agency, feed, level, period) in `agency_alerts`. Period resets on the next top-up or allocation. The banner persists, but the email is sent once.
+- **Wording:**
+  - 80%: "{Feed} has used 80% of its credits. If it runs out, new stories stop arriving and being written, and pictures stop being made. Published stories and the live feed stay up."
+  - Zero: "{Feed} is out of credits. New stories and pictures are paused. Your live feed stays up. Move credits to it or ask for a top-up."
+  - Hold: "{Agency} is on hold. New stories and pictures are paused on all feeds. Live feeds stay up." plus `hold_message`.
+- Agency feeds skip the existing `checkUsageAlerts` owner emails, so nobody gets two sets.
 
-| Job | Guard |
-|---|---|
-| Autopilot / `auto-simplify-queue` (selects `processing_status='new'`) | add `.eq('is_own', false)` |
-| Writer queue (`queue-processor`, `enhanced-content-generator`) | refuse enqueue when `is_own` and mode = as_written |
-| `expire-stale-arrivals` (`processing_status='new'`) | add `.eq('is_own', false)` |
-| Duplicate checks (`detect_article_duplicates`, dedupe, title-similarity) | skip when either side is Own |
-| Shared store (`multi-tenant-database-operations.ts` storeArticles) | Own branch writes feed row only |
-| `publish-ready-stories` auto-publish | skip `is_own` unless a person approved (`approved_by` set) |
+## d) Screens
+- **Admin (`/admin/agencies`):** a list with pot, allocated, spent this month, warnings and hold state. Agency drawer actions: Top up (amount > 0, invoice ref, date, note), Hold / Lift hold (+ message), Add staff email, Attach feed. Calls go through admin-only server RPCs.
+- **Agency (`/agency`, staff only):** the pot, a feed list with allocation, used this month and status. Allocate/Move in the drawer (positive whole numbers; can't exceed the source). Usage per feed: credits used by kind and "what this would have cost" from `usage_events`. The ledger shows running balances. Desk banner on affected feeds. Workspace design system, DeskCard/WorkspaceDrawer, listed on /design first.
+- Staff invite: Adam adds the email. When that person signs up or signs in with that email, they are linked (no new email system; reuse the existing auth email only if Adam asks).
 
-Why not a table now: same safety via a handful of `is_own` guards, no new Desk list, no new RPCs for readers; a table adds a second pipeline to keep isolated. Library comes with the back catalogue stage.
+## e) Moving an existing feed in later
+Admin-only `agency_attach_feed(feed, agency, client_name)`: it inserts an `agency_feeds` row with allocation 0 and writes a ledger note. The owner (`created_by`) and all content stay unchanged. Past usage stays in the owner's history. Detaching removes the row; any leftover allocation goes back to the pot (ledger rows). Real customer feeds only on Adam's word.
 
-## b) Approve as written
+## f) Build steps (each followed by feed_smoke, tenant_isolation, separation sweep, Eastbourne/Lisbon output + first-card timing vs baseline; stop on any difference)
+1. Baseline capture, plus confirm the full list of credit-costing paths and which are ungated. Check: the list is written down.
+2. Migration: tables, grants, RLS, guarded RPCs (topup, hold, attach, allocate, move, spend, read views), switch off. Check: SQL test with two test agencies (A/B), staff of A can't read or change B, staff can't top up or lift a hold, negative or over amounts are refused, every change is in the ledger.
+3. `can_manage_topic` agency branch. Check: A staff manage A's test feed only; existing owner and admin cases are unchanged (tenant_isolation).
+4. Meter + gate branches; gate the ungated paths. Check: on a test feed, spend lowers the allocation; at 0, gather/writer/pictures skip and live stories are untouched; a hold pauses all of an agency's feeds; non-agency feeds show identical `usage_events` outcomes.
+5. Alerts + emails. Check: 80/zero/hold each fire once, banner text, a top-up resets it.
+6. Admin screens. Check: admin browser test with test agencies.
+7. Agency screens + Desk banner. Check: staff view with simulated claims; phone width.
+8. Extend `tenant_isolation.sql` to two agencies; AGENTS rule; roadmap. Switch on only for test agencies. No frontend publish.
 
-New guarded RPC `publish_own_as_written(topic_article_id)` (`can_manage_topic`): creates the story and slides directly, no writer.
-- Slide 1: client's headline. Slide 2: first paragraph/snippet (trimmed to the card fit, cut at a sentence). Last slide: "Read the full piece" link home.
-- Picture = client's picture with credit (`photoCredit.ts`); `skip_auto_illustration = true`, so no credit spent.
-- No AI-assisted tag (tag only when `own_mode='summarise'`).
-- Summarise mode: today's normal approve path unchanged, plus kept picture/credit and link.
-- `prepareStorySlides()` renders it unchanged; `stories.is_own` adds the label only.
+## g) Credit estimate
+About 35–55 credits.
 
-## c) Thin RSS
-
-At arrival, Own only: if RSS has no picture or the snippet ends mid-sentence or is under ~40 words, fetch the article page once via `fetchPublicHtml` and read `og:image` and the first body paragraph (`articleBodyText`). Still nothing: news card with the feed's normal no-picture treatment; owner can add one on the Desk. Never draws a picture automatically.
-
-## Own source scope
-
-Only links under `own_path` are kept (prefix match on same host), checked in the scraper before storing. Trust: `arrivalRule` already trusts same-site articles; Own sets `trusted` for that source only. Note: there is no `sourceTrust.ts` in the code; the broad-site rule lives in `lookout.ts` (`lookoutByDefault`). Own bypasses only the "national = untrusted" part, for its own host; the place/Lookout gate is unchanged.
-
-## d) Other places that could change
-
-- Desk pool: Own items get an "Own" label and tint (new token added on /design first).
-- Feed card: "From [source]" label in accent, from `feedBrandPalette()`; only when `is_own`. Feed RPCs gain `is_own` in output only (no signature or order change). First-card speed: one boolean column, checked in baseline.
-- Health: Own sources excluded from "no new stories" alerts (`source-health-monitor`, `feed_health`); low-volume blogs never flag.
-- Illustrator/batch poller: already skipped via `skip_auto_illustration`.
-- RSS/widgets/MCP/email: Own stories flow as normal stories; credited client photo allowed in RSS only for Own.
-- Readership: unchanged, Own reads count as reads.
-- Flag off: scraper ignores `is_own`, everything gathers and renders as today.
-
-## Safety rules for the build
-
-- Guard at every point listed above; non-Own path byte-identical.
-- Migrations additive only; no change to existing columns, defaults, RPC signatures.
-- Baseline before step 1: `feed_smoke.py`, `tenant_isolation.sql/.py`, separation sweep, first page of Eastbourne and Lisbon public feeds (ids and order) and first-card time. Rerun after every step; stop and report any difference.
-- Test only on one new non-public test feed (owned by Adam), one Own source. No Own on Eastbourne, Lisbon or any customer feed.
-- No frontend publish; Adam publishes after his signed-in check.
-- Undo: `FEATURES.ownContent = false`.
-
-## e) Steps, each with its check
-
-1. Baseline capture, saved to `scripts/smoke/baselines/`. Check: files written.
-2. Migration (columns) + flag off. Check: baseline identical.
-3. Scraper: Own scope, trust, thin-RSS fetch, feed-row-only store. Check: test feed gathers only `own_path` articles; shared store untouched; baseline identical.
-4. Guards in Autopilot, writer, expire, dedupe, auto-publish. Check: unit tests per guard; Own row survives a run of each job on the test feed; baseline identical.
-5. `publish_own_as_written` RPC + Summarise path. Check: approved item has 3 slides, client picture/credit, link home, no tag, no credit used.
-6. Desk label + per-story mode switch; Sources Own switch and mode. Check: browser on test feed; Desk on Eastbourne unchanged.
-7. Feed "From [source]" label. Check: test feed shows it; Eastbourne/Lisbon feed output and timing identical.
-8. Health exclusion. Check: Own source not flagged.
-9. Separation test additions: owner B cannot read/set Own or publish A's Own item; Own trust never applies to another feed; new RPC refuses other feeds. Check: all pass.
-
-## f) Estimate
-
-18–26 credits.
+## Technical notes
+- All credit-changing RPCs are SECURITY DEFINER, start with `is_internal_or_admin()` (top-up, hold, attach) or the agency-member check (allocate/move, positive amounts, within the agency), and use row locks (`FOR UPDATE`) on pot/allocation.
+- `agency_spend` is service-role only. Clients never write balances.
+- Billing-exempt accounts, Adam's feeds and Stripe code paths aren't touched; the new branches only run when `agency_feeds` has the feed and the switch is on.
