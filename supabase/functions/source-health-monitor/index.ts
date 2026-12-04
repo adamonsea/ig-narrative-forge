@@ -1,4 +1,5 @@
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
+import { FEATURES } from '../_shared/parked-features.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
@@ -122,7 +123,9 @@ serve(async (req) => {
     const { data: sources, error: sourcesError } = await supabase
       .from("content_sources")
       .select("id, source_name, canonical_domain, topic_id, is_active, last_failure_reason")
-      .eq("is_active", true);
+      .eq("is_active", true)
+      // Own guard: low-volume own sites are never flagged as quiet (flag off = every source, as before).
+      .in("is_own", FEATURES.ownContent ? [false] : [false, true]);
     if (sourcesError) throw sourcesError;
 
     // 2. Article counts per source in window.

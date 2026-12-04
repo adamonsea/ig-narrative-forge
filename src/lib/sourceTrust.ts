@@ -34,7 +34,9 @@ export function isAboutSubject(source: { url: string; name?: string }, subjectTe
 export type TrustVerdict = "allowed" | "broad";
 
 /** Regional feeds: local outlets are about the area, so only known broad sites are blocked. */
-export function trustVerdict(source: { url: string; name?: string }, subjectTerms: string[], regional = false): TrustVerdict {
+export function trustVerdict(source: { url: string; name?: string; isOwn?: boolean }, subjectTerms: string[], regional = false): TrustVerdict {
+  // An Own source is the owner's own site: trusted for its own articles (the backend still checks same-site per article).
+  if (source.isOwn) return "allowed";
   if (isBroadSite(source.url)) return "broad";
   if (regional) return "allowed";
   return isAboutSubject(source, subjectTerms) ? "allowed" : "broad";

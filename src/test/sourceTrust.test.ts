@@ -16,4 +16,9 @@ describe("trust everything guardrail", () => {
     expect(trustVerdict({ url: "https://sussexexpress.co.uk" }, ["Eastbourne"], true)).toBe("allowed");
     expect(trustVerdict({ url: "https://www.bbc.co.uk/news" }, ["Eastbourne"], true)).toBe("broad");
   });
+  it("trusts an Own source for its own site, even on a broad host or off-subject", () => {
+    expect(trustVerdict({ url: "https://www.bbc.co.uk/news", isOwn: true }, ["Eastbourne"], true)).toBe("allowed");
+    expect(trustVerdict({ url: "https://example-cars.com", name: "Car News", isOwn: true }, ["Pokémon"])).toBe("allowed");
+    expect(trustVerdict({ url: "https://example-cars.com", name: "Car News", isOwn: false }, ["Pokémon"])).toBe("broad");
+  });
 });

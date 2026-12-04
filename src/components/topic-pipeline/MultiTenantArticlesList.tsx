@@ -15,6 +15,8 @@ import { DeskBadge, DeskCard, MetaLine, PublishSplitButton, ShelfLabel, SpikeBut
 import { holdReasonTag } from "@/lib/holdReason";
 import { approveArticleLabels } from "@/lib/publishStory";
 import { WaitingStoryDrawer } from "./WaitingStoryDrawer";
+import { FEATURES } from "@/lib/featureFlags";
+import { toast } from "@/hooks/use-toast";
 
 interface MultiTenantArticlesListProps {
   articles: MultiTenantArticle[];
@@ -37,6 +39,8 @@ interface MultiTenantArticlesListProps {
   /** The feed's region, landmarks, keywords and organisations, highlighted in the drawer's article preview. */
   highlightTerms?: HighlightTerms | undefined;
   onApprove: (article: MultiTenantArticle, slideType?: 'feed' | 'short' | 'tabloid' | 'indepth' | 'extensive', tone?: 'formal' | 'conversational' | 'engaging' | 'satirical' | 'rhyming_couplet', writingStyle?: 'journalistic' | 'educational' | 'listicle' | 'story_driven', generateIllustration?: boolean) => void;
+  /** Own content: publish as written or summarised (flag on, Own articles only). */
+  onPublishOwn?: ((article: MultiTenantArticle, mode: 'as_written' | 'summarise') => Promise<void>) | undefined;
   onDelete: (articleId: string, articleTitle: string) => void;
   onDiscardAndSuppress?: (articleId: string, topicId: string, articleUrl: string, articleTitle: string) => void;
   onBulkDelete?: (articleIds: string[]) => void;
@@ -71,6 +75,7 @@ export default function MultiTenantArticlesList({
   onWritingStyleOverrideChange,
   highlightTerms,
   onApprove,
+  onPublishOwn,
   onDelete,
   onDiscardAndSuppress,
   onBulkDelete,
@@ -187,6 +192,12 @@ export default function MultiTenantArticlesList({
     const dupInfo = duplicateMap?.get(article.id);
     const happened = article.published_at || article.created_at;
     const holdTag = holdReasonTag({ heldReason: article.held_reason, qualityScore: article.content_quality_score, autopilotBar });
+    // Own guard: only Own articles (flag on) take the Own path; every other card is unchanged.
+    const isOwn = FEATURES.ownContent && !!article.own_mode && !!onPublishOwn;
+    const ownMain = article.own_mode === 'summarise' ? 'summarise' : 'as_written';
+    const runOwn = (mode: 'as_written' | 'summarise') => {
+      onPublishOwn?.(article, mode).catch(() => toast({ title: "Couldn't publish", description: "Try again.", variant: "destructive" }));
+    };
 
     return (
       <motion.div
@@ -205,12 +216,12 @@ export default function MultiTenantArticlesList({
         style={{ overflow: "hidden", willChange: "transform, opacity" }}
       >
         <DeskCard
-          className={dupInfo && !dupInfo.isDuplicateLeader ? "ml-4 border-l-4 border-l-muted-foreground/40" : undefined}
+          className={isOwn ? "bg-mint-soft/40" : dupInfo && !dupInfo.isDuplicateLeader ? "ml-4 border-l-4 border-l-muted-foreground/40" : undefined}
           title={article.title}
           thumbnailUrl={article.image_url}
           onOpen={() => setOpenArticleId(article.id)}
           keepActions={isProcessing}
-          badges={holdTag ? (
+          badges={isOwn ? <DeskBadge tone="own">Own</DeskBadge> : holdTag ? (
             <TooltipProvider>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -272,6 +283,16 @@ export default function MultiTenantArticlesList({
           actions={
             <>
               <SpikeButton onClick={() => onDelete(article.id, article.title)} disabled={isDeleting} />
+              {isOwn ? (
+              <PublishSplitButton
+                label="Publish"
+                withoutPictureLabel={ownMain === 'as_written' ? "Summarise instead" : "Publish as written"}
+                busy={isProcessing}
+                disabled={isDeleting}
+                onPublish={() => runOwn(ownMain)}
+                onPublishWithoutPicture={() => runOwn(ownMain === 'as_written' ? 'summarise' : 'as_written')}
+              />
+              ) : (
               <PublishSplitButton
                 label={approveLabels.main}
                 withoutPictureLabel={approveLabels.withoutPicture}
@@ -280,6 +301,7 @@ export default function MultiTenantArticlesList({
                 onPublish={() => publishArticle(article, slideType, toneOverride, writingStyleOverride)}
                 onPublishWithoutPicture={() => publishArticle(article, slideType, toneOverride, writingStyleOverride, false)}
               />
+              )}
             </>
           }
         />

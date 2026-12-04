@@ -306,6 +306,8 @@ Deno.serve(async (req) => {
         .select('id, shared_content_id, content_quality_score, topic_id, shared_article_content(title, body, url)')
         .eq('topic_id', topic_id)
         .eq('processing_status', 'new')
+        // Own guard: Own arrivals are only ever approved by a person (flag off = every row, as before).
+        .in('is_own', FEATURES.ownContent ? [false] : [false, true])
         .gte('content_quality_score', quality_threshold)
         .or(`held_at.is.null,held_at.lt.${heldRecheckBefore}`)
         .order('created_at', { ascending: false })

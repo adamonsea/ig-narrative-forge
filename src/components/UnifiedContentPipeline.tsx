@@ -91,6 +91,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
     duplicateMap,
     loadTopicContent: refreshContent,
     handleMultiTenantApprove,
+    handlePublishOwn,
     handleMultiTenantDelete,
     handleMultiTenantBulkDelete,
     handleMultiTenantCancelQueue,
@@ -666,6 +667,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
               onApprove={(article, slideType, tone, writingStyle, generateIllustration) =>
                 handleMultiTenantApprove(article, slideType, tone, writingStyle, generateIllustration)
               }
+              onPublishOwn={handlePublishOwn}
               onDelete={handleMultiTenantDelete}
               onBulkDelete={handleMultiTenantBulkDelete}
               onPromote={promoteTopicArticle}

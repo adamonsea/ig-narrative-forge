@@ -14,6 +14,6 @@ export function useTrustGuard(topicId: string | null | undefined) {
       return { terms, regional: data?.topic_type === "regional" };
     },
   });
-  return (source: { url: string; name?: string }): TrustVerdict =>
+  return (source: { url: string; name?: string; isOwn?: boolean }): TrustVerdict =>
     data ? trustVerdict(source, data.terms, data.regional) : "allowed";
 }

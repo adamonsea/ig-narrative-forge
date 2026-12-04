@@ -1,4 +1,5 @@
 import { createNewsSource } from "@/lib/feedSetup/newsSources";
+import { FEATURES } from '@/lib/featureFlags';
 import { definedOnly } from "@/lib/optionalProps";
 import { useState, useEffect } from 'react';
 import { AddSourceSheet, type NewNewsSource } from '@/components/sources/AddSourceSheet';
@@ -337,7 +338,9 @@ export const UnifiedSourceManager = ({
         const sourceIds = (basicData || []).map((ts: any) => ts.source_id);
         const { data: fullSources } = await supabase
           .from('content_sources')
-          .select('id, scraping_config, consecutive_failures, total_failures, last_failure_at, last_failure_reason, last_scraped_at, scrape_frequency_hours')
+          .select((FEATURES.ownContent
+            ? 'id, scraping_config, consecutive_failures, total_failures, last_failure_at, last_failure_reason, last_scraped_at, scrape_frequency_hours, is_own, own_mode'
+            : 'id, scraping_config, consecutive_failures, total_failures, last_failure_at, last_failure_reason, last_scraped_at, scrape_frequency_hours') as 'id, scraping_config, consecutive_failures, total_failures, last_failure_at, last_failure_reason, last_scraped_at, scrape_frequency_hours')
           .in('id', sourceIds);
         
         const sourcesMap = new Map(fullSources?.map(s => [s.id, s]) || []);
@@ -358,6 +361,7 @@ export const UnifiedSourceManager = ({
             scrape_frequency_hours: fullSource?.scrape_frequency_hours || null,
             last_scraped_at: fullSource?.last_scraped_at || null,
             scraping_config: fullSource?.scraping_config || {},  // ✅ Use scraping_config from content_sources
+            ...(FEATURES.ownContent ? { is_own: Boolean((fullSource as any)?.is_own), own_mode: (fullSource as any)?.own_mode ?? 'as_written' } : {}),
             consecutive_failures: fullSource?.consecutive_failures,
             total_failures: fullSource?.total_failures,
             last_failure_at: fullSource?.last_failure_at,
@@ -1791,7 +1795,9 @@ export const UnifiedSourceManager = ({
           onSave={(s, v) => handleUpdateSource(s.id, {
             feed_url: v.feed_url,
             scraping_config: { ...(s.scraping_config || {}), trust_content_relevance: v.trust, trusted_max_age_days: v.trustDays, lookout: v.lookout },
-          })}
+            // Own guard: only written when Own content is on; the Own address is the link the owner gave.
+            ...(FEATURES.ownContent && v.own !== undefined ? { is_own: v.own, own_mode: v.ownMode ?? 'as_written', own_path: v.own ? v.feed_url : null } : {}),
+          } as any)}
           onTest={(s) => handleTestSource(s as ContentSource)}
           onBackfill={(s, days) => handleBackfill(days, s.id)}
         />

@@ -72,6 +72,8 @@ Parked: audio briefings (already parked).
 - [x] New feed saves its news sources (finder retries, typed website kept, smoke check)
 - [ ] Pokémon Junior test feed still has no news sources — waiting on Adam to add them
 - [ ] auto-illustrate-stories fails on a missing stories.summary column (seen in logs)
+- [x] (4 Dec) Owned content MVP stage 1 built behind FEATURES.ownContent (plan: .lovable/plan/owned-content-mvp.md); tested on private feed zztest-own-mvp only. Not published.
+- [ ] Adam: signed-in check of Own switch (Sources), Own cards and Publish/Summarise (Desk) on zztest-own-mvp, then publish.
 - [ ] Fix double picture drawing/charging when two picture jobs run on the same story at once (waiting on Adam's go-ahead)
 - [x] Feed loading screen uses the feed's own logo size and type (correction)
 

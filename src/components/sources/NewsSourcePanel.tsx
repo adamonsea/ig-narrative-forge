@@ -12,6 +12,7 @@ import { SourceDots } from "./SourceDots";
 import { SourceIcon } from "./SourceCard";
 import { useTrustGuard } from "@/hooks/useTrustGuard";
 import { isLookout } from "@/lib/lookout";
+import { FEATURES } from "@/lib/featureFlags";
 import { Figure, BackfillFold, HealthLine, InfoTip, PanelSection } from "./SourcePanelParts";
 
 export interface NewsSourceView {
@@ -27,9 +28,11 @@ export interface NewsSourceView {
   stories_published_7d?: number | undefined;
   stories_published_total?: number | undefined;
   scraping_config?: any | undefined;
+  is_own?: boolean | undefined;
+  own_mode?: 'as_written' | 'summarise' | undefined;
 }
 
-export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDays: number; lookout: boolean }
+export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDays: number; lookout: boolean; own?: boolean | undefined; ownMode?: 'as_written' | 'summarise' | undefined }
 
 /** Everything about one news source, in the same right-hand panel the Desk uses for stories. */
 export function NewsSourcePanel({
@@ -44,21 +47,26 @@ export function NewsSourcePanel({
   const [trustDays, setTrustDays] = useState(1);
   const [lookout, setLookout] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [own, setOwn] = useState(false);
+  const [ownMode, setOwnMode] = useState<'as_written' | 'summarise'>('as_written');
   const trustCheck = useTrustGuard(topicId);
-  const broad = Boolean(source) && trustCheck({ url: source?.feed_url || source?.canonical_domain || "", name: source?.source_name ?? "" }) === "broad";
+  const broad = Boolean(source) && trustCheck({ url: source?.feed_url || source?.canonical_domain || "", name: source?.source_name ?? "", isOwn: FEATURES.ownContent && own }) === "broad";
 
   useEffect(() => {
     setUrl(source?.feed_url ?? "");
     setTrust(Boolean(source?.scraping_config?.trust_content_relevance));
     setTrustDays(Number(source?.scraping_config?.trusted_max_age_days) || 1);
     setLookout(isLookout(source?.scraping_config, source?.feed_url));
-  }, [source?.id, source?.feed_url, source?.scraping_config]);
+    setOwn(Boolean(source?.is_own));
+    setOwnMode(source?.own_mode === 'summarise' ? 'summarise' : 'as_written');
+  }, [source?.id, source?.feed_url, source?.scraping_config, source?.is_own, source?.own_mode]);
 
   const gathered7d = dots.reduce((a, b) => a + b, 0);
   const published7d = source?.stories_published_7d ?? 0;
   const changed = source && (url.trim() !== (source.feed_url ?? "") || trust !== Boolean(source.scraping_config?.trust_content_relevance)
     || lookout !== isLookout(source.scraping_config, source.feed_url)
-    || (trust && trustDays !== (Number(source.scraping_config?.trusted_max_age_days) || 1)));
+    || (trust && trustDays !== (Number(source.scraping_config?.trusted_max_age_days) || 1))
+    || (FEATURES.ownContent && (own !== Boolean(source.is_own) || (own && ownMode !== (source.own_mode ?? 'as_written')))));
   const archived = source?.is_active === false;
   const problem = source?.last_failure_reason || source?.last_error;
 
@@ -133,6 +141,24 @@ export function NewsSourcePanel({
                 <InfoTip label="About trust everything">Skips the relevance check. Keep the time window short.</InfoTip>
               </div>
               {broad && <p className="text-sm text-muted-foreground">Broad site — keyword filtering recommended</p>}
+              {FEATURES.ownContent && (
+                <>
+                  <div className="flex items-start gap-3">
+                    <Checkbox id="source-own" checked={own} onCheckedChange={(c) => setOwn(c === true)} className="mt-0.5" />
+                    <Label htmlFor="source-own" className="text-base font-normal leading-snug">Own</Label>
+                    <InfoTip label="About Own">Your own site. Only articles under this link come in, and you approve each one.</InfoTip>
+                  </div>
+                  {own && (
+                    <Select value={ownMode} onValueChange={(v) => setOwnMode(v === 'summarise' ? 'summarise' : 'as_written')}>
+                      <SelectTrigger aria-label="Own articles"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="as_written">Publish as written</SelectItem>
+                        <SelectItem value="summarise">Summarise</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                </>
+              )}
               <div className="flex items-start gap-3">
                 <Checkbox id="source-lookout" checked={lookout} onCheckedChange={(c) => setLookout(c === true)} className="mt-0.5" />
                 <Label htmlFor="source-lookout" className="text-base font-normal leading-snug">Lookout</Label>
@@ -149,7 +175,7 @@ export function NewsSourcePanel({
                 </Select>
               )}
               <Button variant="outline" disabled={!changed || !url.trim() || saving}
-                onClick={async () => { setSaving(true); try { await onSave({ feed_url: url.trim(), trust, trustDays, lookout }); } finally { setSaving(false); } }}>
+                onClick={async () => { setSaving(true); try { await onSave({ feed_url: url.trim(), trust, trustDays, lookout, ...(FEATURES.ownContent ? { own, ownMode } : {}) }); } finally { setSaving(false); } }}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Save changes
               </Button>
             </PanelSection>

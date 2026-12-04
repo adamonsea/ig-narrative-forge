@@ -1,6 +1,7 @@
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { automationGate } from '../_shared/allowance.ts';
+import { FEATURES } from '../_shared/parked-features.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 
 const corsHeaders = {
@@ -144,6 +145,17 @@ serve(async (req) => {
             : await supabase.from('articles').select('topic_id').eq('id', job.article_id).maybeSingle();
           if ((await automationGate(supabase, gt?.topic_id, 'rewrite')).skip) {
             console.log(`⏸️ Paused (billing): job ${job.id}`);
+            continue;
+          }
+        }
+        // Own guard: an Own article set to "Publish as written" never goes to the writer.
+        if (FEATURES.ownContent && job.topic_article_id) {
+          const { data: ownTa } = await supabase.from('topic_articles').select('is_own, own_mode').eq('id', job.topic_article_id).maybeSingle();
+          if (ownTa?.is_own && ownTa.own_mode === 'as_written') {
+            await supabase.from('content_generation_queue')
+              .update({ status: 'failed', error_message: 'Own article set to publish as written', completed_at: new Date().toISOString() })
+              .eq('id', job.id);
+            results.push({ jobId: job.id, success: false, skipped: 'own_as_written' });
             continue;
           }
         }

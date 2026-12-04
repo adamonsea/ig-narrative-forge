@@ -19,6 +19,7 @@ import { optimizeImageUrl, coverPixelWidth } from '@/lib/imageOptimization';
 import { isPublisherPhoto, photoCreditLabel } from '@/lib/photoCredit';
 import { AI_SUMMARY_TAG, aiSummaryLine } from '@/lib/howCuratrWorks';
 import { usePhotoCredit } from '@/hooks/usePhotoCredit';
+import { useOwnStory } from '@/hooks/useOwnStories';
 import { useDeviceOptimizations } from '@/lib/deviceUtils';
 import { HandSwipeHint } from '@/components/HandSwipeHint';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -165,6 +166,9 @@ export default function StoryCarousel({
   aiSummaryTag = false
 }: StoryCarouselProps) {
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
+  // Own guard: null for every non-Own story (and with the flag off), so those cards render exactly as before.
+  const own = useOwnStory(topicId, story.id);
+  const asWritten = own?.mode === 'as_written';
   const [showMoreLikeThis, setShowMoreLikeThis] = useState(false);
 
   // Show "More like this" immediately on first swipe, and trigger prefetch
@@ -768,6 +772,14 @@ export default function StoryCarousel({
           <div className="p-4">
             {/* Progress dots and source link */}
             <div className="flex flex-col items-center space-y-2 mb-4">
+              {own && (
+                <span
+                  className="text-sm font-semibold text-[color:var(--own-fg)] dark:text-[color:var(--own-fg-dark)]"
+                  style={{ '--own-fg': toCss(feedBrandPalette(brandColor).light.text), '--own-fg-dark': toCss(feedBrandPalette(brandColor).dark.text) } as React.CSSProperties}
+                >
+                  From {own.sourceName || story.publication_name || 'the publisher'}
+                </span>
+              )}
               
               {/* Enhanced source link */}
               {(() => {
@@ -807,7 +819,7 @@ export default function StoryCarousel({
                   const palette = feedBrandPalette(brandColor);
                   return (
                     <div className="flex flex-col items-center gap-1.5">
-                    <span className="text-xs text-muted-foreground">{aiSummaryLine()}</span>
+                    {!asWritten && <span className="text-xs text-muted-foreground">{aiSummaryLine()}</span>}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -821,7 +833,7 @@ export default function StoryCarousel({
                       className="inline-flex items-center gap-1.5 min-h-9 px-4 py-1.5 text-[13px] sm:text-sm font-semibold whitespace-nowrap rounded-full transition-opacity hover:opacity-90 cursor-pointer bg-[color:var(--pill-bg)] text-[color:var(--pill-fg)] dark:bg-[color:var(--pill-bg-dark)] dark:text-[color:var(--pill-fg-dark)]"
                     >
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                      Read the full story at {sourceName}
+                      {own ? 'Read the full piece' : <>Read the full story at {sourceName}</>}
                     </button>
                     </div>
                   );
@@ -847,7 +859,7 @@ export default function StoryCarousel({
                   </span>
                 );
               })()}
-              {aiSummaryTag && safeSlideIndex === 0 && <span className="text-xs text-muted-foreground">{AI_SUMMARY_TAG}</span>}
+              {aiSummaryTag && !asWritten && safeSlideIndex === 0 && <span className="text-xs text-muted-foreground">{AI_SUMMARY_TAG}</span>}
             </div>
 
             {/* Action buttons */}

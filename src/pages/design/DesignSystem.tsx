@@ -247,6 +247,7 @@ export default function DesignSystem() {
               <DeskBadge tone="pop">Rising</DeskBadge>
               <DeskBadge>Scheduled</DeskBadge>
               <DeskBadge tone="destructive">Failed</DeskBadge>
+              <DeskBadge tone="own">Own</DeskBadge>
             </div>
             <div className="grid gap-3 sm:grid-cols-4">
               {(["healthy", "quiet", "failing", "new"] as const).map((h) => (

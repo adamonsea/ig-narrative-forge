@@ -1,5 +1,6 @@
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
+import { FEATURES } from '../_shared/parked-features.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 
 const corsHeaders = {
@@ -50,6 +51,8 @@ serve(async (req) => {
       .from('topic_articles')
       .select('id, topic_id, shared_content_id, shared_article_content(title, url)')
       .eq('processing_status', 'new')
+      // Own guard: Own arrivals wait for their owner, never expire (flag off = every row, as before).
+      .in('is_own', FEATURES.ownContent ? [false] : [false, true])
       .lt('created_at', cutoff)
       .order('created_at', { ascending: true })
       .limit(MAX_ROWS);

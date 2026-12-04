@@ -6,6 +6,8 @@ import { articleBodyText } from './articleBody.ts'
 import { storyIsAboutPlace } from './placeCheck.ts'
 import { logApiUsage } from './allowance.ts'
 import { parseNearbyPlaces } from './news-values.ts'
+import { loadOwnSource, underOwnScope, isThinSnippet, pageLead, type OwnSource } from './ownContent.ts'
+import { fetchPublicHtml } from './safeUrl.ts'
 
 // UUID validation helper to prevent "invalid input syntax for type uuid" errors
 const isValidUUID = (str: string | undefined | null): boolean => {
@@ -57,8 +59,12 @@ export class MultiTenantDatabaseOperations {
   ): Promise<MultiTenantResult> {
     const now = new Date();
     
+    // Own source (flag on, same feed): only its own address, trusted for its own site. Null for every other source.
+    const own = await loadOwnSource(this.supabase, sourceId, topicId);
+    if (own) articles = await this.prepareOwnArticles(articles, own);
+
     // Check if this is a trusted source (bypass relevance checks)
-    const isTrustedSource = sourceConfig?.trust_content_relevance === true;
+    const isTrustedSource = own ? true : sourceConfig?.trust_content_relevance === true;
     const trustedMaxAge = sourceConfig?.trusted_max_age_days;
     
     // Override maxAgeDays if trusted source specifies tighter window
@@ -390,6 +396,23 @@ export class MultiTenantDatabaseOperations {
     console.log(`   ⚠️ Errors: ${result.errors.length}`)
     
     return result
+  }
+
+  /** Own sources: keep only links under the Own address; fill a missing picture or thin snippet from the page itself. */
+  private async prepareOwnArticles(articles: ArticleData[], own: OwnSource): Promise<ArticleData[]> {
+    const kept = articles.filter(a => underOwnScope(a.source_url, own))
+    console.log(`🏠 OWN SOURCE: ${kept.length}/${articles.length} articles under ${own.host}${own.path}`)
+    for (const a of kept) {
+      if (a.image_url && !isThinSnippet(a.body)) continue
+      try {
+        const lead = pageLead(await fetchPublicHtml(a.source_url))
+        if (!a.image_url && lead.image) a.image_url = new URL(lead.image, a.source_url).toString()
+        if (isThinSnippet(a.body) && lead.paragraph) a.body = [lead.paragraph, a.body || ''].filter(Boolean).join('\n\n')
+      } catch (e) {
+        console.log(`   ⚠️ Own page read failed (${a.source_url}): ${(e as Error).message}`)
+      }
+    }
+    return kept
   }
 
   /**

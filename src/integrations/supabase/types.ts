@@ -687,12 +687,15 @@ export type Database = {
           is_active: boolean | null
           is_blacklisted: boolean | null
           is_critical: boolean | null
+          is_own: boolean
           is_whitelisted: boolean | null
           last_failure_at: string | null
           last_failure_reason: string | null
           last_method_execution_ms: number | null
           last_scraped_at: string | null
           last_successful_method: string | null
+          own_mode: string
+          own_path: string | null
           quality_metrics: Json | null
           recommend_replacement: boolean | null
           region: string | null
@@ -723,12 +726,15 @@ export type Database = {
           is_active?: boolean | null
           is_blacklisted?: boolean | null
           is_critical?: boolean | null
+          is_own?: boolean
           is_whitelisted?: boolean | null
           last_failure_at?: string | null
           last_failure_reason?: string | null
           last_method_execution_ms?: number | null
           last_scraped_at?: string | null
           last_successful_method?: string | null
+          own_mode?: string
+          own_path?: string | null
           quality_metrics?: Json | null
           recommend_replacement?: boolean | null
           region?: string | null
@@ -758,12 +764,15 @@ export type Database = {
           is_active?: boolean | null
           is_blacklisted?: boolean | null
           is_critical?: boolean | null
+          is_own?: boolean
           is_whitelisted?: boolean | null
           last_failure_at?: string | null
           last_failure_reason?: string | null
           last_method_execution_ms?: number | null
           last_scraped_at?: string | null
           last_successful_method?: string | null
+          own_mode?: string
+          own_path?: string | null
           quality_metrics?: Json | null
           recommend_replacement?: boolean | null
           region?: string | null
@@ -4161,11 +4170,13 @@ export type Database = {
           is_auto_gathered: boolean | null
           is_auto_illustrated: boolean | null
           is_auto_simplified: boolean | null
+          is_own: boolean
           is_parliamentary: boolean | null
           is_published: boolean
           last_quality_check: string | null
           mp_name: string | null
           mp_party: string | null
+          own_mode: string | null
           pinned_at: string | null
           pinned_until: string | null
           publication_name: string | null
@@ -4214,11 +4225,13 @@ export type Database = {
           is_auto_gathered?: boolean | null
           is_auto_illustrated?: boolean | null
           is_auto_simplified?: boolean | null
+          is_own?: boolean
           is_parliamentary?: boolean | null
           is_published?: boolean
           last_quality_check?: string | null
           mp_name?: string | null
           mp_party?: string | null
+          own_mode?: string | null
           pinned_at?: string | null
           pinned_until?: string | null
           publication_name?: string | null
@@ -4266,11 +4279,13 @@ export type Database = {
           is_auto_gathered?: boolean | null
           is_auto_illustrated?: boolean | null
           is_auto_simplified?: boolean | null
+          is_own?: boolean
           is_parliamentary?: boolean | null
           is_published?: boolean
           last_quality_check?: string | null
           mp_name?: string | null
           mp_party?: string | null
+          own_mode?: string | null
           pinned_at?: string | null
           pinned_until?: string | null
           publication_name?: string | null
@@ -4956,9 +4971,11 @@ export type Database = {
           held_reason: string | null
           id: string
           import_metadata: Json | null
+          is_own: boolean
           is_snippet: boolean | null
           keyword_matches: string[] | null
           originality_confidence: number | null
+          own_mode: string | null
           place_tier: string | null
           processing_status: string
           regional_relevance_score: number | null
@@ -4976,9 +4993,11 @@ export type Database = {
           held_reason?: string | null
           id?: string
           import_metadata?: Json | null
+          is_own?: boolean
           is_snippet?: boolean | null
           keyword_matches?: string[] | null
           originality_confidence?: number | null
+          own_mode?: string | null
           place_tier?: string | null
           processing_status?: string
           regional_relevance_score?: number | null
@@ -4995,9 +5014,11 @@ export type Database = {
           held_reason?: string | null
           id?: string
           import_metadata?: Json | null
+          is_own?: boolean
           is_snippet?: boolean | null
           keyword_matches?: string[] | null
           originality_confidence?: number | null
+          own_mode?: string | null
           place_tier?: string | null
           processing_status?: string
           regional_relevance_score?: number | null
@@ -8038,6 +8059,14 @@ export type Database = {
           readers_today: number
         }[]
       }
+      get_topic_own_stories: {
+        Args: { p_topic_id: string }
+        Returns: {
+          own_mode: string
+          source_name: string
+          story_id: string
+        }[]
+      }
       get_topic_pin: {
         Args: { p_topic_id: string }
         Returns: {
@@ -8369,6 +8398,10 @@ export type Database = {
       populate_topic_sources_from_existing: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      publish_own_as_written: {
+        Args: { p_topic_article_id: string }
+        Returns: string
       }
       queue_multi_tenant_article:
         | {

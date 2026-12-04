@@ -3,7 +3,7 @@
 DO $test$
 DECLARE
   owner_a uuid; owner_b uuid; feed_a uuid; feed_b uuid; src_a uuid; src_b uuid;
-  n integer; passed integer := 0; v jsonb;
+  n integer; passed integer := 0; v jsonb; sc_b uuid; ta_b uuid; ta_cross uuid; own_flag boolean;
 BEGIN
   SELECT jsonb_agg(id ORDER BY id) INTO v FROM (
     SELECT DISTINCT t.created_by id FROM public.topics t
@@ -25,6 +25,21 @@ BEGIN
     VALUES ('zztest shared', 'https://zztest.example/news', 'zztest.example', feed_b, 'Zztest Town') RETURNING id INTO src_b;
   INSERT INTO public.topic_newsletter_signups(topic_id, email, is_active)
     VALUES (feed_b, 'zztest-subscriber@curatr.invalid', true);
+  -- Own content: B's Own source and one Own arrival on B's feed.
+  UPDATE public.content_sources SET is_own = true, own_mode = 'as_written', own_path = 'https://zztest.example/news/' WHERE id = src_b;
+  INSERT INTO public.shared_article_content(url, normalized_url, title, body, source_domain)
+    VALUES ('https://zztest.example/news/zz-' || left(gen_random_uuid()::text, 8), 'zztest-own', 'zztest own piece', 'zztest body', 'zztest.example')
+    RETURNING id INTO sc_b;
+  INSERT INTO public.topic_articles(shared_content_id, topic_id, source_id, processing_status)
+    VALUES (sc_b, feed_b, src_b, 'new') RETURNING id INTO ta_b;
+  -- B's Own source never marks an arrival on another feed as Own.
+  INSERT INTO public.topic_articles(shared_content_id, topic_id, source_id, processing_status)
+    VALUES (sc_b, feed_a, src_b, 'new') RETURNING id INTO ta_cross;
+  SELECT is_own INTO own_flag FROM public.topic_articles WHERE id = ta_cross;
+  IF own_flag THEN RAISE EXCEPTION 'Own marker crossed to another feed'; END IF; passed := passed + 1;
+  DELETE FROM public.topic_articles WHERE id = ta_cross;
+  SELECT is_own INTO own_flag FROM public.topic_articles WHERE id = ta_b;
+  IF NOT own_flag THEN RAISE EXCEPTION 'Own arrival not marked on its own feed'; END IF; passed := passed + 1;
 
   -- Act as owner A, through row-level security.
   PERFORM set_config('request.jwt.claim.sub', owner_a::text, true);
@@ -66,6 +81,16 @@ BEGIN
     RAISE EXCEPTION 'Signed-in user can call deduct_user_credits';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
   IF public.get_topic_readership(feed_b) IS NOT NULL THEN RAISE EXCEPTION 'A can read B''s Readership'; END IF; passed := passed + 1;
+  UPDATE public.content_sources SET is_own = false WHERE id = src_b; GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'A can change B''s Own switch'; END IF; passed := passed + 1;
+  UPDATE public.topic_articles SET own_mode = 'summarise' WHERE id = ta_b; GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'A can change B''s Own article'; END IF; passed := passed + 1;
+  BEGIN
+    PERFORM public.publish_own_as_written(ta_b);
+    RAISE EXCEPTION 'A can publish B''s Own article';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  SELECT count(*) INTO n FROM public.get_topic_own_stories(feed_b);
+  IF n <> 0 THEN RAISE EXCEPTION 'A can list B''s Own stories'; END IF; passed := passed + 1;
   -- Guard helpers are revoked from app roles; check them with A's claims as the database owner.
   EXECUTE 'RESET ROLE';
   IF NOT public.can_manage_topic(feed_a) THEN RAISE EXCEPTION 'Owner A cannot manage own feed'; END IF; passed := passed + 1;

@@ -24,6 +24,8 @@ export const FEATURES = {
   audioBriefings: false,
   /** Rule-based filter that leaves out adult, violent and gambling stories. */
   familySafe: false,
+  /** Own content stage 1: Own switch on sources, publish as written, Own labels. Off = every source gathers as normal news. */
+  ownContent: true,
 } as const;
 
 export type ParkedFeature = keyof typeof FEATURES;

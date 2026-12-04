@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { FEATURES } from '@/lib/featureFlags';
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useMultiTenantActions } from "@/hooks/useMultiTenantActions";
@@ -36,6 +37,8 @@ export interface MultiTenantArticle {
   article_type?: 'legacy' | 'multi_tenant' | undefined;
   /** Why Autopilot left it for the owner (written by auto-simplify-queue). */
   held_reason?: string | null | undefined;
+  /** Own content: set only for articles from the owner's own source ('as_written' | 'summarise'). */
+  own_mode?: 'as_written' | 'summarise' | null | undefined;
 }
 
 /** Hold reasons for a page of gathered articles (owner-scoped by RLS); empty on failure. */
@@ -44,6 +47,15 @@ async function fetchHeldReasons(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return map;
   const { data } = await supabase.from('topic_articles').select('id, held_reason').in('id', ids).not('held_reason', 'is', null);
   for (const row of data || []) if (row.held_reason) map.set(row.id, row.held_reason);
+  return map;
+}
+
+/** Own articles on this page and their mode (flag off or none: empty, no request). */
+async function fetchOwnModes(ids: string[]): Promise<Map<string, 'as_written' | 'summarise'>> {
+  const map = new Map<string, 'as_written' | 'summarise'>();
+  if (!FEATURES.ownContent || ids.length === 0) return map;
+  const { data } = await (supabase.from('topic_articles') as any).select('id, own_mode').in('id', ids).eq('is_own', true);
+  for (const row of (data || []) as { id: string; own_mode: string | null }[]) map.set(row.id, row.own_mode === 'summarise' ? 'summarise' : 'as_written');
   return map;
 }
 
@@ -443,7 +455,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
       const storyIds = sortedStories.slice(0, SLIDE_PREFETCH_LIMIT).map((story: any) => story.id);
 
       // ---- Round 2: lookups that need round 1's ids, in parallel ----
-      const [publishedForPageResult, heldReasons, mentionsResult] = await Promise.all([
+      const [publishedForPageResult, heldReasons, mentionsResult, ownModes] = await Promise.all([
         // Articles on this page that already became a published/ready story
         newArticleIds.length > 0
           ? supabase
@@ -460,6 +472,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
               .select('story_id, mp_name, constituency')
               .in('story_id', storyIds)
           : Promise.resolve({ data: [] as { story_id: string; mp_name: string; constituency: string }[], error: null }),
+        fetchOwnModes(newArticleIds),
       ]);
       if (!isCurrent()) return;
 
@@ -507,6 +520,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
             is_snippet: isSnippet,
             article_type: 'multi_tenant' as const,
             held_reason: heldReasons.get(item.id) ?? null,
+            own_mode: ownModes.get(item.id) ?? null,
           };
         });
 
@@ -946,6 +960,27 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
     await cancelMultiTenantQueueItem(queueId);
     scheduleRefresh();
   }, [cancelMultiTenantQueueItem, scheduleRefresh]);
+
+  /** Own articles: "as written" publishes the owner's own words with no writer; "summarise" uses the normal writer, no new picture. */
+  const handlePublishOwn = useCallback(async (article: MultiTenantArticle, mode: 'as_written' | 'summarise') => {
+    if (mode === 'summarise') {
+      if (article.own_mode !== 'summarise') {
+        const { error } = await supabase.from('topic_articles').update({ own_mode: 'summarise' }).eq('id', article.id);
+        if (error) throw error;
+      }
+      return handleMultiTenantApprove({ ...article, own_mode: 'summarise' }, 'feed', undefined, undefined, false);
+    }
+    tombstone(removedArticlesRef.current, article.id);
+    setArticles(prev => prev.filter(a => a.id !== article.id));
+    const { error } = await supabase.rpc('publish_own_as_written' as any, { p_topic_article_id: article.id } as any);
+    if (error) {
+      untombstone(removedArticlesRef.current, article.id);
+      setArticles(prev => (prev.some(a => a.id === article.id) ? prev : [article, ...prev]));
+      scheduleRefresh(0);
+      throw error;
+    }
+    scheduleRefresh();
+  }, [handleMultiTenantApprove, scheduleRefresh]);
 
   const handleMultiTenantApproveStory = useCallback(async (storyId: string) => {
     // The story survives approval (its status changes), so patch it locally
@@ -1404,9 +1439,8 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
         return;
       }
       
-      const heldReasons = await fetchHeldReasons(
-        (result.data || []).filter((item: any) => item.processing_status === 'new').map((item: any) => item.id)
-      );
+      const newIds = (result.data || []).filter((item: any) => item.processing_status === 'new').map((item: any) => item.id);
+      const [heldReasons, ownModes] = await Promise.all([fetchHeldReasons(newIds), fetchOwnModes(newIds)]);
       // Process and append new articles
       const newArticles = (result.data || [])
         .filter((item: any) => item.processing_status === 'new')
@@ -1438,6 +1472,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
           is_snippet: (item.word_count || 0) > 0 && (item.word_count || 0) < 150,
           article_type: 'multi_tenant' as const,
           held_reason: heldReasons.get(item.id) ?? null,
+          own_mode: ownModes.get(item.id) ?? null,
         }));
       
       // Deduplicate against existing articles
@@ -1606,6 +1641,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
     
     // Multi-tenant actions
     handleMultiTenantApprove,
+    handlePublishOwn,
     handleMultiTenantDelete,
     handleMultiTenantBulkDelete,
     handleMultiTenantCancelQueue,

@@ -4,6 +4,7 @@ import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { storySimilarity, PUBLISH_DUPLICATE_THRESHOLD } from '../_shared/story-similarity.ts';
 import { pickDueReleases } from '../_shared/dripSchedule.ts';
+import { FEATURES } from '../_shared/parked-features.ts';
 import { needsPublishIllustration, PUBLISH_ILLUSTRATION_MODEL } from '../_shared/illustration-gate.ts';
 
 const corsHeaders = {
@@ -55,7 +56,8 @@ serve(async (req) => {
         topic_article_id,
         scheduled_publish_at,
         duplicate_of_story_id,
-        duplicate_similarity
+        duplicate_similarity,
+        is_own
       `)
       .eq('status', 'ready');
 
@@ -194,7 +196,8 @@ serve(async (req) => {
 
       // DUPLICATE CHECK: hold near-identical retellings of an event already live.
       // Stories already reviewed once (duplicate_of_story_id set) skip this check.
-      if (topicId && !story.duplicate_of_story_id) {
+      // Own guard: the owner's own piece is never held as a repeat of a news story.
+      if (topicId && !story.duplicate_of_story_id && !(FEATURES.ownContent && story.is_own)) {
         const recentTitles = recentTitlesByTopic.get(topicId) || [];
         let match: { id: string | null; title: string; score: number } | null = null;
         for (const recent of recentTitles) {
