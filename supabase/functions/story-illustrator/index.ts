@@ -2,7 +2,7 @@ import { pictureBrief, sceneDirection, compositionRule } from '../_shared/pictur
 import { userOwnsTopic } from '../_shared/auth.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
-import { topicOwner, isBillingEnforced, meterUsage } from '../_shared/allowance.ts'
+import { topicOwner, isBillingEnforced, meterUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts'
 const AUTO_PICTURE_CREDITS = 1
 /** gpt-image-2 per-1M-token rates (text in $5, image in $8, image out $30). */
 function imageTokenCostUsd(textIn: number, imageIn: number, out: number) {
@@ -732,7 +732,13 @@ serve(async (req) => {
         systemCharge = acct?.billing_exempt !== true
       }
     }
-    if ((!isServiceRole && !isSuperAdmin) || systemCharge) {
+    // Agency feeds pay from the agency ledger (meterUsage), never from a person's credits.
+    const agencyState = await agencyFeedState(supabase, topicId)
+    if (agencyState.agency && agencyState.pause) {
+      return new Response(JSON.stringify({ error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused', paused: agencyState.pause }),
+        { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+    }
+    if (!agencyState.agency && ((!isServiceRole && !isSuperAdmin) || systemCharge)) {
       reservationKey = `image:${storyId}:${claimId}`
       reservedUserId = payerId!
       const { data: result, error: creditError } = await supabase.rpc('reserve_user_credits', {

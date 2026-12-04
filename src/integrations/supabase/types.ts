@@ -63,6 +63,334 @@ export type Database = {
           },
         ]
       }
+      agencies: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currency: string
+          hold_message: string | null
+          id: string
+          is_test: boolean
+          name: string
+          pot_balance: number
+          status: string
+          stripe_customer_id: string | null
+          stripe_subscription_id: string | null
+          sub_period_end: string | null
+          sub_period_start: string | null
+          sub_quantity: number | null
+          sub_status: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currency: string
+          hold_message?: string | null
+          id?: string
+          is_test?: boolean
+          name: string
+          pot_balance?: number
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          sub_period_end?: string | null
+          sub_period_start?: string | null
+          sub_quantity?: number | null
+          sub_status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          hold_message?: string | null
+          id?: string
+          is_test?: boolean
+          name?: string
+          pot_balance?: number
+          status?: string
+          stripe_customer_id?: string | null
+          stripe_subscription_id?: string | null
+          sub_period_end?: string | null
+          sub_period_start?: string | null
+          sub_quantity?: number | null
+          sub_status?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      agency_alerts: {
+        Row: {
+          agency_id: string
+          created_at: string
+          emailed_at: string | null
+          id: string
+          level: string
+          message: string | null
+          period: string
+          topic_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agency_id: string
+          created_at?: string
+          emailed_at?: string | null
+          id?: string
+          level: string
+          message?: string | null
+          period: string
+          topic_id?: string | null
+        }
+        Update: {
+          agency_id?: string
+          created_at?: string
+          emailed_at?: string | null
+          id?: string
+          level?: string
+          message?: string | null
+          period?: string
+          topic_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_alerts_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_feeds: {
+        Row: {
+          agency_id: string
+          allocation_balance: number
+          allowance_balance: number
+          allowance_period: string | null
+          client_name: string | null
+          created_at: string
+          topic_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          agency_id: string
+          allocation_balance?: number
+          allowance_balance?: number
+          allowance_period?: string | null
+          client_name?: string | null
+          created_at?: string
+          topic_id: string
+        }
+        Update: {
+          agency_id?: string
+          allocation_balance?: number
+          allowance_balance?: number
+          allowance_period?: string | null
+          client_name?: string | null
+          created_at?: string
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_feeds_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agency_feeds_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "agency_feeds_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_invites: {
+        Row: {
+          accepted_at: string | null
+          agency_id: string
+          created_at: string
+          email: string
+          id: string
+          invited_by: string | null
+          role: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          agency_id: string
+          created_at?: string
+          email: string
+          id?: string
+          invited_by?: string | null
+          role?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          agency_id?: string
+          created_at?: string
+          email?: string
+          id?: string
+          invited_by?: string | null
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_invites_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_ledger: {
+        Row: {
+          actor_id: string | null
+          agency_id: string
+          allowance_after: number | null
+          amount_paid: number | null
+          created_at: string
+          credits: number
+          currency: string | null
+          feed_after: number | null
+          id: string
+          invoice_ref: string | null
+          kind: string
+          note: string | null
+          pot_after: number | null
+          ref_id: string | null
+          source: string | null
+          spend_kind: string | null
+          stripe_ref: string | null
+          topic_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          agency_id: string
+          allowance_after?: number | null
+          amount_paid?: number | null
+          created_at?: string
+          credits: number
+          currency?: string | null
+          feed_after?: number | null
+          id?: string
+          invoice_ref?: string | null
+          kind: string
+          note?: string | null
+          pot_after?: number | null
+          ref_id?: string | null
+          source?: string | null
+          spend_kind?: string | null
+          stripe_ref?: string | null
+          topic_id?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          agency_id?: string
+          allowance_after?: number | null
+          amount_paid?: number | null
+          created_at?: string
+          credits?: number
+          currency?: string | null
+          feed_after?: number | null
+          id?: string
+          invoice_ref?: string | null
+          kind?: string
+          note?: string | null
+          pot_after?: number | null
+          ref_id?: string | null
+          source?: string | null
+          spend_kind?: string | null
+          stripe_ref?: string | null
+          topic_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_ledger_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_members: {
+        Row: {
+          added_by: string | null
+          agency_id: string
+          created_at: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_by?: string | null
+          agency_id: string
+          created_at?: string
+          role?: string
+          user_id: string
+        }
+        Update: {
+          added_by?: string | null
+          agency_id?: string
+          created_at?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agency_members_agency_id_fkey"
+            columns: ["agency_id"]
+            isOneToOne: false
+            referencedRelation: "agencies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agency_overheads: {
+        Row: {
+          curatr_share_pct: number
+          currency: string
+          id: string
+          monthly_cost: number
+          notes: string | null
+          service: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          curatr_share_pct?: number
+          currency?: string
+          id?: string
+          monthly_cost?: number
+          notes?: string | null
+          service: string
+          updated_at?: string
+        }
+        Update: {
+          curatr_share_pct?: number
+          currency?: string
+          id?: string
+          monthly_cost?: number
+          notes?: string | null
+          service?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       api_usage: {
         Row: {
           cost_usd: number | null
@@ -6900,6 +7228,27 @@ export type Database = {
       }
     }
     Functions: {
+      _agency_alert: {
+        Args: {
+          p_agency: string
+          p_level: string
+          p_message: string
+          p_period: string
+          p_topic: string
+        }
+        Returns: undefined
+      }
+      _agency_log: {
+        Args: {
+          p_agency: string
+          p_credits: number
+          p_extra?: Json
+          p_kind: string
+          p_ref: string
+          p_topic: string
+        }
+        Returns: undefined
+      }
       _impl_ab_test_stats: {
         Args: { p_days?: number; p_test_name: string }
         Returns: {
@@ -7168,6 +7517,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_agencies_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_feed_health: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -7187,6 +7540,148 @@ export type Database = {
           name: string
           page_loads: number
           tab_readers: number
+          topic_id: string
+        }[]
+      }
+      admin_save_overhead: {
+        Args: {
+          p_cost: number
+          p_currency: string
+          p_id: string
+          p_notes: string
+          p_service: string
+          p_share: number
+        }
+        Returns: string
+      }
+      agencies_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
+      agency_allocate: {
+        Args: {
+          p_agency: string
+          p_credits: number
+          p_from_topic: string
+          p_to_topic: string
+        }
+        Returns: Json
+      }
+      agency_attach_feed: {
+        Args: { p_agency: string; p_client_name?: string; p_topic: string }
+        Returns: Json
+      }
+      agency_cancel_invite: { Args: { p_invite: string }; Returns: Json }
+      agency_claim_invites: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      agency_create: {
+        Args: {
+          p_admin_email: string
+          p_currency: string
+          p_is_test?: boolean
+          p_name: string
+        }
+        Returns: string
+      }
+      agency_credit_topup: {
+        Args: {
+          p_agency: string
+          p_amount_paid?: number
+          p_credits: number
+          p_currency?: string
+          p_invoice_ref?: string
+          p_note?: string
+          p_ref: string
+          p_source: string
+          p_stripe_ref?: string
+        }
+        Returns: Json
+      }
+      agency_detach_feed: { Args: { p_topic: string }; Returns: Json }
+      agency_feed_pause_reason: { Args: { p_topic: string }; Returns: string }
+      agency_feed_status: { Args: { p_topic: string }; Returns: Json }
+      agency_grant_allowance: {
+        Args: { p_agency: string; p_credits?: number; p_period: string }
+        Returns: number
+      }
+      agency_invite: {
+        Args: { p_agency: string; p_email: string; p_role?: string }
+        Returns: Json
+      }
+      agency_ledger_page: {
+        Args: { p_agency: string; p_limit?: number }
+        Returns: {
+          actor_id: string | null
+          agency_id: string
+          allowance_after: number | null
+          amount_paid: number | null
+          created_at: string
+          credits: number
+          currency: string | null
+          feed_after: number | null
+          id: string
+          invoice_ref: string | null
+          kind: string
+          note: string | null
+          pot_after: number | null
+          ref_id: string | null
+          source: string | null
+          spend_kind: string | null
+          stripe_ref: string | null
+          topic_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "agency_ledger"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      agency_overview: { Args: { p_agency: string }; Returns: Json }
+      agency_remove_member: {
+        Args: { p_agency: string; p_user: string }
+        Returns: Json
+      }
+      agency_reverse_topup: {
+        Args: {
+          p_agency: string
+          p_credits: number
+          p_note?: string
+          p_ref: string
+        }
+        Returns: Json
+      }
+      agency_set_billing: {
+        Args: {
+          p_agency: string
+          p_customer: string
+          p_end: string
+          p_quantity: number
+          p_start: string
+          p_status: string
+          p_subscription: string
+        }
+        Returns: undefined
+      }
+      agency_set_hold: {
+        Args: { p_agency: string; p_hold: boolean; p_message?: string }
+        Returns: Json
+      }
+      agency_spend: {
+        Args: {
+          p_credits: number
+          p_kind?: string
+          p_ref: string
+          p_topic: string
+        }
+        Returns: Json
+      }
+      agency_spend_report: {
+        Args: { p_agency: string; p_month: string }
+        Returns: {
+          client_name: string
+          credits: number
+          feed_name: string
+          spend_kind: string
           topic_id: string
         }[]
       }
@@ -8309,6 +8804,11 @@ export type Database = {
         Args: { link_code: string }
         Returns: undefined
       }
+      is_agency_feed_member: { Args: { p_topic: string }; Returns: boolean }
+      is_agency_member: {
+        Args: { p_admin_only?: boolean; p_agency: string }
+        Returns: boolean
+      }
       is_feature_enabled: { Args: { flag_name: string }; Returns: boolean }
       is_internal_or_admin: {
         Args: Record<PropertyKey, never>
@@ -8392,6 +8892,14 @@ export type Database = {
       migrate_articles_to_multi_tenant: {
         Args: { p_limit?: number }
         Returns: Json
+      }
+      my_agencies: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          agency_id: string
+          name: string
+          role: string
+        }[]
       }
       normalize_url: { Args: { input_url: string }; Returns: string }
       normalize_url_enhanced: { Args: { input_url: string }; Returns: string }

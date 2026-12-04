@@ -2,6 +2,7 @@
 import Stripe from 'https://esm.sh/stripe@14.21.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getUser } from '../_shared/auth.ts';
+import { handleAgencyBilling, isAgencyAction } from '../_shared/agencyBilling.ts';
 import { planById, priceIdFor, TOP_UP_CREDITS, TOP_UP_PRICE_ID, type BillingInterval } from '../_shared/plans.ts';
 
 const corsHeaders = {
@@ -17,6 +18,10 @@ const json = (body: unknown, status = 200) =>
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
+
+  // Agency accounts: card packs, per-feed subscription and portal live in the shared agency module.
+  const peek = await req.clone().json().catch(() => ({}));
+  if (isAgencyAction(peek?.action)) return handleAgencyBilling(req, peek);
 
   try {
     const user = await getUser(req);

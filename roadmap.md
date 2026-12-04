@@ -102,3 +102,12 @@ Parked: audio briefings (already parked).
 
 ## Later: owner sources
 - [ ] Owner sources (claimed or verified): let a feed's own blog, press releases or original reporting run longer (In-depth/Extended) and carry its own closing call to action. Guide with nudges and where settings sit, not hard locks. Not building yet.
+
+## Agency accounts (4 Dec)
+- [x] Data, guarded credit RPCs, ledger, alerts, overheads; staff manager access; staff-created feeds auto-join.
+- [x] Spend from included credits then allocation; pauses in gates and paid manual actions; Desk banner.
+- [x] Per-feed subscription (£49 / 649 kr, quantity follows feeds), 1,000 included credits per paid period, packs from one config; hourly sweep (Stripe test mode).
+- [x] Admin /admin/agencies (top-up, hold, attach, overheads, margin line) and /agency (buy, move, team, record, monthly export).
+- [ ] Adam: signed-in check of /admin/agencies and /agency (no sandbox sign-in on this project).
+- [ ] Card pack purchase end-to-end in Stripe test Checkout (Checkout page could not be driven from the sandbox).
+- [ ] Later: self sign-up, auto top-up, volume discounts, VAT (accountant).

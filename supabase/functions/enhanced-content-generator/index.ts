@@ -1,6 +1,6 @@
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { headlinePlaceEditRule, headlinePlaceRule } from './headlinePlace.ts';
-import { topicOwner, meterUsage, logApiUsage } from '../_shared/allowance.ts';
+import { topicOwner, meterUsage, logApiUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts';
 import { topicIdForStory } from '../_shared/auth.ts';
 import { isLiveStory } from '../_shared/illustration-gate.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
@@ -1142,6 +1142,14 @@ Return in JSON format:
       generateIllustration = true
     } = await req.json();
 { const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { articleId: topicArticleId || articleId }); if (_deny) return _deny; }
+    if (topicArticleId) {
+      const _svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const { data: _ta } = await _svc.from('topic_articles').select('topic_id').eq('id', topicArticleId).maybeSingle();
+      const _agency = await agencyFeedState(_svc, _ta?.topic_id);
+      if (_agency.agency && _agency.pause) {
+        return new Response(JSON.stringify({ error: AGENCY_PAUSE_MESSAGES[_agency.pause] ?? 'Paused', paused: _agency.pause }), { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+    }
     
     // Log multi-tenant context
     const isMultiTenant = !!(topicArticleId || sharedContentId);

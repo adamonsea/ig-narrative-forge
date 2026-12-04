@@ -1,7 +1,7 @@
 // Event group pictures (Illustration module): one picture per Featured event group,
 // made once in the feed's own style or uploaded by the owner, then saved on the group.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-import { meterUsage } from '../_shared/allowance.ts'
+import { meterUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
 import { buildIllustrativePrompt, buildPhotographicPrompt, customStyleBrief, extractSubjectMatter } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
@@ -109,6 +109,8 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       landmarks: Array.isArray(t?.landmarks) ? t.landmarks.filter((l: unknown): l is string => typeof l === 'string') : [], descriptions: descs })
     console.log('group art scene', c.name, scene.landmark ?? 'local streets')
     const payer = t?.created_by ?? null
+    const agencyState = await agencyFeedState(service, c.topic_id)
+    if (agencyState.agency && agencyState.pause) return json({ error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused' }, 402, cors)
     const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits: GROUP_ART_CREDITS, refId: c.id, chargeUser: true })
     if (meter.charge && payer) {
       const { data: d } = await service.rpc('deduct_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Event group picture: ${c.name}` })

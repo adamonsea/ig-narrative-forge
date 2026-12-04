@@ -1,4 +1,5 @@
 import { opt } from "@/lib/optionalProps";
+import { AgencyFeedBanner } from '@/components/agency/AgencyFeedBanner';
 import { DeskHealthNotice } from '@/components/health/DeskHealthNotice';
 import { DeskBillingNotice } from '@/components/billing/DeskBillingNotice';
 import { settingsPath } from '@/lib/settingsSections';
@@ -537,6 +538,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
 
   return (
     <div className="space-y-4">
+      <AgencyFeedBanner topicId={selectedTopicId || propTopicId} />
       {/* Quiet inline load-error banner with retry — replaces the old per-refresh error toasts */}
       {loadError && (
         <InlineError message={loadError} actionLabel="Retry" onAction={() => refreshContent()} />

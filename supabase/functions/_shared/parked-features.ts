@@ -26,6 +26,8 @@ export const FEATURES = {
   familySafe: false,
   /** Own content stage 1: Own switch on sources, publish as written, Own labels. Off = every source gathers as normal news. */
   ownContent: true,
+  /** Agency accounts: agency credit pots, per-feed subscription and included credits, pauses. Off = no agency screens; agency feeds bill as normal feeds (also switch off the `agencies` feature_flags row). */
+  agencies: true,
 } as const;
 
 export type ParkedFeature = keyof typeof FEATURES;

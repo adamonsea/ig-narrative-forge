@@ -106,6 +106,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (eventName === 'SIGNED_OUT' || (lastUid !== undefined && lastUid !== nextUid)) clearDeskSnapshots();
         lastUid = nextUid;
 
+        // Agency invites link only to a confirmed email, on sign-in.
+        if (session?.user && (eventName === 'SIGNED_IN' || eventName === 'INITIAL_SESSION')) {
+          setTimeout(() => { void (supabase.rpc as any)('agency_claim_invites').then(() => undefined, () => undefined); }, 0);
+        }
+
         // Update state synchronously
         setSession(session);
         setUser(session?.user ?? null);

@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AgencyRouteImport } from './routes/agency'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as DiscoverRouteImport } from './routes/discover'
@@ -26,6 +27,7 @@ import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as VerifySubscriptionRouteImport } from './routes/verify-subscription'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as AdminAgenciesRouteImport } from './routes/admin/agencies'
 import { Route as AdminAiCostsRouteImport } from './routes/admin/ai-costs'
 import { Route as ApiPictureSourceRouteImport } from './routes/api/picture-source'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
@@ -71,6 +73,11 @@ import { Route as FeedTopicSlugStoryStoryIdRouteImport } from './routes/feed/top
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgencyRoute = AgencyRouteImport.update({
+  id: '/agency',
+  path: '/agency',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -152,6 +159,11 @@ const Char91DotwellKnownChar93OauthProtectedResourceRoute =
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAgenciesRoute = AdminAgenciesRouteImport.update({
+  id: '/admin/agencies',
+  path: '/admin/agencies',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminAiCostsRoute = AdminAiCostsRouteImport.update({
@@ -370,6 +382,7 @@ const FeedTopicSlugStoryStoryIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agency': typeof AgencyRoute
   '/auth': typeof AuthRoute
   '/cookies': typeof CookiesRoute
   '/discover': typeof DiscoverRoute
@@ -386,6 +399,7 @@ export interface FileRoutesByFullPath {
   '/verify-subscription': typeof VerifySubscriptionRoute
   '/feed/$slug': typeof FeedSlugRouteRouteWithChildren
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/agencies': typeof AdminAgenciesRoute
   '/admin/ai-costs': typeof AdminAiCostsRoute
   '/api/picture-source': typeof ApiPictureSourceRoute
   '/dashboard/connected-apps': typeof DashboardConnectedAppsRoute
@@ -430,6 +444,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agency': typeof AgencyRoute
   '/auth': typeof AuthRoute
   '/cookies': typeof CookiesRoute
   '/discover': typeof DiscoverRoute
@@ -445,6 +460,7 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof UnsubscribeRoute
   '/verify-subscription': typeof VerifySubscriptionRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/agencies': typeof AdminAgenciesRoute
   '/admin/ai-costs': typeof AdminAiCostsRoute
   '/api/picture-source': typeof ApiPictureSourceRoute
   '/dashboard/connected-apps': typeof DashboardConnectedAppsRoute
@@ -490,6 +506,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agency': typeof AgencyRoute
   '/auth': typeof AuthRoute
   '/cookies': typeof CookiesRoute
   '/discover': typeof DiscoverRoute
@@ -506,6 +523,7 @@ export interface FileRoutesById {
   '/verify-subscription': typeof VerifySubscriptionRoute
   '/feed/$slug': typeof FeedSlugRouteRouteWithChildren
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  '/admin/agencies': typeof AdminAgenciesRoute
   '/admin/ai-costs': typeof AdminAiCostsRoute
   '/api/picture-source': typeof ApiPictureSourceRoute
   '/dashboard/connected-apps': typeof DashboardConnectedAppsRoute
@@ -552,6 +570,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/agency'
     | '/auth'
     | '/cookies'
     | '/discover'
@@ -568,6 +587,7 @@ export interface FileRouteTypes {
     | '/verify-subscription'
     | '/feed/$slug'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/agencies'
     | '/admin/ai-costs'
     | '/api/picture-source'
     | '/dashboard/connected-apps'
@@ -612,6 +632,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/agency'
     | '/auth'
     | '/cookies'
     | '/discover'
@@ -627,6 +648,7 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/verify-subscription'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/agencies'
     | '/admin/ai-costs'
     | '/api/picture-source'
     | '/dashboard/connected-apps'
@@ -671,6 +693,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/agency'
     | '/auth'
     | '/cookies'
     | '/discover'
@@ -687,6 +710,7 @@ export interface FileRouteTypes {
     | '/verify-subscription'
     | '/feed/$slug'
     | '/.well-known/oauth-protected-resource'
+    | '/admin/agencies'
     | '/admin/ai-costs'
     | '/api/picture-source'
     | '/dashboard/connected-apps'
@@ -732,6 +756,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgencyRoute: typeof AgencyRoute
   AuthRoute: typeof AuthRoute
   CookiesRoute: typeof CookiesRoute
   DiscoverRoute: typeof DiscoverRoute
@@ -748,6 +773,7 @@ export interface RootRouteChildren {
   VerifySubscriptionRoute: typeof VerifySubscriptionRoute
   FeedSlugRouteRoute: typeof FeedSlugRouteRouteWithChildren
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
+  AdminAgenciesRoute: typeof AdminAgenciesRoute
   AdminAiCostsRoute: typeof AdminAiCostsRoute
   ApiPictureSourceRoute: typeof ApiPictureSourceRoute
   DashboardConnectedAppsRoute: typeof DashboardConnectedAppsRoute
@@ -784,6 +810,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agency': {
+      id: '/agency'
+      path: '/agency'
+      fullPath: '/agency'
+      preLoaderRoute: typeof AgencyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth': {
@@ -896,6 +929,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/agencies': {
+      id: '/admin/agencies'
+      path: '/admin/agencies'
+      fullPath: '/admin/agencies'
+      preLoaderRoute: typeof AdminAgenciesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/ai-costs': {
@@ -1228,6 +1268,7 @@ const FeedSlugRouteRouteWithChildren = FeedSlugRouteRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgencyRoute: AgencyRoute,
   AuthRoute: AuthRoute,
   CookiesRoute: CookiesRoute,
   DiscoverRoute: DiscoverRoute,
@@ -1245,6 +1286,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedSlugRouteRoute: FeedSlugRouteRouteWithChildren,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
+  AdminAgenciesRoute: AdminAgenciesRoute,
   AdminAiCostsRoute: AdminAiCostsRoute,
   ApiPictureSourceRoute: ApiPictureSourceRoute,
   DashboardConnectedAppsRoute: DashboardConnectedAppsRoute,

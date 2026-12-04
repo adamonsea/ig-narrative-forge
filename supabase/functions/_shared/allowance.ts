@@ -40,6 +40,38 @@ export async function isBillingEnforced(service: any, userId?: string | null): P
   return data?.enabled === true;
 }
 
+
+import { AGENCY_STORY_CREDITS } from './agencyPricing.ts';
+
+/** Agency feeds (agency accounts): credits come from the agency's ledger, not the owner. */
+export interface AgencyState { agency: boolean; pause: string | null }
+const agencyCache = new Map<string, AgencyState>();
+export const AGENCY_PAUSE_MESSAGES: Record<string, string> = {
+  agency_empty: 'This feed is out of credits. New stories and pictures are paused. Your live feed stays up.',
+  agency_hold: 'This account is on hold. New stories and pictures are paused. Your live feed stays up.',
+  agency_unpaid: 'The card payment did not go through. New stories and pictures are paused. Your live feed stays up.',
+};
+export async function agencyFeedState(service: any, topicId: string | null | undefined): Promise<AgencyState> {
+  if (!topicId) return { agency: false, pause: null };
+  const hit = agencyCache.get(topicId);
+  if (hit) return hit;
+  let state: AgencyState = { agency: false, pause: null };
+  try {
+    const { data } = await service.from('agency_feeds').select('topic_id').eq('topic_id', topicId).maybeSingle();
+    if (data) {
+      const { data: reason } = await service.rpc('agency_feed_pause_reason', { p_topic: topicId });
+      state = { agency: reason !== undefined, pause: (reason as string | null) ?? null };
+      // agency_feed_pause_reason returns null when the switch is off: treat as a normal feed then.
+      const { data: on } = await service.rpc('agencies_enabled');
+      if (on !== true) state = { agency: false, pause: null };
+    }
+  } catch (e) {
+    console.warn('agencyFeedState failed open (non-critical):', e);
+  }
+  agencyCache.set(topicId, state);
+  return state;
+}
+
 export interface MeterInput {
   payerId: string | null;
   topicId?: string | null;
@@ -67,6 +99,27 @@ export interface MeterResult {
 /** Record one usage event and decide whether a system call should be charged. Never throws. */
 export async function meterUsage(service: any, input: MeterInput): Promise<MeterResult> {
   const credits = input.credits ?? 0;
+  // Agency feeds spend from their own included credits, then their allocation (full amount recorded).
+  if (input.topicId && (await agencyFeedState(service, input.topicId)).agency) {
+    // A written story costs AGENCY_STORY_CREDITS; other actions keep their own credit price.
+    const agencyCredits = credits > 0 ? credits : (input.kind === 'rewrite' ? (input.stories ?? 0) * AGENCY_STORY_CREDITS : 0);
+    let outcome = 'charged';
+    try {
+      const { data, error } = await service.rpc('agency_spend', {
+        p_topic: input.topicId, p_credits: agencyCredits, p_kind: input.kind,
+        p_ref: `${input.kind}:${input.refId ?? ''}:${crypto.randomUUID()}`,
+      });
+      if (error || data?.agency !== true) outcome = 'unpaid';
+    } catch (_) { outcome = 'unpaid'; }
+    try {
+      await service.from('usage_events').insert({
+        payer_id: input.payerId, topic_id: input.topicId, actor: input.actor, kind: input.kind,
+        credits: agencyCredits, stories: input.stories ?? 0, shadow: false, outcome: agencyCredits > 0 ? outcome : 'metered', ref_id: input.refId ?? null,
+      });
+    } catch (e) { console.warn('usage_events insert failed (non-critical):', e); }
+    agencyCache.delete(input.topicId);
+    return { charge: false, wouldPause: false, exempt: false };
+  }
   let exempt = false;
   let wouldPause = false;
   let enforce = false;
@@ -150,6 +203,13 @@ export async function automationGate(service: any, topicId: string | null | unde
   const cached = gateCache.get(cacheKey);
   if (cached) return cached;
   let result: GateResult = { skip: false, reason: null };
+  const agency = await agencyFeedState(service, topicId);
+  if (agency.agency) {
+    result = { skip: !!agency.pause && kind !== 'publish', reason: agency.pause };
+    if (agency.pause) console.log(`[agency] paused ${kind} for topic ${topicId}: ${agency.pause}`);
+    gateCache.set(cacheKey, result);
+    return result;
+  }
   try {
     const owner = await topicOwner(service, topicId);
     const { data: reason, error } = await service.rpc('automation_pause_reason', { p_user: owner, p_kind: kind });

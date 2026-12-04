@@ -2,7 +2,7 @@ import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { getUser, unauthorized, topicIdForStory } from '../_shared/auth.ts';
-import { topicOwner, isBillingEnforced, meterUsage, logApiUsage } from '../_shared/allowance.ts';
+import { topicOwner, isBillingEnforced, meterUsage, logApiUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -149,7 +149,12 @@ serve(async (req) => {
     }
 
     // Reserve credits if not superadmin. Failed renders release the reservation.
-    if ((!isSystem && !isSuperAdmin) || systemCharge) {
+    const agencyState = await agencyFeedState(supabase, topicId);
+    if (agencyState.agency && agencyState.pause) {
+      return new Response(JSON.stringify({ error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused', paused: agencyState.pause }),
+        { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    if (!agencyState.agency && ((!isSystem && !isSuperAdmin) || systemCharge)) {
       reservationKey = `animation:${storyId}:${crypto.randomUUID()}`;
       reservedUserId = payerId!;
       const { data: creditResult, error: creditError } = await supabase.rpc('reserve_user_credits', {

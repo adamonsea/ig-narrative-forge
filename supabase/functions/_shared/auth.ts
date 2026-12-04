@@ -41,7 +41,14 @@ export async function userOwnsTopic(service: any, userId: string, topicId: strin
     .eq('id', topicId)
     .maybeSingle();
   if (data?.created_by === userId) return true;
-  return await isAdmin(service, userId);
+  if (await isAdmin(service, userId)) return true;
+  // Agency staff manage every feed in their agency (agency accounts switch on).
+  const { data: af } = await service.from('agency_feeds').select('agency_id').eq('topic_id', topicId).maybeSingle();
+  if (!af) return false;
+  const { data: m } = await service.from('agency_members').select('user_id').eq('agency_id', af.agency_id).eq('user_id', userId).maybeSingle();
+  if (!m) return false;
+  const { data: on } = await service.rpc('agencies_enabled');
+  return on === true;
 }
 
 /** Authoritative server-side Pro check. Includes active vouchers and product-owner access. */
