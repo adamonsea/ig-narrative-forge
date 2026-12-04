@@ -479,85 +479,55 @@ export const useMultiTenantActions = () => {
     }
   };
 
+  const withStoryAnimation = async (storyId: string, run: () => Promise<void>) => {
+    setAnimatingArticles(prev => new Set([...prev, storyId]));
+    const clear = () => setAnimatingArticles(prev => {
+      const next = new Set(prev);
+      next.delete(storyId);
+      return next;
+    });
+    try {
+      await run();
+      setTimeout(clear, 300);
+    } catch (error) {
+      clear();
+      throw error;
+    }
+  };
+
   /**
-   * Reject/delete a multi-tenant story with animation
+   * Delete a story: removes it and permanently suppresses its article (discarded).
    */
   const rejectMultiTenantStory = async (storyId: string) => {
-    // Add immediate animation feedback
-    setAnimatingArticles(prev => new Set([...prev, storyId]));
-    
     try {
-      console.log('🔄 Returning story to review:', storyId);
-
-      // Get the story to find associated article
-      const { data: story, error: storyError } = await supabase
-        .from('stories')
-        .select('topic_article_id, shared_content_id')
-        .eq('id', storyId)
-        .single();
-
-      if (storyError) {
-        console.error('Error fetching story:', storyError);
-        throw new Error(`Failed to fetch story: ${storyError.message}`);
-      }
-
-      // Delete the story using the existing cascade function
-      const { data: deleteResult, error: deleteError } = await supabase.rpc(
-        'delete_story_cascade',
-        { p_story_id: storyId }
-      );
-
-      if (deleteError || !(deleteResult as any)?.success) {
-        console.error('Error deleting story:', deleteError);
-        throw new Error(`Failed to delete story: ${deleteError?.message || 'Unknown error'}`);
-      }
-
-      // Reset associated multi-tenant article status to 'new' if it exists
-      if (story?.topic_article_id) {
-        const { error: resetError } = await supabase
-          .from('topic_articles')
-          .update({
-            processing_status: 'new',
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', story.topic_article_id);
-
-        if (resetError) {
-          console.warn('Warning: Failed to reset multi-tenant article status:', resetError);
+      await withStoryAnimation(storyId, async () => {
+        const { data, error } = await supabase.rpc('delete_story_cascade', { p_story_id: storyId });
+        if (error || !(data as any)?.success) {
+          throw new Error(error?.message || (data as any)?.error || 'Failed to delete story');
         }
-      }
-
-      console.log('✅ Story returned to review successfully');
-
-      toast({
-        title: "Story Returned to Review",
-        description: "The story has been moved back to arrivals for review.",
+        toast({ title: "Story deleted" });
       });
-
-      // Clean up animation state after delay
-      setTimeout(() => {
-        setAnimatingArticles(prev => {
-          const newSet = new Set(prev);
-          newSet.delete(storyId);
-          return newSet;
-        });
-      }, 300);
-
     } catch (error: any) {
-      console.error('Error returning story to review:', error);
-      
-      // Reverse animation on error
-      setAnimatingArticles(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(storyId);
-        return newSet;
+      toast({ title: "Error", description: error.message || "Failed to delete story.", variant: "destructive" });
+      throw error;
+    }
+  };
+
+  /**
+   * Unpublish: removes the story and returns its article to the Story pool as new.
+   * Never discards or suppresses the article.
+   */
+  const returnStoryToReview = async (storyId: string) => {
+    try {
+      await withStoryAnimation(storyId, async () => {
+        const { data, error } = await (supabase.rpc as any)('return_story_to_review', { p_story_id: storyId });
+        if (error || !(data as any)?.success) {
+          throw new Error(error?.message || (data as any)?.error || 'Failed to unpublish story');
+        }
+        toast({ title: "Back in the Story pool" });
       });
-      
-      toast({
-        title: "Error",
-        description: error.message || "Failed to return story to review. Please try again.",
-        variant: "destructive",
-      });
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to unpublish story.", variant: "destructive" });
       throw error;
     }
   };
@@ -575,5 +545,6 @@ export const useMultiTenantActions = () => {
     cancelMultiTenantQueueItem,
     approveMultiTenantStory,
     rejectMultiTenantStory,
+    returnStoryToReview,
   };
 };

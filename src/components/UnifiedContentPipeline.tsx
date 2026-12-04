@@ -97,6 +97,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
     handleMultiTenantCancelQueue,
     handleMultiTenantApproveStory,
     handleMultiTenantRejectStory,
+    handleMultiTenantReturnStory,
     markArticleAsDiscarded,
     promoteTopicArticle,
     processingArticle,
@@ -606,7 +607,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
                 onPublishNow={publishNow}
                 leavingIds={leavingIds}
                 onArchive={handleArchiveStory}
-                onReturnToReview={handleMultiTenantRejectStory}
+                onReturnToReview={handleMultiTenantReturnStory}
                 onDelete={handleMultiTenantRejectStory}
                 onViewStory={handleViewStory}
                 onRefresh={refreshContent}
@@ -627,7 +628,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
                 onPublishNow={publishNow}
                 leavingIds={leavingIds}
                 onArchive={handleArchiveStory}
-                onReturnToReview={handleMultiTenantRejectStory}
+                onReturnToReview={handleMultiTenantReturnStory}
                 onDelete={handleMultiTenantRejectStory}
                 onViewStory={handleViewStory}
                 onRefresh={refreshContent}
@@ -698,7 +699,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
                 onPublishNow={publishNow}
                 leavingIds={leavingIds}
                 onArchive={handleArchiveStory}
-                onReturnToReview={handleMultiTenantRejectStory}
+                onReturnToReview={handleMultiTenantReturnStory}
                 onDelete={handleMultiTenantRejectStory}
                 onViewStory={handleViewStory}
                 onRefresh={refreshContent}
@@ -749,7 +750,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
               settlingIds={settlingIds}
               processingItems={writingIntoLive}
               onArchive={handleArchiveStory}
-              onReturnToReview={handleMultiTenantRejectStory}
+              onReturnToReview={handleMultiTenantReturnStory}
               onDelete={handleMultiTenantRejectStory}
               onViewStory={handleViewStory}
               onCancelProcessing={handleMultiTenantCancelQueue}

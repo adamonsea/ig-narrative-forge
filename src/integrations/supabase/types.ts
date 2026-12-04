@@ -8519,6 +8519,7 @@ export type Database = {
         Args: { p_category: string; p_event_ids: string[]; p_topic_id: string }
         Returns: number
       }
+      return_story_to_review: { Args: { p_story_id: string }; Returns: Json }
       revoke_feed_api_token: {
         Args: { p_topic_id: string }
         Returns: undefined

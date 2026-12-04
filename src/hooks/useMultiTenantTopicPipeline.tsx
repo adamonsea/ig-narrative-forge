@@ -237,7 +237,8 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
     deleteMultipleMultiTenantArticles,
     cancelMultiTenantQueueItem,
     approveMultiTenantStory,
-    rejectMultiTenantStory
+    rejectMultiTenantStory,
+    returnStoryToReview
   } = useMultiTenantActions();
 
   // Each load gets a number; an older load that finishes late never overwrites a newer one.
@@ -1004,7 +1005,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
     scheduleRefresh();
   }, [approveMultiTenantStory, selectedTopicId, scheduleRefresh]);
 
-  const handleMultiTenantRejectStory = useCallback(async (storyId: string) => {
+  const removeStoryOptimistically = useCallback(async (storyId: string, action: (id: string) => Promise<void>) => {
     // Rejection deletes the story, so tombstone it against racing refreshes
     let snapshot: MultiTenantStory | undefined;
     tombstone(removedStoriesRef.current, storyId);
@@ -1013,7 +1014,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
       return prev.filter(s => s.id !== storyId);
     });
     try {
-      await rejectMultiTenantStory(storyId);
+      await action(storyId);
     } catch (error) {
       untombstone(removedStoriesRef.current, storyId);
       if (snapshot) {
@@ -1023,7 +1024,17 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
       throw error;
     }
     scheduleRefresh();
-  }, [rejectMultiTenantStory, scheduleRefresh]);
+  }, [scheduleRefresh]);
+
+  const handleMultiTenantRejectStory = useCallback(
+    (storyId: string) => removeStoryOptimistically(storyId, rejectMultiTenantStory),
+    [removeStoryOptimistically, rejectMultiTenantStory]
+  );
+
+  const handleMultiTenantReturnStory = useCallback(
+    (storyId: string) => removeStoryOptimistically(storyId, returnStoryToReview),
+    [removeStoryOptimistically, returnStoryToReview]
+  );
 
 
   const markArticleAsDiscarded = useCallback(async (articleId: string) => {
@@ -1647,6 +1658,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
     handleMultiTenantCancelQueue,
     handleMultiTenantApproveStory,
     handleMultiTenantRejectStory,
+    handleMultiTenantReturnStory,
     markArticleAsDiscarded,
     promoteTopicArticle,
     
