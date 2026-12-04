@@ -104,7 +104,16 @@ function hintText(...vals: unknown[]): string | null {
 
 // ---------- small text helpers ----------
 
+const safeCodePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '');
+
 export function decodeEntities(s: string): string {
+  let prev = '';
+  let cur = s;
+  for (let i = 0; i < 3 && cur !== prev; i++) { prev = cur; cur = decodeOnce(cur); }
+  return cur;
+}
+
+function decodeOnce(s: string): string {
   return s
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
@@ -115,8 +124,8 @@ export function decodeEntities(s: string): string {
     .replace(/&mdash;|&#8212;/gi, '—')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
-    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)));
+    .replace(/&#(\d+);/g, (_, n) => safeCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => safeCodePoint(parseInt(n, 16)));
 }
 
 function clean(s: unknown, max = 300): string | null {

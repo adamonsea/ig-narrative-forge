@@ -25,3 +25,8 @@ describe("event descriptions read as finished thoughts", () => {
     expect(completeDescription("   ")).toBe(null);
   });
 });
+
+
+it("decodes encoded symbols, including double-encoded", () => {
+  expect(completeDescription("&#10052;&#65039; &amp;#119828; Party")).toBe("❄️ 𝐔 Party");
+});

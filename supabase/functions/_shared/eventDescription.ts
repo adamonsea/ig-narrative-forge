@@ -32,7 +32,7 @@ function sentenceEnds(text: string): number[] {
 }
 
 export function completeDescription(raw: string | null | undefined, max = EVENT_DESCRIPTION_MAX): string | null {
-  const text = (raw ?? "").replace(/\s+/g, " ").trim();
+  const text = decodeNumericEntities(raw ?? "").replace(/\s+/g, " ").trim();
   if (!text) return null;
   if (text.length <= max) return text;
   const fit = sentenceEnds(text).filter((e) => e <= max);
@@ -41,3 +41,18 @@ export function completeDescription(raw: string | null | undefined, max = EVENT_
   const space = cut.lastIndexOf(" ");
   return `${(space > max * 0.5 ? cut.slice(0, space) : cut).replace(/[\s,;:–-]+$/, "")}…`;
 }
+
+/** Listings sometimes arrive double-encoded (&amp;#10052;); show the real characters. */
+export function decodeNumericEntities(s: string): string {
+  let cur = s;
+  for (let i = 0; i < 3; i++) {
+    const next = cur
+      .replace(/&amp;(?=#?\w+;)/gi, "&")
+      .replace(/&#(\d+);/g, (_, n) => cp(Number(n)))
+      .replace(/&#x([0-9a-f]+);/gi, (_, n) => cp(parseInt(n, 16)));
+    if (next === cur) break;
+    cur = next;
+  }
+  return cur;
+}
+const cp = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : "");
