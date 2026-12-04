@@ -19,11 +19,19 @@ import { SatiricalBenchPanel } from '@/components/admin/SatiricalBenchPanel';
 import { SiteStatsPanel } from '@/components/admin/SiteStatsPanel';
 import { FeedHealthPanel } from '@/components/admin/FeedHealthPanel';
 import { ReaderConsistencyPanel } from '@/components/admin/ReaderConsistencyPanel';
+import { CustomersDirectory } from '@/components/admin/CustomersDirectory';
+import { AdminArchive } from '@/components/admin/AdminArchive';
+import AgencyAdminPage from '@/pages/AgencyAdminPage';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ADMIN_LEGACY } from '@/lib/featureFlags';
 
-export default function AdminPanel() {
+const TABS = ['health', 'agencies', 'customers', 'tools'] as const;
+type Tab = (typeof TABS)[number];
+
+export default function AdminPanel({ tab, onTab }: { tab?: string | undefined; onTab?: ((t: Tab) => void) | undefined } = {}) {
   const { user, userRole, loading, isAdmin, isProductOwner } = useAuth();
   usePageFavicon();
+  const current: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'health';
 
   // The role arrives just after sign-in; wait for it so admins aren't bounced to the dashboard
   if (loading || (user && userRole === null)) {
@@ -37,71 +45,76 @@ export default function AdminPanel() {
   if (!user) return <Navigate to="/auth?mode=signin" replace />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
+  const legacy = ADMIN_LEGACY.cartoonBench || ADMIN_LEGACY.experiments || ADMIN_LEGACY.waitlist;
+
   return (
     <AppLayout>
       <div className="min-h-dvh bg-background">
         <div className="container mx-auto py-8 space-y-8">
           <h1 className="display-heading text-3xl text-foreground">Admin</h1>
 
-          <Tabs defaultValue="health">
+          <Tabs value={current} onValueChange={(v) => onTab?.(v as Tab)}>
             <TabsList>
-              <TabsTrigger value="health">Health</TabsTrigger>
-              <TabsTrigger value="operations">Operations</TabsTrigger>
-              <TabsTrigger value="site-stats">Site stats</TabsTrigger>
+              <TabsTrigger value="health">Overview & health</TabsTrigger>
+              <TabsTrigger value="agencies">Agencies</TabsTrigger>
+              <TabsTrigger value="customers">Customers & feeds</TabsTrigger>
+              <TabsTrigger value="tools">Settings & tools</TabsTrigger>
             </TabsList>
-            <TabsContent value="health" className="pt-6"><FeedHealthPanel /></TabsContent>
-            <TabsContent value="site-stats" className="pt-6">
-              <SiteStatsPanel />
-              <div className="pt-8"><ReaderConsistencyPanel /></div>
-            </TabsContent>
-            <TabsContent value="operations" className="space-y-8 pt-6">
-          <section>
-            <SectionLabel>Operations</SectionLabel>
-            <div className="space-y-6">
-              <QueueManager />
+
+            <TabsContent value="health" className="space-y-8 pt-6">
+              <FeedHealthPanel />
               <SourceHealthMonitor />
-              <ImageGenerationMetricsPanel />
-              <p className="text-sm text-muted-foreground">
-                <Link to="/admin/ai-costs" className="underline underline-offset-4 hover:text-foreground">
-                  Open the full AI cost dashboard
-                </Link>
-              </p>
-              <SourceCleanup />
-            </div>
-          </section>
+              <SiteStatsPanel />
+              <ReaderConsistencyPanel />
+              {ADMIN_LEGACY.queueManager && <QueueManager />}
+            </TabsContent>
 
-          <section>
-            <SectionLabel>Design</SectionLabel>
-            <div className="flex flex-wrap gap-x-6 gap-y-2 text-base">
-              <Link to="/design" className="underline underline-offset-4 hover:text-foreground">Design system</Link>
-              <Link to="/design/event-cards" className="underline underline-offset-4 hover:text-foreground">Event cards: A or B</Link>
-              <Link to="/design/story-covers" className="underline underline-offset-4 hover:text-foreground">Story covers</Link>
-            </div>
-          </section>
+            <TabsContent value="agencies" className="space-y-6 pt-6">
+              <AgencyAdminPage embedded />
+              <section>
+                <SectionLabel>AI costs</SectionLabel>
+                <ImageGenerationMetricsPanel />
+                <p className="pt-2 text-sm text-muted-foreground">
+                  <Link to="/admin/ai-costs" className="underline underline-offset-4 hover:text-foreground">Full AI cost dashboard</Link>
+                </p>
+              </section>
+            </TabsContent>
 
-          <section>
-            <SectionLabel>Add-on access</SectionLabel>
-            <McpEntitlementsPanel />
-          </section>
+            <TabsContent value="customers" className="space-y-8 pt-6">
+              <CustomersDirectory />
+              <section>
+                <SectionLabel>Add-on access</SectionLabel>
+                <McpEntitlementsPanel />
+              </section>
+            </TabsContent>
 
-          {isProductOwner && (
-            <section>
-              <SectionLabel>Voucher codes</SectionLabel>
-              <VoucherCodesPanel />
-            </section>
-          )}
-
-          <section className="space-y-4 border-t pt-6">
-            <Disclosure label="Satirical cartoon bench">
-              <SatiricalBenchPanel />
-            </Disclosure>
-            <Disclosure label="Experiments">
-              <ABTestDashboard />
-            </Disclosure>
-            <Disclosure label="Waitlist">
-              <WaitlistPanel />
-            </Disclosure>
-          </section>
+            <TabsContent value="tools" className="space-y-8 pt-6">
+              {isProductOwner && (
+                <section>
+                  <SectionLabel>Voucher codes</SectionLabel>
+                  <VoucherCodesPanel />
+                </section>
+              )}
+              <section>
+                <SectionLabel>Design</SectionLabel>
+                <div className="flex flex-wrap gap-x-6 gap-y-2 text-base">
+                  <Link to="/design" className="underline underline-offset-4 hover:text-foreground">Design system</Link>
+                  {ADMIN_LEGACY.designCompares && <Link to="/design/event-cards" className="underline underline-offset-4 hover:text-foreground">Event cards: A or B</Link>}
+                  {ADMIN_LEGACY.designCompares && <Link to="/design/story-covers" className="underline underline-offset-4 hover:text-foreground">Story covers</Link>}
+                </div>
+              </section>
+              <section>
+                <SectionLabel>Archive</SectionLabel>
+                <AdminArchive />
+              </section>
+              {ADMIN_LEGACY.sourceCleanup && <SourceCleanup />}
+              {legacy && (
+                <section className="space-y-4 border-t pt-6">
+                  {ADMIN_LEGACY.cartoonBench && <Disclosure label="Satirical cartoon bench"><SatiricalBenchPanel /></Disclosure>}
+                  {ADMIN_LEGACY.experiments && <Disclosure label="Experiments"><ABTestDashboard /></Disclosure>}
+                  {ADMIN_LEGACY.waitlist && <Disclosure label="Waitlist"><WaitlistPanel /></Disclosure>}
+                </section>
+              )}
             </TabsContent>
           </Tabs>
         </div>

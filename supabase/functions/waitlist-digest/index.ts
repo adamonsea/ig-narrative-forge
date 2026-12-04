@@ -2,6 +2,7 @@
 // Weekly digest of waitlist runs that were started but never finished, so they
 // can be followed up by hand. Scheduled via pg_cron.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { OWNER_ALERT_EMAIL } from '../_shared/ownerEmail.ts';
 import { Resend } from 'npm:resend@4.0.0';
 
 const corsHeaders = {
@@ -9,7 +10,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 };
 
-const ADMIN_EMAIL = 'adamonsea@gmail.com';
+const ADMIN_EMAIL = OWNER_ALERT_EMAIL;
 
 const esc = (s: unknown) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

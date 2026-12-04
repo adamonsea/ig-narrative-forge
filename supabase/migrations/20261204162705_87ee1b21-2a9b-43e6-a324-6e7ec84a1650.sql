@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "Product owner can view feed leads" ON public.feed_leads;

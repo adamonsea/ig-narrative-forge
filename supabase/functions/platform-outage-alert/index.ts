@@ -1,4 +1,6 @@
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
+import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // Platform outage watchdog.
 // Designed to be called by an EXTERNAL uptime monitor (cron-job.org, UptimeRobot, etc.)
 // because pg_cron cannot fire when the database itself is unreachable.
@@ -11,7 +13,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const ALERT_TO = "adamonsea@gmail.com";
+const ALERT_TO = OWNER_ALERT_EMAIL;
 const PROBE_TIMEOUT_MS = 12000;
 const PROJECT_REF = "fpoywkjgdapgjtdeooak";
 const RESTART_URL = `https://supabase.com/dashboard/project/${PROJECT_REF}/settings/general`;
@@ -83,6 +85,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
   }
 
+  { const t = await ownerTestAlert(req, createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), "platform-outage-alert", corsHeaders); if (t) return t; }
   const expected = Deno.env.get("OUTAGE_ALERT_TOKEN");
   const provided = new URL(req.url).searchParams.get("key") ??
     req.headers.get("x-outage-token") ?? "";

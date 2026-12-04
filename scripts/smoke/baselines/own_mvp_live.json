@@ -2,7 +2,16 @@
  "eastbourne": {
   "public_feed": [
    {
-    "story_id": "7557b27e-9138-493d-b602-541f7353b989"
+    "story_id": "733ed711-60ae-4195-a80a-47909b00dcf1"
+   },
+   {
+    "story_id": "3cc14add-245e-4914-9579-141cd4f8432c"
+   },
+   {
+    "story_id": "fc18cb7b-a285-4b23-bd52-0830e278eb9e"
+   },
+   {
+    "story_id": "e4f0cfdd-2617-47bb-bbf5-aa847b961cd9"
    },
    {
     "story_id": "372d9448-ccfb-48e8-9d09-a4ff62fcfa94"
@@ -11,13 +20,7 @@
     "story_id": "d14f1dfc-4400-4678-a69d-15cb827510a4"
    },
    {
-    "story_id": "733ed711-60ae-4195-a80a-47909b00dcf1"
-   },
-   {
     "story_id": "44d8140b-4e4e-46ac-860e-e66eb85640d9"
-   },
-   {
-    "story_id": "7db3f0e4-f1ae-4796-8806-b49c50725e69"
    },
    {
     "story_id": "126b5f37-8651-45ab-93f1-a135711ea6c6"
@@ -33,6 +36,9 @@
    },
    {
     "story_id": "ad742346-af20-47de-9635-17a9b157aa93"
+   },
+   {
+    "story_id": "7557b27e-9138-493d-b602-541f7353b989"
    },
    {
     "story_id": "f9d37646-5c71-4585-a89c-06a5f199a7b1"
@@ -54,17 +60,20 @@
    },
    {
     "story_id": "f0baf25f-d92f-40b1-a9de-7a66456aefe4"
-   },
-   {
-    "story_id": "d41fc672-ac6d-44e6-8678-d30b8e11d8fd"
-   },
-   {
-    "story_id": "de8f08dc-e7c0-4449-8c95-ae6724d55580"
    }
   ],
   "keywords_feed": [
    {
-    "story_id": "7557b27e-9138-493d-b602-541f7353b989"
+    "story_id": "733ed711-60ae-4195-a80a-47909b00dcf1"
+   },
+   {
+    "story_id": "3cc14add-245e-4914-9579-141cd4f8432c"
+   },
+   {
+    "story_id": "fc18cb7b-a285-4b23-bd52-0830e278eb9e"
+   },
+   {
+    "story_id": "e4f0cfdd-2617-47bb-bbf5-aa847b961cd9"
    },
    {
     "story_id": "372d9448-ccfb-48e8-9d09-a4ff62fcfa94"
@@ -73,13 +82,7 @@
     "story_id": "d14f1dfc-4400-4678-a69d-15cb827510a4"
    },
    {
-    "story_id": "733ed711-60ae-4195-a80a-47909b00dcf1"
-   },
-   {
     "story_id": "44d8140b-4e4e-46ac-860e-e66eb85640d9"
-   },
-   {
-    "story_id": "7db3f0e4-f1ae-4796-8806-b49c50725e69"
    },
    {
     "story_id": "126b5f37-8651-45ab-93f1-a135711ea6c6"
@@ -95,6 +98,9 @@
    },
    {
     "story_id": "ad742346-af20-47de-9635-17a9b157aa93"
+   },
+   {
+    "story_id": "7557b27e-9138-493d-b602-541f7353b989"
    },
    {
     "story_id": "f9d37646-5c71-4585-a89c-06a5f199a7b1"
@@ -116,19 +122,13 @@
    },
    {
     "story_id": "f0baf25f-d92f-40b1-a9de-7a66456aefe4"
-   },
-   {
-    "story_id": "d41fc672-ac6d-44e6-8678-d30b8e11d8fd"
-   },
-   {
-    "story_id": "de8f08dc-e7c0-4449-8c95-ae6724d55580"
    }
   ],
-  "first_card_ms": 7490
+  "first_card_ms": 4701
  },
  "whats-on-lisbon": {
   "public_feed": [],
   "keywords_feed": [],
-  "first_card_ms": 3633
+  "first_card_ms": 2351
  }
 }

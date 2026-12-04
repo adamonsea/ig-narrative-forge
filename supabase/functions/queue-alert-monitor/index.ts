@@ -1,5 +1,6 @@
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
+import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
 
@@ -8,7 +9,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const OWNER_EMAIL = "adamonsea@gmail.com";
+const OWNER_EMAIL = OWNER_ALERT_EMAIL;
 // A job is "stuck" if it has been processing longer than this
 const STUCK_PROCESSING_MINUTES = 15;
 // A job is "stalled" if pending / retrying for longer than this without moving
@@ -90,6 +91,7 @@ serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const resendApiKey = Deno.env.get("RESEND_API_KEY");
   const supabase = createClient(supabaseUrl, serviceKey);
+  { const t = await ownerTestAlert(req, supabase, "queue-alert-monitor", corsHeaders); if (t) return t; }
 
   try {
     await emailRedFeeds(supabase, resendApiKey);

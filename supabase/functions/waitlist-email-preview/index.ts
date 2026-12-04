@@ -1,6 +1,7 @@
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 // Admin-only helper: sends the waitlist confirmation email to the product owner for QA.
 import { Resend } from 'npm:resend@4.0.0'
+import { OWNER_ALERT_EMAIL } from '../_shared/ownerEmail.ts';
 import {
   buildWaitlistEmailHtml,
   buildWaitlistEmailText,
@@ -14,7 +15,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-const OWNER_EMAIL = 'adamonsea@gmail.com'
+const OWNER_EMAIL = OWNER_ALERT_EMAIL;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })

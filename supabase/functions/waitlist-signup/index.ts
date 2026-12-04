@@ -1,4 +1,5 @@
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
+import { OWNER_ALERT_EMAIL } from '../_shared/ownerEmail.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
 import { Resend } from 'npm:resend@4.0.0'
 import {
@@ -16,7 +17,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-const ADMIN_EMAIL = 'adamonsea@gmail.com'
+const ADMIN_EMAIL = OWNER_ALERT_EMAIL;
 
 const escapeHtml = (s: string) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')

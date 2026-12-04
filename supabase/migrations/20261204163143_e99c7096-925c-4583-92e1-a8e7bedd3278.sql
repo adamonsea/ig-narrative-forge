@@ -1,0 +1,3 @@
+-- Retired (Stage A, 4 Dec 2026): last follow-up sent 12 Aug 2026. Function code kept.
+-- To restore: SELECT cron.schedule('waitlist-followup-daily', '0 10 * * 1-5', $$ select net.http_post(url := 'https://fpoywkjgdapgjtdeooak.supabase.co/functions/v1/waitlist-followup', headers := '{"Content-Type": "application/json", "Authorization": "Bearer <anon key>"}'::jsonb, body := '{"mode":"send","delay_days":4}'::jsonb) $$);
+SELECT cron.unschedule('waitlist-followup-daily');

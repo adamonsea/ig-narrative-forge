@@ -1,5 +1,11 @@
 # Roadmap — Editorial profile / Lisboa List
 
+## Super admin clean-up (Stage A, 4 Dec)
+- [x] Verify retire list; one owner email setting + role checks; four admin tabs; archive; customer directory; agency feed Desk/Feed links; waitlist follow-up job stopped.
+- [ ] Stage B (delete retired code): waits for Adam after two weeks with nothing missed.
+- [ ] Attach Up There Everywhere staff (louise@, adam@) to their agency: later, not now.
+- [ ] waitlist-email-preview and waitlist-digest answer callers without sign-in (can email Adam): lock in Stage B.
+
 ## Customer separation (3 Dec)
 - [x] Credits: deductions system-only, positive amounts only.
 - [x] Private feeds: RSS, ChatGPT/Claude without a key, share/crawler pages and install manifests need a public, active feed.

@@ -1,5 +1,6 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { OWNER_ALERT_EMAIL } from '../_shared/ownerEmail.ts';
 import { z } from 'https://esm.sh/zod@3.23.8';
 import { Resend } from 'npm:resend@4.0.0';
 
@@ -16,7 +17,7 @@ const json = (body: unknown, status = 200) =>
   });
 
 const PREVIEW_PREFIX = 'preview-';
-const ADMIN_EMAIL = 'adamonsea@gmail.com';
+const ADMIN_EMAIL = OWNER_ALERT_EMAIL;
 
 const esc = (s: string) =>
   String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

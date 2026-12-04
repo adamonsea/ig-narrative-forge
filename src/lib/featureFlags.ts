@@ -20,3 +20,17 @@ export const READER_ONBOARDING_EXTRAS = false;
  * See docs/parked-features.md.
  */
 export { FEATURES } from "../../supabase/functions/_shared/parked-features.ts";
+
+/**
+ * Retired admin areas (Stage A, 4 Dec 2026). Off = hidden from /admin and the
+ * route sends you back to /admin; code and data are kept. Flip one to true to
+ * bring that area back. Delete only after Adam confirms nothing was missed.
+ */
+export const ADMIN_LEGACY = {
+  queueManager: false,
+  sourceCleanup: false,
+  cartoonBench: false,
+  experiments: false,
+  waitlist: false,
+  designCompares: false,
+} as const;

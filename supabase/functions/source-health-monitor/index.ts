@@ -1,4 +1,5 @@
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
+import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -9,7 +10,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const OWNER_EMAIL = "adamonsea@gmail.com";
+const OWNER_EMAIL = OWNER_ALERT_EMAIL;
 const WINDOW_DAYS = 7;
 
 type ReasonCode =
@@ -107,6 +108,7 @@ serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const resendApiKey = Deno.env.get("RESEND_API_KEY");
   const supabase = createClient(supabaseUrl, serviceKey);
+  { const t = await ownerTestAlert(req, supabase, "source-health-monitor", corsHeaders); if (t) return t; }
   { const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny; }
 
   try {

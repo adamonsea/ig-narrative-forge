@@ -3,6 +3,7 @@
 // Runs daily via cron (service-role caller) or manually by the owner.
 // Modes: 'dry' (list who would get it), 'preview' (mail the owner), 'send' (mail them).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
+import { OWNER_ALERT_EMAIL } from '../_shared/ownerEmail.ts';
 import { Resend } from 'npm:resend@4.0.0'
 import {
   buildFollowupEmailHtml,
@@ -16,7 +17,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-const OWNER_EMAIL = 'adamonsea@gmail.com'
+const OWNER_EMAIL = OWNER_ALERT_EMAIL;
 const DEFAULT_DELAY_DAYS = 4
 
 const json = (body: unknown, status = 200) =>

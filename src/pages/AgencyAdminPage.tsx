@@ -1,3 +1,4 @@
+import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { AppLayout } from "@/components/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,8 @@ interface Overview { agencies: AdminAgency[]; overheads: OverheadRow[]; provider
 const n = (v: number) => Number(v).toLocaleString("en-GB");
 const gbp = (v: number) => `£${v.toLocaleString("en-GB", { maximumFractionDigits: 0 })}`;
 
-export default function AgencyAdminPage() {
+export default function AgencyAdminPage({ embedded = false }: { embedded?: boolean } = {}) {
+  const Shell = embedded ? EmbeddedShell : AppLayout;
   const [ov, setOv] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +49,7 @@ export default function AgencyAdminPage() {
   }) : null;
 
   return (
-    <AppLayout>
+    <Shell>
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <header className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold">Agencies</h1>
@@ -144,6 +146,8 @@ export default function AgencyAdminPage() {
           )}
         </WorkspaceDrawer>
       </main>
-    </AppLayout>
+    </Shell>
   );
 }
+
+function EmbeddedShell({ children }: { children: React.ReactNode }) { return <>{children}</>; }

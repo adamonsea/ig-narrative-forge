@@ -17,7 +17,7 @@ export async function agencyBilling(fnName: "create-checkout" | "check-subscript
   return data;
 }
 
-export interface AgencyFeedRow { topic_id: string; name: string; slug: string; client_name: string | null; allowance: number; allocation: number; archived: boolean; pause: string | null; used_month: number }
+export interface AgencyFeedRow { topic_id: string; name: string; slug: string; client_name: string | null; allowance: number; allocation: number; archived: boolean; live?: boolean; pause: string | null; used_month: number }
 export interface AgencyOverview {
   agency: { id: string; name: string; currency: "GBP" | "SEK"; status: string; hold_message: string | null; pot_balance: number; sub_status: string | null; sub_quantity: number | null; sub_period_end: string | null };
   my_role: "admin" | "staff" | null;

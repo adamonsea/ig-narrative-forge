@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { getUser } from '../_shared/auth.ts';
 import { planById } from '../_shared/plans.ts';
 
-const OWNER_EMAIL = 'adamonsea@gmail.com';
+import { isSuperadmin } from '../_shared/ownerEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -23,13 +23,12 @@ Deno.serve(async (req) => {
   try {
     const user = await getUser(req);
     if (!user?.email) return json({ error: 'Unauthorized' }, 401);
-    if (user.email.toLowerCase() !== OWNER_EMAIL) return json({ error: 'Forbidden' }, 403);
-
     const service = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
       { auth: { persistSession: false } },
     );
+    if (!(await isSuperadmin(service, user.id))) return json({ error: 'Forbidden' }, 403);
     const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
       apiVersion: '2023-10-16',
     });

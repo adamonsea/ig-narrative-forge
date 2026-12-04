@@ -119,6 +119,10 @@ export default function AgencyPage() {
                   <div className="min-w-0">
                     <a href={`/dashboard/topic/${f.slug}`} className="block truncate text-base font-semibold hover:underline">{f.client_name || f.name}</a>
                     <p className="text-sm text-muted-foreground">{n(f.allowance)} included · {n(f.allocation)} given · {n(f.used_month)} used this month</p>
+                    <p className="flex gap-4 text-sm">
+                      <a href={`/dashboard/topic/${f.slug}`} className="underline underline-offset-4 hover:text-foreground">Desk</a>
+                      {f.live && <a href={`/@${f.slug}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-foreground">Feed</a>}
+                    </p>
                   </div>
                   <span className={`text-sm ${f.pause ? "text-destructive" : "text-pop"}`}>{f.pause ? PAUSE_LABEL[f.pause] : f.archived ? "Archived" : "Running"}</span>
                 </div>

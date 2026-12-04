@@ -1,3 +1,4 @@
+import { OWNER_ALERT_EMAIL } from './ownerEmail.ts';
 // Shared builder for the waitlist confirmation email so the live send and the
 // admin preview never drift apart.
 
@@ -45,7 +46,7 @@ export async function fetchWaitlistStoryPreview(supabase: any): Promise<Waitlist
     return null;
   }
 }
-export const WAITLIST_REPLY_TO = 'adamonsea@gmail.com';
+export const WAITLIST_REPLY_TO = OWNER_ALERT_EMAIL;
 export const WAITLIST_SUBJECT = "You're on the Curatr waitlist";
 export const WAITLIST_PREHEADER =
   "Seven questions from early adopters help decide what we build next.";

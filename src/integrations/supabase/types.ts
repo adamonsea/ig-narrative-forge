@@ -7521,6 +7521,8 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      admin_archive_rows: { Args: { p_table: string }; Returns: Json }
+      admin_customer_directory: { Args: { p_query: string }; Returns: Json }
       admin_feed_health: {
         Args: Record<PropertyKey, never>
         Returns: {

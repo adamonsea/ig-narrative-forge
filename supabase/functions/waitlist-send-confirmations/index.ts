@@ -2,6 +2,7 @@
 // Owner-only backfill: send the waitlist confirmation email to specific waitlist
 // entries that predate the automatic send. Preview mode mails the owner instead.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3'
+import { OWNER_ALERT_EMAIL } from '../_shared/ownerEmail.ts';
 import { Resend } from 'npm:resend@4.0.0'
 import {
   buildWaitlistEmailHtml,
@@ -18,7 +19,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-const OWNER_EMAIL = 'adamonsea@gmail.com'
+const OWNER_EMAIL = OWNER_ALERT_EMAIL;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
