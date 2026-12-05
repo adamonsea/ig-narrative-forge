@@ -1,3 +1,4 @@
+import { isArchivedFeed } from '../_shared/liveFeeds.ts';
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { automationGate } from '../_shared/allowance.ts';
@@ -126,6 +127,10 @@ serve(async (req) => {
 
           // Billing gate: skip (never fail) when the owner is paused; shadow mode only logs.
           const { data: gateSrc } = await supabase.from('content_sources').select('topic_id').eq('id', schedule.source_id).maybeSingle();
+          if (await isArchivedFeed(supabase, gateSrc?.topic_id)) {
+            console.log(`⏭️ Feed archived, not gathering: ${source.source_name}`);
+            continue;
+          }
           if ((await automationGate(supabase, gateSrc?.topic_id, 'gather')).skip) {
             console.log(`⏸️ Paused (billing): ${source.source_name}`);
             continue;

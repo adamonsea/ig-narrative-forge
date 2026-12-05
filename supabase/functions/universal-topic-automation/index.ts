@@ -64,7 +64,8 @@ serve(async (req) => {
     let baseQuery = supabase
       .from('topics')
       .select('id, name, is_active')
-      .eq('is_active', true);
+      .eq('is_active', true)
+      .eq('is_archived', false); // archived feeds are not gathered
     
     if (topicIds && topicIds.length > 0) {
       baseQuery = baseQuery.in('id', topicIds);

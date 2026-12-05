@@ -2401,6 +2401,73 @@ export type Database = {
         }
         Relationships: []
       }
+      feed_temperature: {
+        Row: {
+          arrived_24h: number
+          arrived_7d: number
+          below_normal: boolean
+          checked_at: string
+          feed_name: string
+          is_customer: boolean
+          last_published_at: string | null
+          normal_24h: number
+          normal_7d: number
+          slug: string | null
+          sources_broken: number
+          sources_healthy: number
+          sources_quiet: number
+          topic_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arrived_24h?: number
+          arrived_7d?: number
+          below_normal?: boolean
+          checked_at?: string
+          feed_name: string
+          is_customer?: boolean
+          last_published_at?: string | null
+          normal_24h?: number
+          normal_7d?: number
+          slug?: string | null
+          sources_broken?: number
+          sources_healthy?: number
+          sources_quiet?: number
+          topic_id: string
+        }
+        Update: {
+          arrived_24h?: number
+          arrived_7d?: number
+          below_normal?: boolean
+          checked_at?: string
+          feed_name?: string
+          is_customer?: boolean
+          last_published_at?: string | null
+          normal_24h?: number
+          normal_7d?: number
+          slug?: string | null
+          sources_broken?: number
+          sources_healthy?: number
+          sources_quiet?: number
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feed_temperature_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_temperature_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feed_visits: {
         Row: {
           created_at: string
@@ -4372,16 +4439,41 @@ export type Database = {
         }
         Relationships: []
       }
+      source_health_alerts_sent: {
+        Row: {
+          first_sent_at: string
+          item_key: string
+          last_seen_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          first_sent_at?: string
+          item_key: string
+          last_seen_at?: string
+        }
+        Update: {
+          first_sent_at?: string
+          item_key?: string
+          last_seen_at?: string
+        }
+        Relationships: []
+      }
       source_health_checks: {
         Row: {
+          arrivals_24h: number | null
           articles_last_window: number
+          broken_kind: string | null
           canonical_domain: string | null
           checked_at: string
           created_at: string
+          feed_name: string | null
           id: string
+          last_arrival_at: string | null
+          normal_gap_days: number | null
           reason_code: string
           reason_detail: string | null
           source_id: string
+          source_kind: string
           source_name: string
           status: string
           topic_id: string | null
@@ -4390,14 +4482,20 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          arrivals_24h?: number | null
           articles_last_window?: number
+          broken_kind?: string | null
           canonical_domain?: string | null
           checked_at?: string
           created_at?: string
+          feed_name?: string | null
           id?: string
+          last_arrival_at?: string | null
+          normal_gap_days?: number | null
           reason_code?: string
           reason_detail?: string | null
           source_id: string
+          source_kind?: string
           source_name: string
           status?: string
           topic_id?: string | null
@@ -4405,19 +4503,65 @@ export type Database = {
           window_days?: number
         }
         Update: {
+          arrivals_24h?: number | null
           articles_last_window?: number
+          broken_kind?: string | null
           canonical_domain?: string | null
           checked_at?: string
           created_at?: string
+          feed_name?: string | null
           id?: string
+          last_arrival_at?: string | null
+          normal_gap_days?: number | null
           reason_code?: string
           reason_detail?: string | null
           source_id?: string
+          source_kind?: string
           source_name?: string
           status?: string
           topic_id?: string | null
           updated_at?: string
           window_days?: number
+        }
+        Relationships: []
+      }
+      source_health_runs: {
+        Row: {
+          archived_sources: number
+          broken_curatr: number
+          broken_site: number
+          checked_at: string
+          customer_feeds_below: number
+          email_kind: string | null
+          emailed: boolean
+          healthy: number
+          id: string
+          quiet: number
+        }
+        ComputedFields: never
+        Insert: {
+          archived_sources?: number
+          broken_curatr?: number
+          broken_site?: number
+          checked_at?: string
+          customer_feeds_below?: number
+          email_kind?: string | null
+          emailed?: boolean
+          healthy?: number
+          id?: string
+          quiet?: number
+        }
+        Update: {
+          archived_sources?: number
+          broken_curatr?: number
+          broken_site?: number
+          checked_at?: string
+          customer_feeds_below?: number
+          email_kind?: string | null
+          emailed?: boolean
+          healthy?: number
+          id?: string
+          quiet?: number
         }
         Relationships: []
       }

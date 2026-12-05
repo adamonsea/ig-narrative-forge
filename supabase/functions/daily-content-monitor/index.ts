@@ -1,5 +1,8 @@
+import { chunk } from '../_shared/sourceHealthRules.ts'
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const SEEN_URL_BATCH = 40
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -63,6 +66,7 @@ Deno.serve(async (req) => {
       `)
       .eq('is_active', true)
       .eq('topics.is_active', true)
+      .eq('topics.is_archived', false) // archived feeds are not gathered; un-archiving restores it
       .eq('content_sources.is_active', true)
 
     if (topicId) {
@@ -105,15 +109,17 @@ Deno.serve(async (req) => {
         )
         
         // Check which topic-relevant URLs we've seen before
-        const { data: seenUrls, error: seenError } = await supabase
-          .from('scraped_urls_history')
-          .select('url')
-          .eq('topic_id', topicSource.topic_id)
-          .eq('source_id', topicSource.source_id)
-          .in('url', topicRelevantUrls)
-
-        if (seenError) {
-          throw new Error(`Failed to check seen URLs: ${seenError.message}`)
+        // Small batches keep each lookup URL short, so long link lists never fail
+        const seenUrls: { url: string }[] = []
+        for (const batch of chunk(topicRelevantUrls, SEEN_URL_BATCH)) {
+          const { data, error: seenError } = await supabase
+            .from('scraped_urls_history')
+            .select('url')
+            .eq('topic_id', topicSource.topic_id)
+            .eq('source_id', topicSource.source_id)
+            .in('url', batch)
+          if (seenError) throw new Error(`Failed to check seen URLs: ${seenError.message}`)
+          seenUrls.push(...(data || []))
         }
 
         const seenUrlSet = new Set(seenUrls?.map(u => u.url) || [])

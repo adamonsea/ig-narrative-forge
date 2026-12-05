@@ -1,3 +1,4 @@
+import { isArchivedFeed } from '../_shared/liveFeeds.ts';
 import { categorizeEvent } from '../_shared/eventCategories.ts';
 import { factsHash } from '../_shared/editorial/caption.ts';
 import { cutOff, fetchFullDescriptions } from './detailPage.ts';
@@ -600,14 +601,15 @@ Deno.serve(async (req) => {
 
     if (body.action === 'refresh_all') {
       if (!isSystem) return json({ error: 'Unauthorized' }, 401);
-      const { data: sources, error } = await supabase.from('event_sources').select('id').eq('is_active', true).order('last_checked_at', { ascending: true, nullsFirst: true }).limit(60);
+      const { data: sources, error } = await supabase.from('event_sources').select('id, topic_id').eq('is_active', true).order('last_checked_at', { ascending: true, nullsFirst: true }).limit(60);
       if (error) throw error;
       // Each source is read in its own request (its own CPU budget); photos run last, also on their own
       const self = `${Deno.env.get('SUPABASE_URL')}/functions/v1/scrape-whats-on`;
       const call = (payload: Record<string, unknown>) => fetch(self, {
         method: 'POST', headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
       }).then(async (r) => ({ ok: r.ok, status: r.status, body: await r.text().catch(() => '') })).catch((e) => ({ ok: false, status: 0, body: String(e) }));
-      const ids = (sources || []).map((s: { id: string }) => s.id);
+      const ids: string[] = [];
+      for (const s of (sources || []) as { id: string; topic_id: string }[]) if (!(await isArchivedFeed(supabase, s.topic_id))) ids.push(s.id);
       inBackground((async () => {
         const failed: string[] = [];
         for (let i = 0; i < ids.length; i += 2) {
