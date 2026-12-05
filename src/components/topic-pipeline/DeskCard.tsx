@@ -72,7 +72,11 @@ export function DeskCard({
       tabIndex={-1}
       data-revealed={revealed || keepActions ? "true" : "false"}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setRevealed(false);
+        const next = e.relatedTarget as Element | null;
+        if (e.currentTarget.contains(next)) return;
+        // Focus moving into a card's open menu (rendered elsewhere on the page) must not hide its actions.
+        if (next?.closest?.('[role="menu"],[data-radix-popper-content-wrapper]')) return;
+        setRevealed(false);
       }}
       className={cn(
         "desk-card group relative rounded-xl border border-border bg-card outline-none transition-[box-shadow,opacity] duration-200 hover:shadow-md",
@@ -230,26 +234,22 @@ export function PublishSplitButton({
         {label}
       </Button>
       {onPublishWithoutPicture && (
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  size="sm"
-                  disabled={off}
-                  aria-label="More options"
-                  onClick={(e) => e.stopPropagation()}
-                  className="rounded-l-none border-l border-primary-foreground/25 px-2"
-                >
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>More options</TooltipContent>
-          </Tooltip>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="sm"
+              disabled={off}
+              aria-label="More options"
+              title="More options"
+              onClick={(e) => e.stopPropagation()}
+              className="min-w-11 rounded-l-none border-l border-primary-foreground/25 px-3"
+            >
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenuItem onSelect={onPublish}>{label}</DropdownMenuItem>
-            <DropdownMenuItem onSelect={onPublishWithoutPicture}>{withoutPictureLabel}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => onPublish()}>{label}</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-11" onSelect={() => onPublishWithoutPicture()}>{withoutPictureLabel}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}
