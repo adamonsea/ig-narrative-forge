@@ -341,6 +341,7 @@ const FILTER_SETTLE_S = 3.0;
 export const SceneFilter = ({ reduced, cue, tap }: SceneProps) => {
   const kept = useSceneContent().keptHeadlines;
   const u = useUnit();
+  const tall = isPortrait();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const stackRef = useRef<HTMLDivElement | null>(null);
   // Distance (unscaled px) that lifts the kept stack from the bottom to the centre.
@@ -361,8 +362,10 @@ export const SceneFilter = ({ reduced, cue, tap }: SceneProps) => {
         {[0, 1, 2, 3, 4].map((i) => (
           <motion.div
             key={`d-${i}`}
-            className="absolute h-[calc(var(--u)*7)] w-[calc(var(--u)*22)] rounded-[calc(var(--u)*1.5)] border-[calc(var(--u)*0.4)] border-white/15 bg-white/[0.06]"
-            style={{ left: `${4 + i * 18}%` }}
+            className={`absolute h-[calc(var(--u)*7)] rounded-[calc(var(--u)*1.5)] border-[calc(var(--u)*0.4)] border-white/15 bg-white/[0.06] ${tall ? 'w-[calc(var(--u)*44)]' : 'w-[calc(var(--u)*22)]'}`}
+            style={tall
+              ? { left: 'calc(50% - (var(--u) * 22))', top: `calc(var(--u) * ${i * 8})` }
+              : { left: `${4 + i * 18}%` }}
             initial={{ y: 0, opacity: 0.8 }}
             animate={{ y: reduced ? 90 : u * 55, opacity: 0 }}
             transition={{ duration: reduced ? 0.4 : 1.7, delay: i * 0.16, ease: 'easeIn' }}
@@ -582,6 +585,7 @@ export const ScenePublish = ({ reduced, cue, tap }: SceneProps) => {
 
 export const SceneEditor = ({ reduced, cue, tap }: SceneProps) => {
   const titles = useSceneContent().editorRows;
+  const tall = isPortrait();
   const [approved, setApproved] = useState(reduced);
   const [swiped, setSwiped] = useState(reduced);
   useBeats([
@@ -628,7 +632,7 @@ export const SceneEditor = ({ reduced, cue, tap }: SceneProps) => {
           </motion.span>
         </Chunk>
         <motion.div
-          animate={swiped ? { x: reduced ? 0 : 600, opacity: 0 } : {}}
+          animate={swiped ? (tall ? { scale: reduced ? 1 : 0.96, opacity: 0 } : { x: reduced ? 0 : 600, opacity: 0 }) : {}}
           transition={{ duration: 0.45, ease: 'easeIn' }}
         >
           <Row label="Spike" title={titles?.spiked} />
