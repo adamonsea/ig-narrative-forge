@@ -28,21 +28,8 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
 
-    // Deactivate sources with 0% success rate and at least 3 scrape attempts
-    const { data: failingSources, error: queryError } = await supabase
-      .from('content_sources')
-      .update({ 
-        is_active: false,
-        updated_at: new Date().toISOString()
-      })
-      .eq('success_rate', 0)
-      .gte('articles_scraped', 3)
-      .eq('is_active', true)
-      .select('id, source_name, canonical_domain');
-
-    if (queryError) {
-      throw queryError;
-    }
+    // Health owns bounded recovery. Switching off a shared source would strand other feeds.
+    const failingSources: { id: string; source_name: string; canonical_domain: string }[] = [];
 
     const deactivatedCount = failingSources?.length || 0;
     

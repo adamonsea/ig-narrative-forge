@@ -9,6 +9,7 @@ import { resolveDomainProfile } from '../_shared/domain-profiles.ts';
 // and every one of them fails soft so existing behaviour is never disrupted.
 import { attemptDeepRecovery } from '../_shared/deep-recovery.ts';
 import { recordScrapeRun } from '../_shared/scrape-run-logger.ts';
+import { probeSource, readKnownSource } from '../_shared/sourceHealRuntime.ts';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
 
 const corsHeaders = {
@@ -601,6 +602,14 @@ serve(async (req) => {
         const sourcePromise = (async () => {
           try {
 
+            if (source.source_config?.resilience?.headlines_only || source.source_config?.resilience?.method === 'sitemap') {
+              const read = await readKnownSource(source.normalizedUrl);
+              const { data: base } = await supabase.from('content_sources').select('scraping_config').eq('id', source.source_id).single();
+              const stored = await dbOps.storeArticles(read.items.map((i) => ({ title: i.title, body: i.body, source_url: i.url, ...(i.publishedAt ? { published_at: i.publishedAt } : {}), word_count: i.body.split(/\s+/).length, headline_only: i.body.split(/\s+/).length < 100 })), topicId, source.source_id, effectiveMaxAgeDays, base?.scraping_config || {});
+              await recordScrapeRun(supabase, { source_id: source.source_id, topic_id: topicId, method: read.method, urls_discovered: read.items.length, urls_new: stored.articlesStored || 0, articles_stored: stored.articlesStored || 0, error_code: read.outcome === 'unreadable' ? 'all_methods_failed' : undefined });
+              return { sourceId: source.source_id, sourceName: source.source_name, success: read.outcome !== 'unreadable', articlesFound: read.items.length, articlesScraped: stored.articlesStored || 0, articlesStored: stored.articlesStored || 0 } as ScraperSourceResult;
+            }
+
             // Log diagnosis before scraping
             const diagnosisCheck = await scraper.quickDiagnosis(source.normalizedUrl);
             if (diagnosisCheck) {
@@ -737,6 +746,14 @@ serve(async (req) => {
 
                 // ADDITIVE FALLBACK: the page loaded but no links were extracted.
                 // Try sitemaps / JSON-LD, then AI extraction. Fails soft.
+                try {
+                  const healed = await probeSource(supabase, topicId, source.normalizedUrl, { sourceId: source.source_id, persist: true });
+                  if (healed.repaired) {
+                    const restored = await dbOps.storeArticles(healed.items.filter((i) => i.body.split(/\s+/).length >= 100).map((i) => ({ title: i.title, body: i.body, source_url: i.url, ...(i.publishedAt ? { published_at: i.publishedAt } : {}), word_count: i.body.split(/\s+/).length })), topicId, source.source_id, effectiveMaxAgeDays, source.scraping_config || {});
+                    await recordScrapeRun(supabase, { source_id: source.source_id, topic_id: topicId, method: `heal:${healed.method}`, methods_tried: healed.tried, urls_discovered: healed.items.length, urls_new: restored.articlesStored || 0, articles_stored: restored.articlesStored || 0 });
+                    return { sourceId: source.source_id, sourceName: source.source_name, success: true, articlesFound: healed.items.length, articlesScraped: restored.articlesStored || 0, articlesStored: restored.articlesStored || 0, executionTimeMs: Date.now() - startTime } as ScraperSourceResult;
+                  }
+                } catch (e) { console.warn('Bounded source heal deferred', e instanceof Error ? e.message : e); }
                 const recovery = await attemptDeepRecovery(supabase, dbOps, {
                   sourceUrl: source.normalizedUrl,
                   sourceId: source.source_id,

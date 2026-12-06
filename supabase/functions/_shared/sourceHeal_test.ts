@@ -1,0 +1,15 @@
+import {assertEquals} from 'https://deno.land/std@0.192.0/testing/asserts.ts';
+import {canHeal,HEAL_LIMITS,parseFeed,readSource,looksLikeEvents,headlineSlides} from './sourceHeal.ts';
+const words=Array(120).fill('reporting').join(' ');
+Deno.test('headline-only story keeps the supplied headline exactly, with no invented summary',()=>assertEquals(headlineSlides('A publisher headline'),[{slideNumber:1,content:'A publisher headline',altText:'A publisher headline'}]));
+Deno.test('RSS and Atom retain real titles, text and source links',()=>{assertEquals(parseFeed('<feed><entry><title>A story</title><link href="https://example.com/one"/><content>Facts</content></entry></feed>','https://example.com')[0]?.url,'https://example.com/one');});
+Deno.test('one heal per day',()=>assertEquals(canHeal([Date.now()-1000],Date.now()),false));
+Deno.test('three heals per week then seven-day backoff',()=>{const now=Date.now();assertEquals(canHeal([now-2*86400000,now-3*86400000,now-4*86400000],now),false);assertEquals(canHeal([now-8*86400000],now),true);});
+Deno.test('backoff runs seven days from the third attempt, not the first',()=>{const now=Date.now();assertEquals(canHeal([now-3*86400000,now-7*86400000,now-8*86400000],now),false);});
+Deno.test('Firecrawl one per attempt, global daily cap ten',()=>{assertEquals(HEAL_LIMITS.firecrawlPerAttempt,1);assertEquals(HEAL_LIMITS.firecrawlPerDay,10);});
+Deno.test('RSS chosen silently over an empty page; no writes',async()=>{const r=await readSource('https://example.com',{read:async u=>u.endsWith('/feed/')?`<rss><item><title>Real story</title><link>https://example.com/one</link><description>${words}</description></item></rss>`:'',page:()=>({items:[],links:[]})});assertEquals(r.outcome,'connected');assertEquals(r.method,'rss');assertEquals(r.items.length,1);});
+Deno.test('headlines never become made-up article bodies',async()=>{const r=await readSource('https://example.com',{read:async()=>'',page:(_,u)=>({items:u==='https://example.com'?[{url:u+'/one',title:'Headline',body:'',publishedAt:null}]:[],links:[]})});assertEquals(r.outcome,'partial');assertEquals(r.items[0]?.body,'');});
+Deno.test('blocked source is unreadable, paid fallback called once',async()=>{let n=0;const r=await readSource('https://example.com',{read:async()=>{throw Error('403')},page:()=>({items:[],links:[]}),firecrawl:async()=>{n++;return null}});assertEquals(r.outcome,'unreadable');assertEquals(n,1);});
+Deno.test('off-host items cannot repair or contaminate a source',async()=>{const r=await readSource('https://example.com',{read:async()=>'',page:()=>({items:[{url:'https://other.com/a',title:'Another owner',body:words,publishedAt:null}],links:[]})});assertEquals(r.items.length,0);});
+Deno.test('events sitemap detected as listings',()=>assertEquals(looksLikeEvents('','https://example.com/wp-sitemap-posts-event-1.xml'),true));
+Deno.test('bounded safe reads even on many sitemap links',async()=>{let n=0;await readSource('https://example.com',{read:async()=>{n++;return '<sitemap><loc>https://example.com/map.xml</loc></sitemap>'},page:()=>({items:[],links:[]})});assertEquals(n<=16,true);});

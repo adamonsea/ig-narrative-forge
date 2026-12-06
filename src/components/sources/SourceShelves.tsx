@@ -79,6 +79,14 @@ export function SourceShelves(p: SourceShelvesProps) {
     placeholderData: (prev) => prev,
   });
   const periodOf = useMemo(() => new Map((periods ?? []).map((r) => [`${r.kind}:${r.source_id}`, r])), [periods]);
+  const { data: heals } = useQuery({
+    queryKey: ['source-repairs', p.topicId, scrapedKey],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('source_heal_attempts').select('source_id,status,created_at').eq('topic_id', p.topicId).order('created_at', { ascending: false }).limit(200);
+      if (error) throw error;
+      return data;
+    }, staleTime: 60_000,
+  });
 
   const cards = useMemo(() => {
     const byId = new Map((rhythm ?? []).map((r) => [r.source_id, r]));
@@ -92,9 +100,11 @@ export function SourceShelves(p: SourceShelvesProps) {
         addedAt: r?.added_at ?? null,
         today,
       });
-      return { source, verdict, dots: r?.last7 ?? Array(7).fill(0), gap: typicalGapDays(arrivalDays), lastArrivalAt: r?.last_arrival_at ?? null, name: source.source_name, health: verdict.health };
+      const heal = heals?.find((h) => h.source_id === source.id);
+      const stillBroken = verdict.health === 'failing' && (!r?.last_arrival_at || !heal || Date.parse(r.last_arrival_at) < Date.parse(heal.created_at));
+      return { source: { ...source, heal_state: stillBroken ? heal?.status ?? 'waiting' : undefined }, verdict, dots: r?.last7 ?? Array(7).fill(0), gap: typicalGapDays(arrivalDays), lastArrivalAt: r?.last_arrival_at ?? null, name: source.source_name, health: verdict.health };
     });
-  }, [p.sources, rhythm, today]);
+  }, [p.sources, rhythm, today, heals]);
 
   const activeNews = cards.filter((c) => c.source.is_active !== false).sort(attentionOrder);
   const archivedNews = cards.filter((c) => c.source.is_active === false).sort((a, b) => a.name.localeCompare(b.name));

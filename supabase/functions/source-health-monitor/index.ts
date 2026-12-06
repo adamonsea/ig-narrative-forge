@@ -4,6 +4,8 @@ import { FEATURES } from '../_shared/parked-features.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { feedTemperature, judgeSource, newAlertKeys, type SourceVerdict } from '../_shared/sourceHealthRules.ts';
+import { probeSource } from '../_shared/sourceHealRuntime.ts';
+import { canHeal } from '../_shared/sourceHeal.ts';
 
 // Daily source health: measured only from the live pipeline (topic_articles for news sources,
 // events for events sources), only for active sources on live feeds (active, not archived).
@@ -60,7 +62,7 @@ serve(async (req) => {
 
     // Sources
     const [{ data: newsAll, error: nErr }, { data: eventAll, error: eErr }] = await Promise.all([
-      supabase.from('content_sources').select('id, source_name, canonical_domain, topic_id, created_at, last_failure_reason, last_failure_at, is_own')
+      supabase.from('content_sources').select('id, source_name, feed_url, canonical_domain, topic_id, created_at, last_failure_reason, last_failure_at, is_own')
         .eq('is_active', true).in('is_own', FEATURES.ownContent ? [false] : [false, true]),
       supabase.from('event_sources').select('id, name, url, topic_id, created_at, last_error, last_checked_at').eq('is_active', true),
     ]);
@@ -122,6 +124,25 @@ serve(async (req) => {
         a24: a.filter((t) => now - t <= DAY).length, a7: a.filter((t) => now - t <= 7 * DAY).length });
     }
 
+    // Heal only broken news sources, before owner alerts. Never treat quiet sites as blocked.
+    const { data: healHistory } = await supabase.from('source_heal_attempts').select('source_id, status, created_at').order('created_at', { ascending: false }).limit(1000);
+    const healBySource = new Map<string, string>();
+    for (const h of healHistory || []) if (h.source_id && !healBySource.has(h.source_id)) healBySource.set(h.source_id, h.status);
+    if (sendEmail && !test) {
+      let tried = 0;
+      for (const r of rows.filter((r) => r.kind === 'news' && r.v.state === 'broken' && r.v.broken_kind !== 'curatr')) {
+        if (tried >= 2) break; // Bound each daily job's wall time as well as paid requests.
+        const src = news.find((s) => s.id === r.id);
+        if (!src?.feed_url) continue;
+        if (!canHeal((healHistory || []).filter((h) => h.source_id === r.id).map((h) => Date.parse(h.created_at)), now)) continue;
+        try {
+          tried++;
+          const read = await probeSource(supabase, r.topic_id, src.feed_url, { sourceId: r.id, persist: true });
+          healBySource.set(r.id, read.repaired ? 'repaired' : read.outcome);
+          if (read.repaired) r.v = { ...r.v, state: 'quiet', broken_kind: null, detail: 'Reading restored; next gather will use the working route' };
+        } catch (e) { console.warn('Source heal deferred', r.id, e instanceof Error ? e.message : e); }
+      }
+    }
     const topicName = new Map(live.map((t) => [t.id, t.name]));
     const iso = new Date(now).toISOString();
     if (rows.length) {
@@ -166,7 +187,7 @@ serve(async (req) => {
 
     // Email decision
     const currentKeys = [
-      ...rows.filter((r) => r.v.state === 'broken').map((r) => `broken:${r.id}:${r.v.broken_kind}`),
+      ...rows.filter((r) => r.v.state === 'broken' && (r.kind === 'events' || r.v.broken_kind === 'curatr' || ['unreadable', 'partial', 'failed'].includes(healBySource.get(r.id) ?? ''))).map((r) => `broken:${r.id}:${r.v.broken_kind}`),
       ...temps.filter((t) => t.is_customer && t.below_normal).map((t) => `below:${t.topic_id}`),
     ];
     const { data: sentRows } = await supabase.from('source_health_alerts_sent').select('item_key');

@@ -26,3 +26,7 @@
 
 - Source health (`source-health-monitor`) measures only the live pipeline (topic_articles for news, events for events sources), only on live feeds; states/feed temperature come from pure rules in `_shared/sourceHealthRules.ts` (each source against its own 30-day median gap; Curatr bug vs site split), emailing only new items via `source_health_alerts_sent` plus a Monday summary; legacy `articles` gave false alarms.
 - Schedulers skip archived feeds via `_shared/liveFeeds.ts` `isArchivedFeed` (sources untouched); un-archiving restores gathering.
+
+- Source resilience runs through `_shared/sourceHeal.ts` with the safe scheduled adapter `_shared/sourceHealRuntime.ts`; add tests and failed-gather repairs share the ladder, use system-only durable claims (one/day, three/week, seven-day backoff, one Firecrawl/attempt, ten/day), and save repairs only in feed-scoped overrides/domain profiles, never disabling shared sources, so a repair cannot strand another tenant.
+- Headline-only source items carry `source_headline_only` on that feed's arrival and use `headlineSlides` verbatim without a model; normal review/publish gates and source credit remain unchanged, so missing reporting never becomes invented copy.
+- Publisher robots policy is parsed only in `_shared/robotsPolicy.ts` (events re-export the same default); scheduled repairs and add-source reads use safe public URLs and honour that policy, so recovery is not a robots bypass.

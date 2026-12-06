@@ -24,14 +24,16 @@ export interface StoryDraft {
 interface AddStoryDialogProps {
   topicId: string;
   onContentProcessed: () => void;
+  initialMode?: Mode;
+  triggerLabel?: string;
 }
 
 type Mode = 'paste' | 'link' | 'file';
 
-export const AddStoryDialog = ({ topicId, onContentProcessed }: AddStoryDialogProps) => {
+export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'paste', triggerLabel = 'Story' }: AddStoryDialogProps) => {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>('paste');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -169,9 +171,9 @@ export const AddStoryDialog = ({ topicId, onContentProcessed }: AddStoryDialogPr
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)} className="gap-2">
+      <Button variant="outline" size="sm" onClick={() => { setMode(initialMode); setOpen(true); }} className="gap-2">
         <Plus className="w-4 h-4" />
-        Story
+        {triggerLabel}
       </Button>
 
       <WorkspaceDrawer

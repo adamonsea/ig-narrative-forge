@@ -684,7 +684,8 @@ export const UnifiedSourceManager = ({
             p_source_config: {
               added_via: 'unified_source_manager',
               added_at: new Date().toISOString(),
-              original_name: src.source_name.trim()
+              original_name: src.source_name.trim(),
+              ...(override?.reading ? { feed_url: override.reading.url, resilience: { method: override.reading.method, headlines_only: override.reading.outcome === 'partial' } } : {}),
             }
           });
 
@@ -698,6 +699,9 @@ export const UnifiedSourceManager = ({
         } else {
           // Create new source with Arc API config if detected
           const scrapingConfig: any = {};
+          if (override?.reading) {
+            scrapingConfig.resilience = { method: override.reading.method, url: override.reading.url, headlines_only: override.reading.outcome === 'partial' };
+          }
           
           if (validationResult?.arcInfo?.arcCompatible) {
             scrapingConfig.arcCompatible = true;
@@ -738,7 +742,8 @@ export const UnifiedSourceManager = ({
             p_source_config: {
               added_via: 'unified_source_manager',
               added_at: new Date().toISOString(),
-              created_with_topic: true
+              created_with_topic: true,
+              ...(override?.reading ? { feed_url: override.reading.url, resilience: { method: override.reading.method, headlines_only: override.reading.outcome === 'partial' } } : {}),
             }
           });
 

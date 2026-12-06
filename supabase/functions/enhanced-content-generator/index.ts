@@ -10,6 +10,7 @@ import { llmFetch } from '../_shared/llm-router.ts';
 import { familySafeVerdict, familySafeReason } from '../_shared/family-safe.ts';
 import { storyLengthRules, withinStoryLength, STORY_LENGTH_TOLERANCE } from '../_shared/storyLength.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
+import { headlineSlides } from '../_shared/sourceHeal.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -1383,7 +1384,10 @@ Return in JSON format:
     let slides: SlideContent[];
     const actualProvider = 'deepseek';
 
-    try {
+    const headlineOnly = article.import_metadata?.source_headline_only === true;
+    if (headlineOnly) {
+      slides = headlineSlides(String(article.import_metadata.source_headline || article.title));
+    } else try {
       if (!deepseekApiKey && !Deno.env.get('LOVABLE_API_KEY')) {
         throw new Error('No AI provider configured (LOVABLE_API_KEY or DEEPSEEK_API_KEY)');
       }
@@ -1428,7 +1432,9 @@ Return in JSON format:
     // Generate post copy with DeepSeek
     let postCopy: { caption: string; hashtags: string[] };
     
-    try {
+    if (headlineOnly) {
+      postCopy = { caption: article.title, hashtags: [] };
+    } else try {
       if (!deepseekApiKey && !Deno.env.get('LOVABLE_API_KEY')) {
         throw new Error('No AI provider configured (LOVABLE_API_KEY or DEEPSEEK_API_KEY)');
       }

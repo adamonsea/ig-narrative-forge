@@ -26,6 +26,7 @@ import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
 import { AdaptiveLengthControls } from "@/components/settings/AdaptiveLengthControls";
 import { DEFAULT_ADAPTIVE_CARD_LIMITS } from "@/lib/storyLength";
 import { FeedLookPreview } from "@/components/settings/look/FeedLookPreview";
+import { SourceCannotRead } from '@/components/sources/SourceCannotRead';
 
 /**
  * /design — the workspace design system, rendered from the parts the Desk already uses.
@@ -360,6 +361,9 @@ export default function DesignSystem() {
               </Spec>
               <Spec name="Error · one sentence, one fix">
                 <InlineError message="Couldn't read this source." actionLabel="Try again" onAction={() => {}} />
+              </Spec>
+              <Spec name="Source alternatives">
+                <SourceCannotRead site="a publisher" topicId="" />
               </Spec>
               <Spec name="Empty · one line, one action">
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border p-4">

@@ -109,6 +109,16 @@ Parked: audio briefings (already parked).
 ## Later: owner sources
 - [ ] Owner sources (claimed or verified): let a feed's own blog, press releases or original reporting run longer (In-depth/Extended) and carry its own closing call to action. Guide with nudges and where settings sit, not hard locks. Not building yet.
 
+## Source resilience (approved 6 Dec)
+- [x] Source-credit smoke: actual closing-slide outbound URL verified.
+- [x] Shared dry-run reading ladder, capped repair attempts and Firecrawl budget; feed-scoped source/domain memory.
+- [x] Health/gather repair integration; no automatic shared-source deactivation.
+- [x] Test-on-add, listings suggestion, can't-read alternatives in Sources; expectation copy (frontend unpublished).
+- [x] Six-site dry runs; SIBA live repair/read-back; 22 rule tests, repair SQL isolation 5/5, smoke 14/15 (existing Lisbon picture gap), isolation 23/23, unchanged feed IDs/order.
+- [ ] Signed-in Sources add/alternatives check: owner session unavailable on user-managed Supabase.
+- [ ] BN1/Chamber deployed re-test after CPU optimisation: daily attempt cap holds further checks until tomorrow.
+- [ ] Later: newsletter inbound (separate approval and DNS/service setup).
+
 ## Agency accounts (4 Dec)
 - [x] Data, guarded credit RPCs, ledger, alerts, overheads; staff manager access; staff-created feeds auto-join.
 - [x] Spend from included credits then allocation; pauses in gates and paid manual actions; Desk banner.

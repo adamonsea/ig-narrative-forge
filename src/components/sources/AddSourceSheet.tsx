@@ -17,8 +17,12 @@ import { isOrganiserShop, ticketPlatformOf } from '@/lib/ticketPlatforms';
 import { addSourceNameFromLink, addSourceHost } from '@/lib/addSource';
 
 import { useTrustGuard } from "@/hooks/useTrustGuard";
+import { useServerFn } from '@tanstack/react-start';
+import { testSource, type SourceReadResult } from '@/lib/sourceResilience.functions';
+import { SourceCannotRead } from './SourceCannotRead';
+import { InlineError } from '@/components/ui/editorial';
 
-export interface NewNewsSource { name: string; url: string; trust: boolean; trustDays: number }
+export interface NewNewsSource { name: string; url: string; trust: boolean; trustDays: number; reading?: SourceReadResult }
 
 type Step = 'link' | 'news' | 'events' | 'find';
 
@@ -44,24 +48,34 @@ export function AddSourceSheet({
   const trustCheck = useTrustGuard(topicId);
   const [trustDays, setTrustDays] = useState(1);
   const [adding, setAdding] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [reading, setReading] = useState<SourceReadResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const checkSource = useServerFn(testSource);
 
   useEffect(() => {
-    if (!open) { setStep('link'); setUrl(''); setName(''); setTrust(false); setTrustDays(1); setAdding(false); }
+    if (!open) { setStep('link'); setUrl(''); setName(''); setTrust(false); setTrustDays(1); setAdding(false); setReading(null); setError(null); }
   }, [open]);
 
   const host = addSourceHost(url);
   const broad = Boolean(url.trim()) && trustCheck({ url: url.trim(), name }) === "broad";
   const platform = step === 'events' ? ticketPlatformOf(url) : null;
   const organiser = platform ? isOrganiserShop(url) : false;
-  const next = () => {
+  const next = async () => {
     if (!host) return;
     setName(addSourceNameFromLink(url));
-    setStep(isEventsSourceKind(detectSourceKind(url)) ? 'events' : 'news');
+    if (isEventsSourceKind(detectSourceKind(url))) { setStep('events'); return; }
+    setChecking(true); setError(null);
+    try {
+      const result = await checkSource({ data: { topicId, url: /^https?:\/\//i.test(url) ? url.trim() : `https://${url.trim()}` } });
+      setReading(result); setStep('news');
+    } catch { setError('The check could not finish. Try again later.'); }
+    finally { setChecking(false); }
   };
 
   const addNews = async () => {
     setAdding(true);
-    const ok = await onAddNews({ name: name.trim(), url: url.trim(), trust: trust && !broad, trustDays });
+    const ok = await onAddNews({ name: name.trim(), url: reading?.url ?? url.trim(), trust: trust && !broad, trustDays, ...(reading ? { reading } : {}) });
     setAdding(false);
     if (ok) onOpenChange(false);
   };
@@ -84,13 +98,15 @@ export function AddSourceSheet({
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); next(); }}>
               <div className="space-y-2">
                 <Label htmlFor="add-source-link" className="text-sm">Link</Label>
-                <Input id="add-source-link" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+                <Input id="add-source-link" inputMode="url" autoFocus value={url} onChange={(e) => { setUrl(e.target.value); setReading(null); }} placeholder="https://" disabled={checking} />
               </div>
+              <p className="text-sm text-muted-foreground">Most sites work. Some publishers block automated reading.</p>
+              {error && <InlineError message={error} />}
               <div className="flex items-center justify-between gap-3">
                 {finder ? (
                   <Button type="button" variant="link" className="h-auto px-0 text-muted-foreground" onClick={() => setStep('find')}>Find sources</Button>
                 ) : <span />}
-                <Button type="submit" disabled={!host}>Next</Button>
+                <Button type="submit" disabled={!host || checking}>{checking ? 'Checking…' : 'Next'}</Button>
               </div>
             </form>
           )}
@@ -109,6 +125,9 @@ export function AddSourceSheet({
 
               {step === 'news' ? (
                 <div className="space-y-4">
+                  {reading && <p className="text-base" role="status">{reading.outcome === 'connected' ? `Connected: ${reading.count} stories found` : reading.outcome === 'partial' ? 'Partly: headlines only, stories will link out' : "Can't be read"}</p>}
+                  {reading?.events && <div className="space-y-3"><p className="text-base">Looks like a what's-on listing.</p><Button variant="outline" onClick={() => setStep('events')}>Add as events</Button></div>}
+                  {reading?.outcome === 'unreadable' && <SourceCannotRead site={host} topicId={topicId} rssUrl={reading.rssUrl} onRss={(u) => { setUrl(u); setStep('link'); }} />}
                   <div className="space-y-2">
                     <Label htmlFor="add-source-name" className="text-sm">Name</Label>
                     <Input id="add-source-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
@@ -139,7 +158,7 @@ export function AddSourceSheet({
                       </SelectContent>
                     </Select>
                   )}
-                  <Button onClick={addNews} disabled={adding || !name.trim()}>
+                  <Button onClick={addNews} disabled={adding || !name.trim() || reading?.outcome === 'unreadable' || reading?.events}>
                     {adding && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Add
                   </Button>
                 </div>

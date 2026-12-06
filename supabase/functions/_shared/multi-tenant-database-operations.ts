@@ -17,6 +17,8 @@ const isValidUUID = (str: string | undefined | null): boolean => {
 };
 
 export interface ArticleData {
+  id?: string;
+  headline_only?: boolean;
   title: string
   body?: string
   author?: string
@@ -504,6 +506,7 @@ export class MultiTenantDatabaseOperations {
         keyword_matches: this.findKeywordMatches(article, topic),
         processing_status: existingTopicArticle ? existingTopicArticle.processing_status : 'new', // Preserve existing status
         import_metadata: {
+          ...(article.headline_only ? { source_headline_only: true, source_headline: article.title } : {}),
           scrape_method: 'multi_tenant',
           scrape_timestamp: new Date().toISOString(),
           source_domain: sourceDomain

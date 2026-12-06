@@ -14,6 +14,7 @@ import { useTrustGuard } from "@/hooks/useTrustGuard";
 import { isLookout } from "@/lib/lookout";
 import { FEATURES } from "@/lib/featureFlags";
 import { Figure, BackfillFold, HealthLine, InfoTip, PanelSection } from "./SourcePanelParts";
+import { SourceCannotRead } from './SourceCannotRead';
 
 export interface NewsSourceView {
   id: string;
@@ -30,6 +31,7 @@ export interface NewsSourceView {
   scraping_config?: any | undefined;
   is_own?: boolean | undefined;
   own_mode?: 'as_written' | 'summarise' | undefined;
+  heal_state?: string | undefined;
 }
 
 export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDays: number; lookout: boolean; own?: boolean | undefined; ownMode?: 'as_written' | 'summarise' | undefined }
@@ -108,6 +110,13 @@ export function NewsSourcePanel({
                 )}
               </div>
             </SheetHeader>
+
+            {!archived && topicId && ['unreadable', 'failed', 'partial'].includes(source.heal_state ?? '') && (
+              <PanelSection title="Other ways">
+                <SourceCannotRead site={source.source_name} topicId={topicId} />
+              </PanelSection>
+            )}
+            {!archived && source.heal_state === 'waiting' && <p className="px-6 pb-6 text-base text-muted-foreground">We're checking other ways to read this site.</p>}
 
             <PanelSection title="Last 7 days">
               <SourceDots counts={dots} size="lg" />

@@ -43,8 +43,26 @@ async def feed(p, slug):
         pass
     imgs = await page.evaluate("[...document.images].filter(i=>i.complete&&i.naturalWidth>0).length")
     check(f"{slug}: pictures show", imgs >= 1, f"{imgs} loaded")
-    body = await page.inner_text("body")
-    check(f"{slug}: source credit visible", any(w in body for w in ["Read the full", "Source", "Photo", "via", "More at"]))
+    # Credits live on a story's closing slide, not necessarily its cover.
+    story = page.locator('[data-story-id]').first
+    if await story.count():
+        slides = story.get_by_role('button', name=r'Go to slide', exact=False)
+        if await slides.count():
+            await slides.last.click()
+        source = story.get_by_role('button', name='Read the full', exact=False).first
+        try:
+            await source.wait_for(state='visible', timeout=5000)
+            # Capture the actual outbound target without loading the publisher.
+            await page.evaluate("window.open = url => { window.__smokeSourceUrl = String(url); return null; }")
+            await source.click()
+            href = await page.evaluate('window.__smokeSourceUrl')
+            check(f"{slug}: source credit visible", bool(href and href.startswith(('https://', 'http://'))), href or 'missing URL')
+        except Exception:
+            check(f"{slug}: source credit visible", False, 'closing slide has no visible source link')
+    else:
+        # Events-led feeds have credited event links rather than story slides.
+        source = page.get_by_role('link', name='More at', exact=False).first
+        check(f"{slug}: source credit visible", await source.count() > 0)
     await page.mouse.wheel(0, 3000); await page.wait_for_timeout(1500)
     check(f"{slug}: scroll works", await page.evaluate("scrollY") > 300)
     check(f"{slug}: no page errors", not errors, "; ".join(errors)[:200])

@@ -8,6 +8,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { ShopSuggestions } from './ShopSuggestions';
+import { useServerFn } from '@tanstack/react-start';
+import { testSource, type SourceReadResult } from '@/lib/sourceResilience.functions';
+import { SourceCannotRead } from './SourceCannotRead';
 
 interface SourceSuggestion {
   url: string;
@@ -40,6 +43,8 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
+  const [unreadable, setUnreadable] = useState<string | null>(null);
+  const checkSource = useServerFn(testSource);
 
   const linkedUrls = async () => {
     const { data } = await supabase
@@ -61,7 +66,7 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
       const [existing, res] = await Promise.all([
         linkedUrls(),
         supabase.functions.invoke('suggest-content-sources', {
-          body: { topicName, description, keywords: keywords.join(', '), topicType, region, enhanced: true,
+          body: { topicId, topicName, description, keywords: keywords.join(', '), topicType, region, enhanced: true,
             focusPlatforms: ['WordPress', 'RSS', 'Substack', 'News'], excludeProblematic: true },
         }),
       ]);
@@ -92,10 +97,15 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
   const add = async (s: SourceSuggestion) => {
     setAdding(s.url);
     try {
-      const domain = new URL(s.url).hostname.replace('www.', '');
+      const reading: SourceReadResult = await checkSource({ data: { topicId, url: s.url } });
+      if (reading.outcome === 'unreadable' || reading.events) {
+        setUnreadable(s.source_name);
+        return;
+      }
+      const domain = new URL(reading.url).hostname.replace('www.', '');
       const { data: existingSource } = await supabase
         .from('content_sources').select('id')
-        .eq('feed_url', s.url)
+        .eq('feed_url', reading.url)
         .limit(1).maybeSingle();
       let sourceId = existingSource?.id;
       if (!sourceId) {
@@ -105,7 +115,7 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
         const { data: created, error } = await supabase
           .from('content_sources')
           .insert({
-            source_name: s.source_name, feed_url: s.url, canonical_domain: domain, content_type: 'news',
+            source_name: s.source_name, feed_url: reading.url, canonical_domain: domain, content_type: 'news',
             credibility_score: Math.min(95, credibility), is_active: true, topic_id: topicId,
             source_type: s.type === 'RSS' ? 'rss' : 'website', ...opt("region", topicType === 'regional' ? region : null),
           })
@@ -113,11 +123,11 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
         if (error) throw error;
         sourceId = created.id;
       }
-      const { error: linkError } = await supabase.rpc('add_source_to_topic', { p_topic_id: topicId, p_source_id: sourceId, p_source_config: {} });
+      const { error: linkError } = await supabase.rpc('add_source_to_topic', { p_topic_id: topicId, p_source_id: sourceId, p_source_config: { feed_url: reading.url, resilience: { method: reading.method, headlines_only: reading.outcome === 'partial' } } });
       if (linkError) throw new Error(linkError.message);
       setSuggestions((prev) => prev.filter((x) => x.url !== s.url));
       setAdded((n) => n + 1);
-      toast({ title: 'Added', description: s.source_name });
+      toast({ title: reading.outcome === 'partial' ? 'Partly: headlines only, stories will link out' : `Connected: ${reading.count} stories found`, description: s.source_name });
       onSourceAdded?.();
       window.dispatchEvent(new CustomEvent('sourceAdded'));
     } catch (error) {
@@ -147,6 +157,7 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
 
   return (
     <div className="space-y-4" aria-live="polite">
+      {unreadable && <SourceCannotRead site={unreadable} topicId={topicId} onAdded={onSourceAdded} />}
       {suggestions.length > 0 ? (
         <ul className="space-y-2">
           {suggestions.map((s) => {

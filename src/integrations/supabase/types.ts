@@ -4439,6 +4439,75 @@ export type Database = {
         }
         Relationships: []
       }
+      source_heal_attempts: {
+        Row: {
+          created_at: string
+          firecrawl_used: boolean
+          found: number
+          id: string
+          method: string | null
+          source_id: string | null
+          source_url: string
+          status: string
+          topic_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          firecrawl_used?: boolean
+          found?: number
+          id?: string
+          method?: string | null
+          source_id?: string | null
+          source_url: string
+          status?: string
+          topic_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          firecrawl_used?: boolean
+          found?: number
+          id?: string
+          method?: string | null
+          source_id?: string | null
+          source_url?: string
+          status?: string
+          topic_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "source_heal_attempts_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "content_sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_heal_attempts_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "content_sources_basic"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_heal_attempts_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "source_heal_attempts_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       source_health_alerts_sent: {
         Row: {
           first_sent_at: string
@@ -7890,6 +7959,10 @@ export type Database = {
         Returns: boolean
       }
       can_manage_topic: { Args: { p_topic_id: string }; Returns: boolean }
+      can_view_source_repairs: {
+        Args: { p_topic_id: string }
+        Returns: boolean
+      }
       can_view_topic_stats: { Args: { p_topic_id: string }; Returns: boolean }
       can_view_user_stats: { Args: { p_user_id: string }; Returns: boolean }
       check_feed_handle: {
@@ -7903,6 +7976,10 @@ export type Database = {
       check_source_validate_rate: { Args: { p_user: string }; Returns: boolean }
       check_topic_slug_available: { Args: { p_slug: string }; Returns: boolean }
       claim_feed_handover: { Args: { p_token: string }; Returns: string }
+      claim_source_heal: {
+        Args: { p_source_id: string; p_topic_id: string; p_url: string }
+        Returns: string
+      }
       claim_story_illustration: {
         Args: { p_regenerate: boolean; p_story_id: string }
         Returns: string
@@ -9145,6 +9222,10 @@ export type Database = {
       rescore_articles_for_topic: {
         Args: { p_topic_id: string }
         Returns: undefined
+      }
+      reserve_source_heal_firecrawl: {
+        Args: { p_attempt: string }
+        Returns: boolean
       }
       reserve_user_credits: {
         Args: {

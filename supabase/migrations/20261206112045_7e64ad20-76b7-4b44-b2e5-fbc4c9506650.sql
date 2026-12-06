@@ -1,0 +1,11 @@
+CREATE INDEX source_heal_source_lookup ON public.source_heal_attempts(source_id);
+CREATE OR REPLACE FUNCTION public.claim_source_heal(p_topic_id uuid,p_source_id uuid,p_url text) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE k uuid; latest timestamptz; earliest timestamptz; recent_count integer; BEGIN
+ IF (SELECT auth.role()) IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'Not allowed'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtext('source-heal:'||p_topic_id::text||':'||COALESCE(p_source_id::text,p_url)));
+ IF NOT EXISTS(SELECT 1 FROM topics WHERE id=p_topic_id AND is_active AND NOT COALESCE(is_archived,false)) THEN RETURN NULL; END IF;
+ IF p_source_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM content_sources c WHERE c.id=p_source_id AND c.is_active AND NOT c.is_own AND ((c.topic_id=p_topic_id AND NOT EXISTS(SELECT 1 FROM topic_sources x WHERE x.topic_id=p_topic_id AND x.source_id=c.id AND NOT x.is_active)) OR EXISTS(SELECT 1 FROM topic_sources x WHERE x.topic_id=p_topic_id AND x.source_id=c.id AND x.is_active))) THEN RETURN NULL; END IF;
+ SELECT max(created_at),min(created_at),count(*) INTO latest,earliest,recent_count FROM (SELECT created_at FROM source_heal_attempts WHERE topic_id=p_topic_id AND source_id IS NOT DISTINCT FROM p_source_id AND (p_source_id IS NOT NULL OR source_url=p_url) ORDER BY created_at DESC LIMIT 3) a;
+ IF recent_count=3 AND latest-earliest<interval '7 days' AND latest>now()-interval '7 days' THEN RETURN NULL; END IF;
+ IF EXISTS(SELECT 1 FROM source_heal_attempts WHERE topic_id=p_topic_id AND source_id IS NOT DISTINCT FROM p_source_id AND (p_source_id IS NOT NULL OR source_url=p_url) AND created_at>now()-interval '1 day') OR (SELECT count(*) FROM source_heal_attempts WHERE topic_id=p_topic_id AND source_id IS NOT DISTINCT FROM p_source_id AND (p_source_id IS NOT NULL OR source_url=p_url) AND created_at>now()-interval '7 days')>=3 THEN RETURN NULL; END IF;
+ INSERT INTO source_heal_attempts(topic_id,source_id,source_url) VALUES(p_topic_id,p_source_id,p_url) RETURNING id INTO k; RETURN k; END $$;
+REVOKE ALL ON FUNCTION public.claim_source_heal(uuid,uuid,text) FROM PUBLIC,anon,authenticated; GRANT EXECUTE ON FUNCTION public.claim_source_heal(uuid,uuid,text) TO service_role;

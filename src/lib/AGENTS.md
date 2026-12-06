@@ -7,3 +7,5 @@
 - Reader themes use `eventThemes.ts` with the public Featured-only RPC; wake at three published upcoming events, share events once, rank pinned then busiest next 14 days, and fill existing What's on slots, so tagging and ingestion stay independent.
 - Theme card look: `groupArt` (saved picture > owner category > name-matched category > plain card) and `feedSwatches` (feed colours only); pictures made/uploaded once via story-illustrator `groupArt`.
 - Adaptive news-summary bounds resolve only in shared `storyLength.ts`, passed as per-feed config by the writer; future publisher-owned content must opt into a separate policy, so external-summary limits never leak into owned content.
+
+- Add-source checks call the existing guarded ingestion service through `sourceResilience.functions.ts`; `sourceBearer` attaches the existing session only on server-function calls, so the new path adds no auth bypass or credentials to client data.

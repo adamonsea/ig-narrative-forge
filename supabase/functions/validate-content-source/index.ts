@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { isServiceRole, getUser, unauthorized, requireTopicManager } from '../_shared/auth.ts';
+import { probeSource } from '../_shared/sourceHealRuntime.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -14,6 +15,7 @@ interface ValidationRequest {
   region?: string;
   topicId?: string;
   existingCanonicalDomain?: string; // For checking domain consistency
+  resilience?: boolean;
 }
 
 interface ValidationResult {
@@ -453,7 +455,7 @@ serve(async (req) => {
   }
 
   try {
-    const { url, sourceType, topicType, region, topicId, existingCanonicalDomain }: ValidationRequest = await req.json();
+    const { url, sourceType, topicType, region, topicId, existingCanonicalDomain, resilience }: ValidationRequest = await req.json();
     if (!isServiceRole(req)) {
       const user = await getUser(req);
       if (!user) return unauthorized(corsHeaders);
@@ -468,6 +470,14 @@ serve(async (req) => {
       }
     }
 
+    if (resilience) {
+      if (!topicId) return new Response(JSON.stringify({ success: false, error: 'Feed required' }), { status: 400, headers: corsHeaders });
+      const svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const denied = await requireTopicManager(req, svc, topicId, corsHeaders);
+      if (denied) return denied;
+      const read = await probeSource(svc, topicId, url);
+      return new Response(JSON.stringify({ success: true, outcome: read.outcome, url: read.url, method: read.method, count: read.items.length, events: read.events, rssUrl: read.rssUrl }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
     console.log('🔍 Validating source:', { url, sourceType, topicType, existingCanonicalDomain });
 
     const result: ValidationResult = {
