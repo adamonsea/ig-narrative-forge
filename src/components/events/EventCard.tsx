@@ -11,6 +11,7 @@ import { dateBlock, eventTime, priceLine, type WhatsOnFeedEvent } from "@/lib/wh
 import { eventPhotoUrl } from "@/lib/eventPhotos";
 import { completeDescription } from "@/lib/eventDescription";
 import { nextCalendarHint } from "@/lib/calendarHint";
+import { eventHeadline } from "@/lib/eventTitle";
 
 function brandVars(color?: string | null) {
   const p = feedBrandPalette(color);
@@ -106,6 +107,7 @@ export function EventPhotoBand({ src, fallback }: { src: string; fallback: React
  * whole sentences by completeDescription(). Both slides are top-aligned; the one link sits below both.
  */
 function EventCardView({ event: e, brandColor, isOwner = false, currency = null, Illustration = EventCategoryIllustration }: EventCardProps) {
+  const title = eventHeadline(e.title);
   const ref = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   useEffect(() => {
@@ -127,7 +129,7 @@ function EventCardView({ event: e, brandColor, isOwner = false, currency = null,
   }, []);
   useEffect(() => { if (inView) setRevealed(true); }, [inView]);
   const addToCalendar = () => {
-    downloadIcs({ id: e.id, title: e.title, start_date: e.start_date, start_time: e.start_time, location: e.location, source_url: e.source_url, description: completeDescription(e.description) });
+    downloadIcs({ id: e.id, title: title, start_date: e.start_date, start_time: e.start_time, location: e.location, source_url: e.source_url, description: completeDescription(e.description) });
     if (!isOwner) recordEventClick(e.id, "calendar");
   };
 
@@ -138,7 +140,7 @@ function EventCardView({ event: e, brandColor, isOwner = false, currency = null,
   const source = e.source_name || "the organiser";
 
   // Longer titles step down a size so the whole title fits below the illustration band
-  const titleSize = e.title.length > 50 ? "text-2xl md:text-3xl" : e.title.length > 28 ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl";
+  const titleSize = title.length > 50 ? "text-2xl md:text-3xl" : title.length > 28 ? "text-3xl md:text-4xl" : "text-4xl md:text-5xl";
   const first = (
     <div key="date" className="flex h-full flex-col">
       <div className="relative h-[184px] shrink-0">
@@ -156,14 +158,14 @@ function EventCardView({ event: e, brandColor, isOwner = false, currency = null,
         </div>
         <div className="absolute bottom-0 left-0 right-0 px-5 md:px-8">
           <div className="mx-auto w-full max-w-xl">
-            <EventDateButton ymd={e.start_date} title={e.title} revealed={revealed} animate={animateHint} onAdd={addToCalendar} className="translate-y-1/2" />
+            <EventDateButton ymd={e.start_date} title={title} revealed={revealed} animate={animateHint} onAdd={addToCalendar} className="translate-y-1/2" />
           </div>
         </div>
       </div>
       <div className="min-h-0 flex-1 px-5 pb-14 pt-[96px] md:px-8 md:pb-16">
         <div className="mx-auto w-full max-w-xl">
           <h3 className={`line-clamp-4 font-lexend font-semibold leading-[1.1] text-pretty ${titleSize}`}>
-            <span className="sr-only">{`${b.weekday} ${b.day} ${b.month}, ${EVENT_CATEGORY_LABELS[category]}: `}</span>{e.title}
+            <span className="sr-only">{`${b.weekday} ${b.day} ${b.month}, ${EVENT_CATEGORY_LABELS[category]}: `}</span>{title}
           </h3>
           {e.location && <p className="mt-3 line-clamp-2 text-lg opacity-75 md:text-xl">{e.location}</p>}
         </div>
@@ -189,10 +191,10 @@ function EventCardView({ event: e, brandColor, isOwner = false, currency = null,
   );
 
   return (
-    <Card ref={ref} className="feed-card w-full overflow-hidden shadow-lg" style={brandVars(brandColor)} aria-label={`Event: ${e.title}`}>
+    <Card ref={ref} className="feed-card w-full overflow-hidden shadow-lg" style={brandVars(brandColor)} aria-label={`Event: ${title}`}>
       <div className="relative flex h-[600px] flex-col">
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          <EmblaSlideCarousel slides={[first, second]} height="100%" showDots dotStyle="instagram" ariaLabel={`Event: ${e.title}`} />
+          <EmblaSlideCarousel slides={[first, second]} height="100%" showDots dotStyle="instagram" ariaLabel={`Event: ${title}`} />
         </div>
         <div className="flex min-h-[68px] items-center justify-center p-4">
           {e.source_url && (

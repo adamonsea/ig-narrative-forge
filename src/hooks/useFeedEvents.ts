@@ -7,6 +7,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { mergeEventPages, nextEventsOffset, EVENTS_PER_PAGE, type WhatsOnFeedEvent } from "@/lib/whatsOn";
 import type { PublicEventTheme } from "@/lib/eventThemes";
+import { withEventHeadlines } from "@/lib/eventTitle";
 
 /** Independent of the first-card path; only public Featured groups come back. */
 export function usePublicEventThemes(topicId: string | undefined, enabled: boolean) {
@@ -18,7 +19,7 @@ export function usePublicEventThemes(topicId: string | undefined, enabled: boole
       if (!topicId) return [];
       const { data, error } = await supabase.rpc("get_public_event_themes", { p_topic_id: topicId });
       if (error) throw error;
-      return (data ?? []) as unknown as PublicEventTheme[];
+      return ((data ?? []) as unknown as PublicEventTheme[]).map((theme) => ({ ...theme, events: withEventHeadlines(theme.events) }));
     },
   });
 }
@@ -34,7 +35,7 @@ export function useWhatsOnEvents(topicId: string | undefined, enabled: boolean) 
     queryFn: async () => {
       const { data, error } = await (supabase.rpc as any)("get_topic_whats_on", { p_topic_id: topicId });
       if (error) throw error;
-      return (data ?? []) as WhatsOnFeedEvent[];
+      return withEventHeadlines((data ?? []) as WhatsOnFeedEvent[]);
     },
   });
 }
@@ -54,7 +55,7 @@ export function useEventsFeed(topicId: string | undefined, enabled: boolean) {
         p_topic_id: topicId, p_limit: EVENTS_PER_PAGE, p_offset: pageParam,
       });
       if (error) throw error;
-      return (data ?? []) as WhatsOnFeedEvent[];
+      return withEventHeadlines((data ?? []) as WhatsOnFeedEvent[]);
     },
     getNextPageParam: (_last, pages) => nextEventsOffset(pages),
   });

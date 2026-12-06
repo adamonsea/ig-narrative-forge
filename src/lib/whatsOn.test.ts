@@ -79,7 +79,8 @@ describe("the What's on card set", () => {
   it("cover names the first two events then the rest as a count", () => {
     const events = [ev("Jazz at The Lamb", THU, "20:00:00"), ev("The Nutcracker", "2026-11-14"), ...[1, 2, 3, 4, 5, 6].map((n) => ev(`x${n}`, "2026-11-20"))];
     expect(coverSentence(events, THU)).toBe("Tonight: Jazz at The Lamb · Sat: The Nutcracker + 6 more");
-    expect(coverSentence(events.slice(0, 3), THU)).toBe("Tonight: Jazz at The Lamb · Sat: The Nutcracker · Fri: x1");
+    expect(coverSentence(events.slice(0, 3), THU)).toBe("Tonight: Jazz at The Lamb · Sat: The Nutcracker · Fri: X1");
+    expect(coverSentence([ev("WINTER MARKET", THU)], THU)).toBe("Tonight: Winter market");
   });
 
   it("formats the date badge and time", () => {

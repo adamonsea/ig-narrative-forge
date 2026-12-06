@@ -2,6 +2,8 @@
  * Feed API v1 — events. Pure shaping of the guarded `feed_api_events` result into the public JSON contract.
  * No UI, no tenant values: liftable as-is. Stories and pins will be added as sibling modules with the same envelope.
  */
+import { eventHeadline } from "@/lib/eventTitle";
+
 export const FEED_API_SITE = "https://curatr.pro";
 export const STORAGE_BASE = "https://fpoywkjgdapgjtdeooak.supabase.co/storage/v1/object/public/topic-assets/";
 
@@ -41,7 +43,7 @@ export function decodeCursor(cursor: string | null): number | null {
 
 export function shapeEvent(e: RawEvent, handle: string): ApiEvent {
   const out: ApiEvent = {
-    id: e.id, title: e.title, description: e.description, start_date: e.start_date,
+    id: e.id, title: eventHeadline(e.title), description: e.description, start_date: e.start_date,
     start_time: e.start_time ? e.start_time.slice(0, 5) : null,
     run_start: e.end_date && e.end_date !== e.start_date ? (e.run_start ?? e.start_date) : null,
     run_end: e.end_date && e.end_date !== e.start_date ? e.end_date : null,

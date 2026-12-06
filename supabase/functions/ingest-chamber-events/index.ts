@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { requireFeedCaller } from '../_shared/auth.ts';
+import { eventHeadline } from '../_shared/eventTitle.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -136,7 +137,7 @@ serve(async (req) => {
             topic_id: topic.id,
             external_id: String(e.eventID),
             source_api: SOURCE_API,
-            title: cleanTitle(e.title),
+            title: eventHeadline(cleanTitle(e.title)),
             description: toPlainText(e.details),
             start_date: e.start.slice(0, 10),
             start_time: e.allDay ? null : e.start.slice(11, 19) || null,

@@ -6,6 +6,7 @@ import { Calendar, MapPin, ExternalLink, RefreshCw, AlertCircle, Trash2, Clock, 
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format, isToday, isTomorrow, isWithinInterval, addDays } from "date-fns";
+import { eventHeadline } from "@/lib/eventTitle";
 
 interface Event {
   id: string;
@@ -193,7 +194,7 @@ const EventsListing: React.FC<EventsListingProps> = ({ topicId, onEventsCountCha
                     <div className="flex items-start gap-3">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-1">
-                          <h4 className="font-medium text-sm">{event.title}</h4>
+                          <h4 className="font-medium text-sm">{eventHeadline(event.title)}</h4>
                           {getEventTypeBadge(event.event_type)}
                           <Badge variant="outline" className="text-xs">
                             #{event.rank_position}

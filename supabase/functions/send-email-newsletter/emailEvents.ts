@@ -6,6 +6,7 @@
  */
 import { eventIllustrationTint, feedBrandPalette, type RGB } from '../_shared/feedBrandColor.ts';
 import { formatPrice } from '../_shared/currency.ts';
+import { eventHeadline } from '../_shared/eventTitle.ts';
 import { eventArtUrl } from './eventArt.ts';
 
 export const CATEGORY_LABELS: Record<string, string> = {
@@ -94,6 +95,7 @@ export function enrichEmailEvents(
     const photo = d && !d.image_hidden && isStoredEventPhoto(d.image_path) ? emailPhotoUrl(opts.supabaseUrl, d.image_path) : null;
     return {
       ...e,
+      title: eventHeadline(e.title),
       category_label: category && category !== 'other' ? CATEGORY_LABELS[category] : null,
       photo_url: photo,
       art_url: eventArtUrl(category, opts.origin),

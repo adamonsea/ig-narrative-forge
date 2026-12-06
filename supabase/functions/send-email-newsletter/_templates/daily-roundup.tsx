@@ -17,6 +17,7 @@ import * as React from 'npm:react@18.3.1'
 import { EventCards } from './event-cards.tsx'
 import type { EmailBrand, RichEmailEvent } from '../emailEvents.ts'
 import { dailyEventsHeading, type DailyEmailEvent } from '../dailyEvents.ts'
+import { eventHeadline } from '../../_shared/eventTitle.ts'
 
 interface EmailStory {
   id: string;
@@ -195,10 +196,10 @@ const renderEvents = (events: DailyEmailEvent[], heading: string, first: boolean
             </Text>
             {event.url ? (
               <Link href={event.url} target="_blank" style={eventTitleLink}>
-                {event.title}
+                {eventHeadline(event.title)}
               </Link>
             ) : (
-              <Text style={eventTitle}>{event.title}</Text>
+              <Text style={eventTitle}>{eventHeadline(event.title)}</Text>
             )}
             {event.location && <Text style={eventLocation}>{event.location}</Text>}
           </Section>

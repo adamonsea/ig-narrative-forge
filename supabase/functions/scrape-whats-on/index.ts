@@ -1,5 +1,6 @@
 import { isArchivedFeed } from '../_shared/liveFeeds.ts';
 import { categorizeEvent } from '../_shared/eventCategories.ts';
+import { eventHeadline, withEventHeadlines } from '../_shared/eventTitle.ts';
 import { factsHash } from '../_shared/editorial/caption.ts';
 import { cutOff, fetchFullDescriptions } from './detailPage.ts';
 import { generateEventCopy } from '../_shared/editorial/generate.ts';
@@ -214,6 +215,7 @@ async function adoptEarlierRows(supabase: Db, reader: EventReader, source: Sourc
 
 async function storeEvents(supabase: Db, reader: EventReader, source: Source, events: ReaderEvent[], verdicts: Verdict[], scores: (number | null)[], noCopy = false, partial = false) {
   if (!events.length) return; // never wipe a source's events on an empty read
+  events = withEventHeadlines(events);
   const now = new Date().toISOString();
   // Editorial profile on: end dates are kept and hand-edited facts are locked (off = unchanged behaviour)
   const { data: profileRow } = await supabase.from('feed_editorial_profiles').select('enabled').eq('topic_id', source.topic_id).maybeSingle();
@@ -568,12 +570,12 @@ async function suggestEvent(supabase: Db, profiles: Profiles, req: Request, b: S
   }
 
   const ctx = await topicContextFor(supabase, profiles, b.topicId);
-  const ev = { title: b.title, venue: b.venue };
+  const ev = { title: eventHeadline(b.title), venue: b.venue };
   const [verdict] = judgeEvents([ev], ctx.profile, url);
   const score = combineRelevance(baseEventScore(ev, ctx.config), verdict, hasLocalEvidence(ev, ctx.profile));
   const { status, reason } = suggestionStatus(verdict);
   const { error } = await supabase.from('events').insert({
-    topic_id: b.topicId, title: b.title, start_date: b.date, start_time: b.time ? `${b.time}:00` : null,
+    topic_id: b.topicId, title: ev.title, start_date: b.date, start_time: b.time ? `${b.time}:00` : null,
     location: b.venue, source_url: url, source_name: hostOf(url), source_api: 'reader',
     external_id: `${who}|${where}|${crypto.randomUUID()}`, event_type: 'other',
     status, exclusion_reason: reason, kept_by_owner: false, relevance_score: score,

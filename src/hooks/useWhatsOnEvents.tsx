@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { londonToday, onePerTitle, upcomingWhatsOn, type WhatsOnFeedEvent } from "@/lib/whatsOn";
+import { withEventHeadlines } from "@/lib/eventTitle";
 
 const feedKey = (topicId: string | undefined) => ["whats-on", topicId] as const;
 const deskKey = (topicId: string | undefined) => ["event-desk", topicId] as const;
@@ -71,11 +72,11 @@ export function useEventDesk(topicId: string | undefined) {
           .order("start_date").limit(2000),
       ]);
       if (queueRes.error) throw queueRes.error;
-      const rows = (queueRes.data ?? []) as unknown as DeskEvent[];
-      const published = (publishedRes.data ?? []) as unknown as DeskEvent[];
-      const publishedTitles = new Set([...((liveRes.data ?? []) as WhatsOnFeedEvent[]), ...published].map((e) => e.title.toLowerCase().replace(/\s+/g, " ").trim()));
+      const rows = withEventHeadlines((queueRes.data ?? []) as unknown as DeskEvent[]);
+      const published = withEventHeadlines((publishedRes.data ?? []) as unknown as DeskEvent[]);
+      const allLive = withEventHeadlines((liveRes.data ?? []) as WhatsOnFeedEvent[]);
+      const publishedTitles = new Set([...allLive, ...published].map((e) => e.title.toLowerCase().replace(/\s+/g, " ").trim()));
       const notLive = (e: DeskEvent) => !publishedTitles.has(e.title.toLowerCase().replace(/\s+/g, " ").trim());
-      const allLive = (liveRes.data ?? []) as WhatsOnFeedEvent[];
       const live = upcomingWhatsOn(allLive, today);
       return {
         eventsOn: Boolean((topicRes.data as any)?.events_enabled),

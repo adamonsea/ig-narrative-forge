@@ -1,5 +1,6 @@
 import { completeDescription } from "@/lib/eventDescription";
 import { dateBlock, eventTime, priceLine } from "@/lib/whatsOn";
+import { eventHeadline } from "@/lib/eventTitle";
 
 export interface SocialEvent {
   title: string;
@@ -23,5 +24,5 @@ export function socialWhen(e: Pick<SocialEvent, "start_date" | "start_time">): s
 export function eventCaption(e: SocialEvent, opts: { feedName: string; feedUrl: string; currency?: string | null | undefined }): string {
   const facts = [socialWhen(e), e.location, priceLine(e.price, e.is_free, opts.currency)].filter(Boolean);
   const blurb = completeDescription(e.description);
-  return [e.title, facts.join(" · "), blurb, `More on ${opts.feedName}: ${opts.feedUrl}`].filter(Boolean).join("\n\n");
+  return [eventHeadline(e.title), facts.join(" · "), blurb, `More on ${opts.feedName}: ${opts.feedUrl}`].filter(Boolean).join("\n\n");
 }

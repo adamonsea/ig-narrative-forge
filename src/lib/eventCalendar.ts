@@ -2,6 +2,8 @@
  * Add to calendar: a calendar file (.ics) built in the reader's browser from the event's own facts.
  * No outside service. Times are the listing's local time (floating), since listings give local times.
  */
+import { eventHeadline } from "@/lib/eventTitle";
+
 export interface CalendarEvent {
   id: string;
   title: string;
@@ -42,7 +44,7 @@ export function buildIcs(e: CalendarEvent, now = new Date()): string {
   }
   const lines = [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Curatr//Events//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-    "BEGIN:VEVENT", `UID:${e.id}@curatr.pro`, `DTSTAMP:${stamp}`, ...when, `SUMMARY:${esc(e.title)}`,
+    "BEGIN:VEVENT", `UID:${e.id}@curatr.pro`, `DTSTAMP:${stamp}`, ...when, `SUMMARY:${esc(eventHeadline(e.title))}`,
     ...(e.location ? [`LOCATION:${esc(e.location)}`] : []),
     ...(e.source_url ? [`URL:${e.source_url}`] : []),
     ...(e.description || e.source_url ? [`DESCRIPTION:${esc([e.description, e.source_url].filter(Boolean).join("\n\n"))}`] : []),
@@ -57,7 +59,7 @@ export function downloadIcs(e: CalendarEvent): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `${e.title.replace(/[^\w\s-]/g, "").trim().slice(0, 60) || "event"}.ics`;
+  a.download = `${eventHeadline(e.title).replace(/[^\w\s-]/g, "").trim().slice(0, 60) || "event"}.ics`;
   document.body.appendChild(a);
   a.click();
   a.remove();

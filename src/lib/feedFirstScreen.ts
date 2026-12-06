@@ -7,6 +7,7 @@ import { optimizeImageUrl } from "@/lib/imageOptimization";
 import { showEventsInFeed, EVENTS_PER_PAGE } from "@/lib/whatsOn";
 import { eventCardMode } from "@/lib/feedCardPositions";
 import { isStoredEventPhoto } from "@/lib/eventPhotoPath";
+import { withEventHeadlines } from "@/lib/eventTitle";
 
 const SUPABASE_URL = "https://fpoywkjgdapgjtdeooak.supabase.co";
 const KEY =
@@ -122,5 +123,5 @@ export async function feedFirstScreen(slug: string, limit = 20): Promise<FeedFir
     firstCover = cover ? optimizeImageUrl(cover, { width: px, height: Math.round(px * 0.75), quality: 75 }) : null;
     firstCoverMedia = "(max-width: 400px) and (min-resolution: 2dppx)";
   }
-  return { topicId, rows: rows ?? [], popularity: popularity ?? [], meta: meta ?? [], publicTopic, fullTopic, insight, events: events ?? null, firstCover, firstCoverMedia };
+  return { topicId, rows: rows ?? [], popularity: popularity ?? [], meta: meta ?? [], publicTopic, fullTopic, insight, events: events ? withEventHeadlines(events) : null, firstCover, firstCoverMedia };
 }

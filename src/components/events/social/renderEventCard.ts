@@ -13,6 +13,7 @@ import { EventCategoryIllustration } from "@/components/events/EventCategoryIllu
 import { eventIllustrationTint, feedBrandPalette, toCss } from "@/lib/feedBrandColor";
 import { eventPhotoUrl } from "@/lib/eventPhotos";
 import { dateBlock } from "@/lib/whatsOn";
+import { eventHeadline } from "@/lib/eventTitle";
 import type { SocialEvent } from "./eventCaption";
 import { encodeMp4 } from "./encodeMp4";
 import { H, LINE_HEIGHT, TILE, TITLE_MAX_LINES, W, posterLayout, titleSize } from "./posterLayout";
@@ -112,10 +113,11 @@ export function drawPosterFrame(ctx: CanvasRenderingContext2D, e: SocialEvent, o
   ctx.fillRect(0, 0, W, H);
 
   // Title layout first, so the tile can sit above it
-  const size = titleSize(e.title);
+  const title = eventHeadline(e.title);
+  const size = titleSize(title);
   ctx.font = `700 ${size}px ${FONT}`;
   const probe = posterLayout(1, size);
-  const lines = wrap(ctx, e.title, probe.textWidth, TITLE_MAX_LINES);
+  const lines = wrap(ctx, title, probe.textWidth, TITLE_MAX_LINES);
   const L = posterLayout(lines.length, size);
 
   // Calendar page: settles in with a slight turn

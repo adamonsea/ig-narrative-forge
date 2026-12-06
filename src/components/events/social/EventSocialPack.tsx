@@ -9,6 +9,7 @@ import { InlineError } from "@/components/ui/editorial";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { eventCaption, type SocialEvent } from "./eventCaption";
+import { eventHeadline } from "@/lib/eventTitle";
 import { H, SAFE, W } from "./posterLayout";
 import {
   MOTION_SECONDS, assetFileName, downloadBlob, drawPosterFrame, playPoster, preparePoster,
@@ -70,7 +71,7 @@ function PosterPreview({ event, look }: { event: SocialEvent; look: RenderOpts }
   return (
     <div className="flex items-end justify-center gap-2">
       <div className="relative w-48 overflow-hidden rounded-lg border bg-muted" style={{ aspectRatio: `${W} / ${H}` }}>
-        <canvas ref={canvasRef} width={W} height={H} className={cn("h-full w-full", !prep && "opacity-0")} aria-label={`Poster preview: ${event.title}`} role="img" />
+        <canvas ref={canvasRef} width={W} height={H} className={cn("h-full w-full", !prep && "opacity-0")} aria-label={`Poster preview: ${eventHeadline(event.title)}`} role="img" />
         {!prep && <div className="absolute inset-0 animate-pulse bg-muted" aria-hidden="true" />}
         {guides && (
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
@@ -109,7 +110,7 @@ export function EventSocialPack({ event, topicId }: { event: SocialEvent; topicI
   const draft = look ? eventCaption(event, look) : "";
   const [caption, setCaption] = useState(draft);
   useEffect(() => { setCaption(draft); }, [draft]);
-  const name = assetFileName(event.title);
+  const name = assetFileName(eventHeadline(event.title));
 
   const run = async (kind: "image" | "video") => {
     if (!look) return;

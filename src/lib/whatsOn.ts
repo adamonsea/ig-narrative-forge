@@ -3,6 +3,7 @@
  * and the feed's "What's on" card set.
  */
 import { formatPrice } from "./currency";
+import { eventHeadline } from "./eventTitle";
 
 // ---------- sources ----------
 
@@ -22,7 +23,7 @@ export function previewSentence(found: number, example?: { title: string; start_
   if (found <= 0) return "No upcoming events found on this page.";
   const noun = found === 1 ? "upcoming event" : "upcoming events";
   if (!example) return `Found ${found} ${noun}`;
-  return `Found ${found} ${noun}, e.g. ‘${example.title}’ on ${shortDate(example.start_date)}`;
+  return `Found ${found} ${noun}, e.g. ‘${eventHeadline(example.title)}’ on ${shortDate(example.start_date)}`;
 }
 
 /** Readership line; hidden at zero. */
@@ -172,7 +173,7 @@ export function shortDay(e: Pick<WhatsOnFeedEvent, "start_date" | "start_time">,
 /** Cover lines that earn the stop: the first two or three events, then "+ N more". */
 export function coverLines<T extends Pick<WhatsOnFeedEvent, "start_date" | "start_time" | "title">>(events: T[], today: string) {
   const shown = events.length <= 3 ? events : events.slice(0, 2);
-  return { lines: shown.map((e) => ({ day: shortDay(e, today), title: e.title })), more: events.length - shown.length };
+  return { lines: shown.map((e) => ({ day: shortDay(e, today), title: eventHeadline(e.title) })), more: events.length - shown.length };
 }
 
 /** "Tonight: Jazz at The Lamb · Sat: The Nutcracker + 6 more" */

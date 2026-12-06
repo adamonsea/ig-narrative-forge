@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { showEventsInFeed, londonToday, type WhatsOnFeedEvent } from "@/lib/whatsOn";
 import { briefingWindow, pickBriefingEvents, briefingEventsLabel, type BriefingKind } from "@/lib/briefingEvents";
+import { withEventHeadlines } from "@/lib/eventTitle";
 
 export interface BriefingTopic {
   id: string;
@@ -38,7 +39,7 @@ export function useBriefingEvents(topic: BriefingTopic | null, kind: BriefingKin
       if (!settings.eventsInFeed) return { events: [] as WhatsOnFeedEvent[], readerSuggestions: false };
       const { data, error } = await (supabase.rpc as any)("get_topic_whats_on", { p_topic_id: topic!.id });
       if (error) throw error;
-      return { events: pickBriefingEvents((data ?? []) as WhatsOnFeedEvent[], window), readerSuggestions: settings.readerSuggestions };
+      return { events: pickBriefingEvents(withEventHeadlines((data ?? []) as WhatsOnFeedEvent[]), window), readerSuggestions: settings.readerSuggestions };
     },
   });
   const events = q.data?.events ?? [];

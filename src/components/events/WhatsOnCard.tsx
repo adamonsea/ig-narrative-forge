@@ -9,6 +9,7 @@ import { completeDescription } from "@/lib/eventDescription";
 import { optimizeImageUrl } from "@/lib/imageOptimization";
 import { EventCategoryIllustration } from "@/components/events/EventCategoryIllustration";
 import { coverLines, dateBadge, eventGroup, eventTime, type WhatsOnFeedEvent } from "@/lib/whatsOn";
+import { eventHeadline } from "@/lib/eventTitle";
 
 function brandVars(color?: string | null) {
   const p = feedBrandPalette(color);
@@ -102,7 +103,7 @@ export function WhatsOnCard({ events, today, label = "Next 2 weeks", title = "Wh
             <div className="text-xs font-semibold tracking-[0.1em]">{b.month}</div>
           </div>
           <h3 className={`mt-6 font-lexend font-semibold leading-[1.08] text-pretty ${blurb ? "line-clamp-3 text-3xl md:text-4xl" : "text-4xl md:text-5xl"}`}>
-            <span className="sr-only">{`${b.weekday} ${b.day} ${b.month}: `}</span>{e.title}
+            <span className="sr-only">{`${b.weekday} ${b.day} ${b.month}: `}</span>{eventHeadline(e.title)}
           </h3>
           {meta && <p className="mt-4 text-lg opacity-75 md:text-xl">{meta}</p>}
           {blurb && <p className="mt-3 line-clamp-3 text-lg leading-relaxed opacity-80 md:text-xl">{blurb}</p>}

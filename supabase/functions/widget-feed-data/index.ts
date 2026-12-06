@@ -6,6 +6,7 @@ import { SITE_URL } from "../_shared/brandConfig.ts";
 import { formatPrice, feedCurrency } from "../_shared/currency.ts";
 import { firstWidgetTab, mixWidgetCards, parseWidgetContent, parseWidgetStyle, resolveWidgetContent } from "../_shared/widgetContent.ts";
 import { EVENT_CATEGORY_LABELS } from "../_shared/eventCategories.ts";
+import { eventHeadline } from "../_shared/eventTitle.ts";
 import { currentFeedSlug } from "../_shared/feedSlug.ts";
 
 // Upcoming events looked up per widget request (also the cap on the "N events coming up" count)
@@ -417,7 +418,7 @@ serve(async (req) => {
         .filter(e => typeof e.source_url === 'string' && /^https?:\/\//i.test(e.source_url))
         .map(e => ({
           id: e.id,
-          title: e.title,
+          title: eventHeadline(e.title),
           start_date: e.start_date,
           start_time: typeof e.start_time === 'string' ? e.start_time.slice(0, 5) : null,
           venue: e.location || null,
