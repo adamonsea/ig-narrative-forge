@@ -124,8 +124,8 @@ export const WeeklyRoundupEmail = ({
               <Link key={story.id} href={story.story_url} target="_blank" style={storyLink}>
                 <Section style={storyCard}>
                   <Row>
+                    {story.thumbnail_url && (
                     <Column style={thumbnailColumn}>
-                      {story.thumbnail_url ? (
                         <Img
                           src={story.thumbnail_url}
                           alt={`${story.title} thumbnail`}
@@ -133,11 +133,9 @@ export const WeeklyRoundupEmail = ({
                           height={80}
                           style={thumbnail}
                         />
-                      ) : (
-                        <div style={placeholderThumb} />
-                      )}
                     </Column>
-                    <Column style={contentColumn}>
+                    )}
+                    <Column style={story.thumbnail_url ? contentColumn : textOnlyColumn}>
                       <Text style={storyTitle}>{story.title}</Text>
                       <Text style={sourceName}>{story.source_name}</Text>
                     </Column>
@@ -293,15 +291,12 @@ const thumbnail = {
   height: '80px',
 }
 
-const placeholderThumb = {
-  backgroundColor: '#e5e7eb',
-  borderRadius: '8px',
-  width: '80px',
-  height: '80px',
-}
-
 const contentColumn = {
   paddingLeft: '12px',
+  verticalAlign: 'top' as const,
+}
+
+const textOnlyColumn = {
   verticalAlign: 'top' as const,
 }
 

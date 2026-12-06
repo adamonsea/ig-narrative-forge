@@ -13,6 +13,7 @@ import { dedupeByEvent, EMAIL_DUPLICATE_THRESHOLD } from '../_shared/story-simil
 import { FEATURES } from '../_shared/parked-features.ts';
 import { pinLeadsEmail } from '../_shared/storyPin.ts';
 import { SITE_URL, senderFor } from "../_shared/brandConfig.ts";
+import { resolveStoryThumbnail } from './storyThumbnail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -48,29 +49,6 @@ interface EmailEvent {
   url: string | null;
 }
 
-
-/**
- * Returns an email-safe thumbnail URL.
- *
- * Email clients (especially Gmail, Outlook, Apple Mail) have unreliable
- * WebP support and aggressively proxy/strip large images (>200KB often
- * fails to render). Our Supabase storage assets are WebP at ~400KB each,
- * which is why thumbnails were appearing broken in inboxes.
- *
- * Since this project is on the Supabase Free plan (no /render/image/
- * transformation endpoint), we route the image through wsrv.nl — a free,
- * widely-used image proxy that resizes and re-encodes to JPEG. This:
- *   - converts WebP → JPEG (universal email client support)
- *   - resizes to email-appropriate width (~320px for retina @ 160 display)
- *   - reduces file size to ~30-60KB (well under email proxy limits)
- *
- * If/when this project upgrades to Supabase Pro, switch back to the
- * /storage/v1/render/image/public/ endpoint for first-party hosting.
- */
-function optimizeEmailThumbnail(url: string | null): string | null {
-  if (!url) return null;
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=320&output=jpg&q=75`;
-}
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -385,21 +363,12 @@ serve(async (req) => {
     const allStories = [...topicStories, ...fallbackStories];
 
     // Transform stories for email template
-    // Some publishers block the resize proxy (e.g. 401). Check each picture once and
-    // fall back to the original photo so emails never drop to no picture.
+    // Check each distinct picture once. Unavailable pictures become text-only cards.
     const thumbFor = new Map<string, string | null>();
-    await Promise.all(allStories.map(async (story) => {
-      const original = story.cover_illustration_url as string | null;
-      if (!original || thumbFor.has(original)) return;
-      const proxied = optimizeEmailThumbnail(original);
-      try {
-        const r = await fetch(proxied!, { signal: AbortSignal.timeout(6000) });
-        const ok = r.ok && (r.headers.get('content-type') || '').startsWith('image/');
-        await r.body?.cancel();
-        thumbFor.set(original, ok ? proxied : original);
-      } catch {
-        thumbFor.set(original, original);
-      }
+    const originals = new Set(allStories.map((story) => story.cover_illustration_url as string | null));
+    await Promise.all([...originals].map(async (original) => {
+      if (!original) return;
+      thumbFor.set(original, await resolveStoryThumbnail(original));
     }));
 
     const stories: EmailStory[] = allStories.map((story) => {
