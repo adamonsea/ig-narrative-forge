@@ -656,7 +656,7 @@ serve(async (req) => {
             console.log(`   Content Size: ${scrapeResult.contentSize || 'N/A'} bytes`);
             console.log(`   Processing Time: ${Date.now() - startTime}ms\n`);
 
-            if (scrapeResult.success && scrapeResult.articles.length > 0) {
+            if (scrapeResult.success && (scrapeResult.articles.length > 0 || scrapeResult.metadata?.no_eligible_items === true)) {
               // Get source scraping config for trusted source bypass
               const { data: sourceData } = await supabase
                 .from('content_sources')

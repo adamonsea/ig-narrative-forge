@@ -4,6 +4,7 @@
  */
 
 import { findPhotoCredit } from './photoCredit.ts';
+import { isQuietRssRead } from './rssReadStatus.ts';
 import { ScrapingResult, ArticleData } from './types.ts';
 import { UniversalContentExtractor } from './universal-content-extractor.ts';
 import { calculateRegionalRelevance } from './region-config.ts';
@@ -254,7 +255,7 @@ export class FastTrackScraper {
     if (preferredStrategy === 'rss' && !skipStrategies.has('rss')) {
       console.log('📰 Using preferred RSS strategy...');
       const rssResult = await this.tryFastRSSStrategy();
-      if (rssResult.success && rssResult.articles.length > 0) {
+      if (rssResult.success) {
         return rssResult;
       }
     }
@@ -310,7 +311,7 @@ export class FastTrackScraper {
     // Try RSS with reduced processing if not already tried
     if (!skipStrategies.has('rss') && preferredStrategy !== 'rss') {
       const rssResult = await this.tryFastRSSStrategy();
-      if (rssResult.success && rssResult.articles.length > 0) {
+      if (rssResult.success) {
         return rssResult;
       }
     }
@@ -663,7 +664,7 @@ export class FastTrackScraper {
             console.log(`📡 Trying feed: ${feedLink}`);
             const rssContent = await this.retryStrategy.fetchWithDomainSpecificStrategy(feedLink);
             const result = await this.parseFastRSSContent(rssContent, feedLink);
-            if (result.success && result.articles.length > 0) {
+            if (result.success) {
               console.log(`✅ Feed success: ${feedLink} → ${result.articles.length} articles`);
               return { ...result, method: 'rss' };
             } else {
@@ -739,13 +740,18 @@ export class FastTrackScraper {
 
       console.log(`📊 RSS Results: ${qualifiedCount} qualified, ${rejectedCount} rejected from ${itemMatches.length} items`);
 
+      const quiet = rejectedCount > 0 && isQuietRssRead(
+        itemMatches.map(item => this.extractXMLContent(item, 'pubDate') || this.extractXMLContent(item, 'published') || ''),
+        errors, Date.now(), this.sourceConfig?.trusted_max_age_days || 7
+      );
       return {
-        success: articles.length > 0,
+        success: articles.length > 0 || quiet,
         articles,
         articlesFound: itemMatches.length,
         articlesScraped: articles.length,
         errors,
-        method: 'rss'
+        method: 'rss',
+        ...(quiet ? { metadata: { no_eligible_items: true, age_filtered: itemMatches.length } } : {})
       };
 
     } catch (error) {
