@@ -62,7 +62,7 @@ export function rhythmSentence(gap: number | null): string | null {
 export function newsSourceHealth(i: NewsHealthInput): HealthVerdict {
   const fails = Number(i.consecutiveFailures) || 0;
   if (fails >= FAILURES_FOR_RED) {
-    return { health: "failing", label: "Can't be read", reason: `The last ${fails} reads failed. The link may have changed.` };
+    return { health: "failing", label: "Not reading", reason: `We couldn't read it the last ${fails} times. The link may have changed.` };
   }
   const lastDay = i.lastArrivalAt ? londonDay(i.lastArrivalAt) : [...i.arrivalDays].sort().pop() ?? null;
   if (!lastDay) {

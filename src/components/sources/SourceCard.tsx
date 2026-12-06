@@ -10,7 +10,7 @@ import { SourceDots } from "./SourceDots";
 export const HEALTH_FILL: Record<SourceHealth, string> = {
   healthy: "bg-mint-soft border-mint/35",
   quiet: "bg-attention-soft border-attention/40",
-  failing: "bg-destructive-soft border-destructive/35",
+  failing: "bg-muted border-border",
   new: "bg-muted border-border",
 };
 
@@ -18,14 +18,14 @@ export const HEALTH_FILL: Record<SourceHealth, string> = {
 export const HEALTH_DOT: Record<SourceHealth, string> = {
   healthy: "bg-mint-ink",
   quiet: "bg-attention-foreground",
-  failing: "bg-destructive-ink",
+  failing: "bg-attention-foreground",
   new: "bg-muted-foreground/60",
 };
 
 export const HEALTH_TEXT: Record<SourceHealth, string> = {
   healthy: "text-mint-ink",
   quiet: "text-attention-foreground",
-  failing: "text-destructive-ink",
+  failing: "text-foreground",
   new: "text-muted-foreground",
 };
 

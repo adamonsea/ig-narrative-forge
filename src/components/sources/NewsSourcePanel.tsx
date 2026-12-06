@@ -134,8 +134,8 @@ export function NewsSourcePanel({
             </PanelSection>
 
             {problem && (
-              <PanelSection title="Last problem">
-                <p className="rounded-lg bg-destructive/5 p-3 text-base text-muted-foreground">{problem}</p>
+              <PanelSection title="Last check">
+                <p className="rounded-lg bg-muted p-3 text-base text-muted-foreground">{problem}</p>
               </PanelSection>
             )}
 
