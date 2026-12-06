@@ -363,7 +363,7 @@ export default function DesignSystem() {
                 <InlineError message="Couldn't read this source." actionLabel="Try again" onAction={() => {}} />
               </Spec>
               <Spec name="Source alternatives">
-                <SourceCannotRead site="a publisher" topicId="" />
+                <SourceCannotRead site="a publisher" topicId="" tried={['https://example.com', 'https://example.com/feed/']} />
               </Spec>
               <Spec name="Empty · one line, one action">
                 <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-border p-4">

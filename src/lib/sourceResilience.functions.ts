@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-export interface SourceReadResult { outcome: 'connected' | 'partial' | 'unreadable'; url: string; method: string; count: number; events: boolean; rssUrl: string | null }
+export interface SourceReadResult { outcome: 'connected' | 'partial' | 'unreadable'; url: string; method: string; count: number; events: boolean; rssUrl: string | null; tried: string[]; firecrawlUsed: boolean }
 /** Retain the existing guarded ingestion service; no privileged client crosses this boundary. */
 export const testSource = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])

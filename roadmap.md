@@ -115,6 +115,7 @@ Parked: audio briefings (already parked).
 - [x] Shared dry-run reading ladder, capped repair attempts and Firecrawl budget; feed-scoped source/domain memory.
 - [x] Health/gather repair integration; no automatic shared-source deactivation.
 - [x] Test-on-add, listings suggestion, can't-read alternatives in Sources; expectation copy (frontend unpublished).
+- [x] Source help records and shows methods already tried, with RSS/link/manual alternatives still available; 26 focused tests, isolation 23/23, smoke 14/15 (existing Lisbon picture gap), feed baseline passed. Signed-in panel check unavailable; frontend unpublished.
 - [x] Six-site dry runs; SIBA live repair/read-back; 22 rule tests, repair SQL isolation 5/5, smoke 14/15 (existing Lisbon picture gap), isolation 23/23, unchanged feed IDs/order.
 - [ ] Signed-in Sources add/alternatives check: owner session unavailable on user-managed Supabase.
 - [ ] BN1/Chamber deployed re-test after CPU optimisation: daily attempt cap holds further checks until tomorrow.

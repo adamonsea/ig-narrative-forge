@@ -476,7 +476,7 @@ serve(async (req) => {
       const denied = await requireTopicManager(req, svc, topicId, corsHeaders);
       if (denied) return denied;
       const read = await probeSource(svc, topicId, url);
-      return new Response(JSON.stringify({ success: true, outcome: read.outcome, url: read.url, method: read.method, count: read.items.length, events: read.events, rssUrl: read.rssUrl }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ success: true, outcome: read.outcome, url: read.url, method: read.method, count: read.items.length, events: read.events, rssUrl: read.rssUrl, tried: read.tried, firecrawlUsed: read.firecrawlUsed }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
     console.log('🔍 Validating source:', { url, sourceType, topicType, existingCanonicalDomain });
 

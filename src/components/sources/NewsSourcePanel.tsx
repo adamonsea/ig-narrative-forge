@@ -32,6 +32,10 @@ export interface NewsSourceView {
   is_own?: boolean | undefined;
   own_mode?: 'as_written' | 'summarise' | undefined;
   heal_state?: string | undefined;
+  heal_tried?: string[] | undefined;
+  heal_method?: string | null | undefined;
+  heal_firecrawl?: boolean | undefined;
+  heal_rss_url?: string | null | undefined;
 }
 
 export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDays: number; lookout: boolean; own?: boolean | undefined; ownMode?: 'as_written' | 'summarise' | undefined }
@@ -112,8 +116,17 @@ export function NewsSourcePanel({
             </SheetHeader>
 
             {!archived && topicId && ['unreadable', 'failed', 'partial'].includes(source.heal_state ?? '') && (
-              <PanelSection title="Other ways">
-                <SourceCannotRead site={source.source_name} topicId={topicId} />
+              <PanelSection title="Source help">
+                <SourceCannotRead
+                  site={source.source_name}
+                  topicId={topicId}
+                  rssUrl={source.heal_rss_url}
+                  tried={source.heal_tried}
+                  method={source.heal_method}
+                  firecrawlUsed={source.heal_firecrawl}
+                  onRss={(nextUrl) => { setUrl(nextUrl); document.getElementById('source-link')?.focus(); }}
+                  onEditLink={() => document.getElementById('source-link')?.focus()}
+                />
               </PanelSection>
             )}
             {!archived && source.heal_state === 'waiting' && <p className="px-6 pb-6 text-base text-muted-foreground">We're checking other ways to read this site.</p>}

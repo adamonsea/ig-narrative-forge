@@ -4446,10 +4446,12 @@ export type Database = {
           found: number
           id: string
           method: string | null
+          rss_url: string | null
           source_id: string | null
           source_url: string
           status: string
           topic_id: string
+          tried: string[]
           updated_at: string
         }
         ComputedFields: never
@@ -4459,10 +4461,12 @@ export type Database = {
           found?: number
           id?: string
           method?: string | null
+          rss_url?: string | null
           source_id?: string | null
           source_url: string
           status?: string
           topic_id: string
+          tried?: string[]
           updated_at?: string
         }
         Update: {
@@ -4471,10 +4475,12 @@ export type Database = {
           found?: number
           id?: string
           method?: string | null
+          rss_url?: string | null
           source_id?: string | null
           source_url?: string
           status?: string
           topic_id?: string
+          tried?: string[]
           updated_at?: string
         }
         Relationships: [

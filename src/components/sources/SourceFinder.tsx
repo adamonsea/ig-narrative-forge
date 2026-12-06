@@ -43,7 +43,7 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
   const [loading, setLoading] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [added, setAdded] = useState(0);
-  const [unreadable, setUnreadable] = useState<string | null>(null);
+  const [unreadable, setUnreadable] = useState<{ site: string; reading: SourceReadResult } | null>(null);
   const checkSource = useServerFn(testSource);
 
   const linkedUrls = async () => {
@@ -99,7 +99,7 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
     try {
       const reading: SourceReadResult = await checkSource({ data: { topicId, url: s.url } });
       if (reading.outcome === 'unreadable' || reading.events) {
-        setUnreadable(s.source_name);
+        setUnreadable({ site: s.source_name, reading });
         return;
       }
       const domain = new URL(reading.url).hostname.replace('www.', '');
@@ -157,7 +157,7 @@ export function SourceFinder({ topicId, topicName, description = '', keywords, t
 
   return (
     <div className="space-y-4" aria-live="polite">
-      {unreadable && <SourceCannotRead site={unreadable} topicId={topicId} onAdded={onSourceAdded} />}
+      {unreadable && <SourceCannotRead site={unreadable.site} topicId={topicId} rssUrl={unreadable.reading.rssUrl} tried={unreadable.reading.tried} method={unreadable.reading.method} firecrawlUsed={unreadable.reading.firecrawlUsed} onAdded={onSourceAdded} />}
       {suggestions.length > 0 ? (
         <ul className="space-y-2">
           {suggestions.map((s) => {

@@ -31,7 +31,7 @@ export async function readKnownSource(url: string): Promise<SourceRead> {
   } });
 }
 /** Probe without persisting customer items. persist=true is reserved for the system health/gather adapters. */
-export async function probeSource(service:any, topicId:string, url:string, options:{sourceId?:string;persist?:boolean;paid?:boolean}={}):Promise<SourceRead & {attemptId:string|null; repaired:boolean}> {
+export async function probeSource(service:any, topicId:string, url:string, options:{sourceId?:string;persist?:boolean;paid?:boolean}={}):Promise<SourceRead & {attemptId:string|null; repaired:boolean; firecrawlUsed:boolean}> {
   const {data:topic,error}=await service.from('topics').select('id,created_by,is_active,is_archived,topic_type,region,nearby_places,landmarks,organizations,postcodes').eq('id',topicId).single();
   if(error||!topic||!topic.is_active||topic.is_archived)throw new Error('Feed unavailable');
   if(!(await isPublicHttpUrl(url)))throw new Error('That address cannot be read');
@@ -44,11 +44,13 @@ export async function probeSource(service:any, topicId:string, url:string, optio
   const allowed=async(u:string)=>{const o=new URL(u).origin;if(!robots.has(o)){try{robots.set(o,await fetchPublicHtml(o+'/robots.txt'));}catch{robots.set(o,null);}}return robotsAllows(robots.get(o)??null,u,'curatrbot');};
   const read=async(u:string)=>{if(!(await allowed(u)))throw new Error('Publisher reading policy');return fetchPublicHtml(u);};
   const accept=(item:SourceItem)=>!outsideNetworkSection(item.url,url) && (!source || !isLookout(source.scraping_config,url)||topic.topic_type!=='regional'||!!lookoutPlace(item.title,item.body,{region:topic.region,nearby:parseNearbyPlaces(topic.nearby_places).map(p=>p.name),landmarks:topic.landmarks??[],organizations:topic.organizations??[],postcodes:topic.postcodes??[]}));
+  let firecrawlUsed=false;
   const firecrawl=options.paid===false?undefined:async(u:string)=>{
     if(!(await isPublicHttpUrl(u))||!(await allowed(u)))return null;
     const key=Deno.env.get('FIRECRAWL_API_KEY');if(!key)return null;
     const gateway=key.startsWith('lovc_');const lovable=Deno.env.get('LOVABLE_API_KEY');if(gateway&&!lovable)return null;
     const {data:reserved,error}=await service.rpc('reserve_source_heal_firecrawl',{p_attempt:attemptId});if(error||!reserved)return null;
+    firecrawlUsed=true;
     const headers:Record<string,string>={'Content-Type':'application/json',Authorization:`Bearer ${gateway?lovable:key}`};if(gateway)headers['X-Connection-Api-Key']=key;
     const res=await fetch(`${gateway?'https://connector-gateway.lovable.dev/firecrawl/v2':'https://api.firecrawl.dev/v2'}/scrape`,{method:'POST',headers,signal:AbortSignal.timeout(30000),body:JSON.stringify({url:u,formats:['rawHtml'],onlyMainContent:false})});
     await logApiUsage(service,{service_name:'firecrawl',operation:'source_resilience',topic_id:topicId,user_id:topic.created_by,cost_usd:0});
@@ -70,7 +72,7 @@ export async function probeSource(service:any, topicId:string, url:string, optio
       const q=profile?service.from('scraper_domain_profiles').update({profile:merged,updated_at:new Date().toISOString()}).eq('id',profile.id):service.from('scraper_domain_profiles').insert({topic_id:topicId,domain_key:domain,profile:merged});const {error:pe}=await q;if(pe)throw pe;
       await service.from('source_status_audit').insert({source_id:source.id,old_status:true,new_status:true,change_reason:'source_self_healed',metadata:{topic_id:topicId,old_url:url,new_url:result.url,method:result.method,attempt_id:attemptId}});repaired=true;
     }
-    const {error:done}=await service.from('source_heal_attempts').update({status:repaired?'repaired':result.outcome,method:result.method,found:result.items.length,updated_at:new Date().toISOString()}).eq('id',attemptId);if(done)throw done;
-    return {...result,attemptId,repaired};
+    const {error:done}=await service.from('source_heal_attempts').update({status:repaired?'repaired':result.outcome,method:result.method,found:result.items.length,tried:result.tried,rss_url:result.rssUrl,updated_at:new Date().toISOString()}).eq('id',attemptId);if(done)throw done;
+    return {...result,attemptId,repaired,firecrawlUsed};
   }catch(e){await service.from('source_heal_attempts').update({status:'failed',updated_at:new Date().toISOString()}).eq('id',attemptId);throw e;}
 }

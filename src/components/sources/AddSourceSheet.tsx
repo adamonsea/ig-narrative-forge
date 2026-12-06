@@ -127,7 +127,7 @@ export function AddSourceSheet({
                 <div className="space-y-4">
                   {reading && <p className="text-base" role="status">{reading.outcome === 'connected' ? `Connected: ${reading.count} stories found` : reading.outcome === 'partial' ? 'Partly: headlines only, stories will link out' : "Can't be read"}</p>}
                   {reading?.events && <div className="space-y-3"><p className="text-base">Looks like a what's-on listing.</p><Button variant="outline" onClick={() => setStep('events')}>Add as events</Button></div>}
-                  {reading?.outcome === 'unreadable' && <SourceCannotRead site={host} topicId={topicId} rssUrl={reading.rssUrl} onRss={(u) => { setUrl(u); setStep('link'); }} />}
+                  {reading?.outcome === 'unreadable' && <SourceCannotRead site={host} topicId={topicId} rssUrl={reading.rssUrl} tried={reading.tried} method={reading.method} firecrawlUsed={reading.firecrawlUsed} onRss={(u) => { setUrl(u); setStep('link'); }} onEditLink={() => setStep('link')} />}
                   <div className="space-y-2">
                     <Label htmlFor="add-source-name" className="text-sm">Name</Label>
                     <Input id="add-source-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} />
