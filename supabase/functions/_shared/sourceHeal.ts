@@ -91,3 +91,13 @@ export async function readSource(url: string, a: ReadAdapter): Promise<SourceRea
   picked=selectReadable(results);
   return picked ? {...picked,events,tried,rssUrl} : {outcome:'unreadable',url,method:'none',items:[],events,tried,rssUrl};
 }
+
+/** Repair only after repeated failures. One bad read never overrules a source that works on schedule.
+ *  runs: this source's recent gather runs, newest first ({ok}: found links or stored something). The current failed run is not included. */
+export const REPAIR_AFTER_FAILURES = 3;
+export function shouldRepair(runs: { ok: boolean; at: number }[], now: number): boolean {
+  if (runs.some((r) => r.ok && now - r.at < 24 * 3600_000)) return false; // working in the last day
+  let fails = 1; // the run that just failed
+  for (const r of runs) { if (r.ok) break; fails++; }
+  return fails >= REPAIR_AFTER_FAILURES;
+}

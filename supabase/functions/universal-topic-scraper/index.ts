@@ -10,6 +10,7 @@ import { resolveDomainProfile } from '../_shared/domain-profiles.ts';
 import { attemptDeepRecovery } from '../_shared/deep-recovery.ts';
 import { recordScrapeRun } from '../_shared/scrape-run-logger.ts';
 import { probeSource, readKnownSource } from '../_shared/sourceHealRuntime.ts';
+import { shouldRepair } from '../_shared/sourceHeal.ts';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
 
 const corsHeaders = {
@@ -747,8 +748,11 @@ serve(async (req) => {
                 // ADDITIVE FALLBACK: the page loaded but no links were extracted.
                 // Try sitemaps / JSON-LD, then AI extraction. Fails soft.
                 try {
-                  const healed = await probeSource(supabase, topicId, source.normalizedUrl, { sourceId: source.source_id, persist: true });
-                  if (healed.repaired) {
+                  // Only after repeated failures; never on a source that worked recently.
+                  const { data: recentRuns } = await supabase.from('scrape_runs').select('created_at,urls_discovered,articles_stored').eq('source_id', source.source_id).eq('topic_id', topicId).order('created_at', { ascending: false }).limit(5);
+                  const runs = (recentRuns || []).map((r: any) => ({ ok: (r.urls_discovered || 0) > 0 || (r.articles_stored || 0) > 0, at: new Date(r.created_at).getTime() }));
+                  const healed = shouldRepair(runs, Date.now()) ? await probeSource(supabase, topicId, source.normalizedUrl, { sourceId: source.source_id, persist: true }) : null;
+                  if (healed?.repaired) {
                     const restored = await dbOps.storeArticles(healed.items.filter((i) => i.body.split(/\s+/).length >= 100).map((i) => ({ title: i.title, body: i.body, source_url: i.url, ...(i.publishedAt ? { published_at: i.publishedAt } : {}), word_count: i.body.split(/\s+/).length })), topicId, source.source_id, effectiveMaxAgeDays, source.scraping_config || {});
                     await recordScrapeRun(supabase, { source_id: source.source_id, topic_id: topicId, method: `heal:${healed.method}`, methods_tried: healed.tried, urls_discovered: healed.items.length, urls_new: restored.articlesStored || 0, articles_stored: restored.articlesStored || 0 });
                     return { sourceId: source.source_id, sourceName: source.source_name, success: true, articlesFound: healed.items.length, articlesScraped: restored.articlesStored || 0, articlesStored: restored.articlesStored || 0, executionTimeMs: Date.now() - startTime } as ScraperSourceResult;

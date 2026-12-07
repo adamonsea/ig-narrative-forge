@@ -13,3 +13,7 @@ Deno.test('blocked source is unreadable, paid fallback called once',async()=>{le
 Deno.test('off-host items cannot repair or contaminate a source',async()=>{const r=await readSource('https://example.com',{read:async()=>'',page:()=>({items:[{url:'https://other.com/a',title:'Another owner',body:words,publishedAt:null}],links:[]})});assertEquals(r.items.length,0);});
 Deno.test('events sitemap detected as listings',()=>assertEquals(looksLikeEvents('','https://example.com/wp-sitemap-posts-event-1.xml'),true));
 Deno.test('bounded safe reads even on many sitemap links',async()=>{let n=0;await readSource('https://example.com',{read:async()=>{n++;return '<sitemap><loc>https://example.com/map.xml</loc></sitemap>'},page:()=>({items:[],links:[]})});assertEquals(n<=16,true);});
+import {shouldRepair} from './sourceHeal.ts';
+Deno.test('one blip on a source that works on schedule never triggers a repair',()=>{const now=Date.now(),h=3600_000;assertEquals(shouldRepair([{ok:true,at:now-3*h},{ok:true,at:now-4*h},{ok:true,at:now-5*h}],now),false);});
+Deno.test('repeated failures with no recent success do trigger a repair',()=>{const now=Date.now(),h=3600_000;assertEquals(shouldRepair([{ok:false,at:now-3*h},{ok:false,at:now-6*h},{ok:true,at:now-50*h}],now),true);});
+Deno.test('two failures in a row are not enough',()=>{const now=Date.now(),h=3600_000;assertEquals(shouldRepair([{ok:false,at:now-30*h},{ok:true,at:now-60*h}],now),false);});
