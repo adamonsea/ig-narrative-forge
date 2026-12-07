@@ -3,6 +3,7 @@ import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { BeautifulSoupParser } from '../_shared/beautiful-soup-parser.ts';
 import { ArticleData, ScrapingResult } from '../_shared/types.ts';
+import { canGatherSource } from '../_shared/liveFeeds.ts';
 
 // CORS headers
 const corsHeaders = {
@@ -37,6 +38,10 @@ serve(async (req) => {
 
     if (!feedUrl) {
       throw new Error('feedUrl is required');
+    }
+
+    if ((topicId || sourceId) && !(await canGatherSource(supabase, topicId, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', storedCount: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     console.log(`🎯 Beautiful Soup scraping: ${feedUrl}`);

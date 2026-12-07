@@ -6,6 +6,7 @@ import { FastTrackScraper } from '../_shared/fast-track-scraper.ts';
 import { DatabaseOperations } from '../_shared/database-operations.ts';
 import { MultiTenantDatabaseOperations } from '../_shared/multi-tenant-database-operations.ts';
 import { EnhancedRetryStrategies } from '../_shared/enhanced-retry-strategies.ts';
+import { canGatherSource } from '../_shared/liveFeeds.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -70,6 +71,10 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
         }
       );
+    }
+
+    if (!(await canGatherSource(supabase, sourceInfo.topic_id, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', articlesStored: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Find the associated regional topic for this source and region

@@ -12,6 +12,7 @@ import { recordScrapeRun } from '../_shared/scrape-run-logger.ts';
 import { probeSource, readKnownSource } from '../_shared/sourceHealRuntime.ts';
 import { shouldRepair } from '../_shared/sourceHeal.ts';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
+import { isArchivedFeed } from '../_shared/liveFeeds.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -258,6 +259,9 @@ serve(async (req) => {
     } = await req.json() as UniversalScrapeRequest;
 
     { const _deny = await requireTopicManager(req, supabase, topicId, corsHeaders); if (_deny) return _deny; }
+    if (await isArchivedFeed(supabase, topicId)) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable', topicId, results: [] }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
     console.log('Universal Topic Scraper - Starting for topic:', topicId);
 
     // Initialize standardized response handler
@@ -291,10 +295,21 @@ serve(async (req) => {
       console.log(`📋 Source list: ${topicSources.map((s: any) => `${s.source_name} (${s.source_id})`).join(', ')}`);
     }
 
+    // Only active source rows and active feed links are eligible. Re-adding reactivates the link.
+    const linkedSources = (topicSources || []).filter((source: any) => source.is_active === true);
+    const activeSourceIds = new Set<string>();
+    if (linkedSources.length) {
+      const { data: activeSources, error: activeError } = await supabase.from('content_sources').select('id')
+        .in('id', linkedSources.map((source: any) => source.source_id)).eq('is_active', true);
+      if (activeError) throw activeError;
+      for (const source of activeSources || []) activeSourceIds.add(source.id);
+    }
+    const eligibleSources = linkedSources.filter((source: any) => activeSourceIds.has(source.source_id));
+
     // Filter sources if specific sourceIds provided
     let targetSources = sourceIds 
-      ? topicSources.filter((source: any) => sourceIds.includes(source.source_id))
-      : topicSources;
+      ? eligibleSources.filter((source: any) => sourceIds.includes(source.source_id))
+      : eligibleSources;
     
     if (sourceIds && sourceIds.length > 0) {
       console.log(`🎯 Filtered to ${targetSources.length} specific source(s): ${sourceIds.join(', ')}`);

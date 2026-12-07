@@ -2,6 +2,8 @@ import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
+import { canGatherSource } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -135,6 +137,9 @@ serve(async (req) => {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
+    if ((topicId || sourceId) && !(await canGatherSource(supabase, topicId, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     // Check daily budget
     const { allowed, used } = await checkDailyBudget(supabase);

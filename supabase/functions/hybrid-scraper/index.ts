@@ -2,6 +2,8 @@ import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+import { canGatherSource } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -41,6 +43,10 @@ serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
         }
       );
+    }
+
+    if (!(await canGatherSource(supabase, topicId, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', articles_imported: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     console.log(`🧠 Hybrid scraper starting - delegating to intelligent scraper`);

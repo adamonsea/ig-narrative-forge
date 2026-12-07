@@ -29,7 +29,8 @@ serve(async (req) => {
       const { data: topics, error: topicsError } = await supabase
         .from('topics')
         .select('id, name, slug')
-        .eq('is_active', true);
+        .eq('is_active', true)
+        .eq('is_archived', false);
 
       if (topicsError || !topics || topics.length === 0) {
         throw new Error('No active topics found');
@@ -64,12 +65,16 @@ serve(async (req) => {
     // Get topic info
     const { data: topic, error: topicError } = await supabase
       .from('topics')
-      .select('name, slug, pinned_story_id, pinned_until')
+      .select('name, slug, pinned_story_id, pinned_until, is_active, is_archived')
       .eq('id', topic_id)
       .single();
 
     if (topicError || !topic) {
       throw new Error(`Topic not found: ${topicError?.message}`);
+    }
+
+    if (!topic.is_active || topic.is_archived) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Parse date to get start and end of day

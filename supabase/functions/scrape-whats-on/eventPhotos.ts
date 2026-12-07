@@ -85,6 +85,7 @@ export async function savePhotos(supabase: Db, opts: { sourceId?: string; limit?
     let q = supabase.from('events').select('id, topic_id, image_source_url, topics!inner(event_photos_enabled)')
       .not('image_source_url', 'is', null).is('image_path', null).is('image_status', null).eq('image_hidden', false)
       .in('status', ['published', 'pending'])
+      .eq('topics.is_active', true).eq('topics.is_archived', false)
       .eq('topics.event_photos_enabled', true).or(INDIVIDUAL_CARDS, { referencedTable: 'topics' });
     if (opts.sourceId) q = q.eq('event_source_id', opts.sourceId);
     return q;

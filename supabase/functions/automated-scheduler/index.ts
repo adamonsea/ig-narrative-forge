@@ -131,7 +131,7 @@ serve(async (req) => {
           // Billing gate: skip (never fail) when the owner is paused; shadow mode only logs.
           const { data: gateSrc } = await supabase.from('content_sources').select('topic_id').eq('id', schedule.source_id).maybeSingle();
           if (await isArchivedFeed(supabase, gateSrc?.topic_id)) {
-            console.log(`⏭️ Feed archived, not gathering: ${source.source_name}`);
+            console.log(`⏭️ Feed unavailable, not gathering: ${source.source_name}`);
             continue;
           }
           if ((await automationGate(supabase, gateSrc?.topic_id, 'gather')).skip) {

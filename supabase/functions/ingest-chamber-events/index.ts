@@ -87,6 +87,7 @@ serve(async (req) => {
     let query = supabase
       .from('topics')
       .select('id, name, event_source_url, events_enabled')
+      .eq('is_active', true).eq('is_archived', false)
       .not('event_source_url', 'is', null);
     if (topicId) query = query.eq('id', topicId);
 

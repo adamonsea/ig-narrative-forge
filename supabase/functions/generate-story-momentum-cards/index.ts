@@ -28,12 +28,16 @@ Deno.serve(async (req) => {
     // Get topic info
     const { data: topic, error: topicError } = await supabase
       .from('topics')
-      .select('name, slug')
+      .select('name, slug, is_active, is_archived')
       .eq('id', topicId)
       .single();
 
     if (topicError || !topic) {
       throw new Error(`Topic not found: ${topicError?.message}`);
+    }
+
+    if (!topic.is_active || topic.is_archived) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable', cardsGenerated: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Get all interactions from last 24 hours for this topic

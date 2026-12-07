@@ -8,6 +8,7 @@ import { MultiTenantDatabaseOperations } from '../_shared/multi-tenant-database-
 import { calculateTopicRelevance, getRelevanceThreshold, TopicConfig } from '../_shared/hybrid-content-scoring.ts';
 import { TopicRegionalConfig } from '../_shared/region-config.ts';
 import { resolveDomainProfile } from '../_shared/domain-profiles.ts';
+import { canGatherSource } from '../_shared/liveFeeds.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -67,6 +68,10 @@ serve(async (req) => {
         status: 404,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
+    }
+
+    if (!(await canGatherSource(supabase, topicId, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', articlesStored: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     const topicConfig: TopicConfig = {

@@ -10,6 +10,8 @@ interface ScreenshotScrapingResult {
   error?: string;
 }
 
+import { canGatherSource } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -171,6 +173,10 @@ serve(async (req) => {
         JSON.stringify({ success: false, error: 'Missing feedUrl parameter' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    if (sourceId && !(await canGatherSource(supabase, null, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', articlesExtracted: 0, articlesInserted: 0, cost: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     await logProgress(supabase, 'validation', 'success', 'All required parameters present');

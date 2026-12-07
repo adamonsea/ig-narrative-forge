@@ -1,3 +1,6 @@
+## Archived/deleted feed gather guard (7 Dec)
+- [x] Every gather path guarded for archived/deleted feeds and inactive/orphaned sources; un-archive/re-add restores eligibility. 18 guard/repair tests and tenant_isolation 23/23 pass; 34 functions deployed; no publish. Live archived-feed call not verified (no signed-in backend session).
+
 ## Event title case (6 Dec)
 - [x] One shared sentence-case rule for all-capital event titles at ingestion and existing-row read boundaries; reader/Desk/email/widget/API/calendar/social covered. 57 focused tests passed; isolation 23/23; smoke 14/15 (existing Lisbon picture gap); feed baseline passed; phone preview had no page errors. Frontend not published.
 

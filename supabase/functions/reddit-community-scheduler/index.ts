@@ -42,6 +42,7 @@ serve(async (req) => {
         .select('id, name, community_config, community_intelligence_enabled')
         .eq('id', force_topic_id)
         .eq('community_intelligence_enabled', true)
+        .eq('is_active', true).eq('is_archived', false)
         .single();
       
       topics = data ? [data] : [];
@@ -54,6 +55,7 @@ serve(async (req) => {
         .from('topics')
         .select('id, name, community_config, community_intelligence_enabled')
         .eq('community_intelligence_enabled', true)
+        .eq('is_active', true).eq('is_archived', false)
         .or(`community_config->last_processed.is.null,community_config->last_processed.lt.${twentyFourHoursAgo.toISOString()}`);
       
       topics = data;

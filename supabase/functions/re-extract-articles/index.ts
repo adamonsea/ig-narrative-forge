@@ -31,6 +31,7 @@ serve(async (req) => {
         id,
         shared_content_id,
         topic_id,
+        topics!inner(is_active, is_archived),
         shared_article_content!inner(
           id,
           url,
@@ -40,6 +41,7 @@ serve(async (req) => {
         )
       `)
       .lt('shared_article_content.word_count', minWordCount)
+      .eq('topics.is_active', true).eq('topics.is_archived', false)
       .limit(maxArticles);
 
     if (topicId) {

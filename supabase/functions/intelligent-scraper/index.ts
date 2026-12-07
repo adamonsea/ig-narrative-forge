@@ -3,6 +3,7 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { getAdaptiveStrategyHint, updatePhase1Metrics } from '../_shared/phase1-scraping-improvements.ts';
+import { canGatherSource } from '../_shared/liveFeeds.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -53,6 +54,10 @@ serve(async (req) => {
     if (sourceError || !source) {
       console.error('❌ Source not found:', sourceError);
       return createErrorResponse('Source not found', 404);
+    }
+
+    if (!(await canGatherSource(supabase, topicId ?? source.topic_id, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', articles_imported: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Phase 1: Check adaptive strategy memory first

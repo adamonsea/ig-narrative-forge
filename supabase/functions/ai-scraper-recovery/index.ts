@@ -4,6 +4,8 @@ import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { llmFetch } from '../_shared/llm-router.ts';
 
+import { canGatherSource } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -99,6 +101,10 @@ serve(async (req) => {
         }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    if (!(await canGatherSource(supabase, topicId ?? source.topic_id, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', articlesStored: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     let result: AIRecoveryResult;

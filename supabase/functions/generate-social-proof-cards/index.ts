@@ -36,12 +36,16 @@ serve(async (req) => {
     // Fetch topic details
     const { data: topic, error: topicError } = await supabase
       .from('topics')
-      .select('name, slug')
+      .select('name, slug, is_active, is_archived')
       .eq('id', topicId)
       .single();
 
     if (topicError || !topic) {
       throw new Error(`Topic not found: ${topicError?.message}`);
+    }
+
+    if (!topic.is_active || topic.is_archived) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable', cardsGenerated: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Reader numbers are always the real ones (same definition as the dashboard: count_topic_readers).

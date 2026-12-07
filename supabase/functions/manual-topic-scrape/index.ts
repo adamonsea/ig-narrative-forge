@@ -8,6 +8,8 @@ interface ManualScrapeRequest {
   dryRun?: boolean;
 }
 
+import { isArchivedFeed } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -45,6 +47,10 @@ serve(async (req) => {
 
     if (!topicId) {
       throw new Error('topicId is required');
+    }
+
+    if (await isArchivedFeed(supabase, topicId)) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     const now = new Date();

@@ -50,8 +50,9 @@ serve(async (req) => {
     // Get topics with quiz cards enabled
     let topicsQuery = supabase
       .from('topic_insight_settings')
-      .select('topic_id, topics!inner(id, name, slug)')
-      .eq('quiz_cards_enabled', true);
+      .select('topic_id, topics!inner(id, name, slug, is_active, is_archived)')
+      .eq('quiz_cards_enabled', true)
+      .eq('topics.is_active', true).eq('topics.is_archived', false);
     
     if (targetTopicId) {
       topicsQuery = topicsQuery.eq('topic_id', targetTopicId);

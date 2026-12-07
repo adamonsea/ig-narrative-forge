@@ -59,6 +59,7 @@ Deno.serve(async (req) => {
       .from('topics')
       .select('id, name, automated_insights_enabled')
       .eq('is_active', true)
+      .eq('is_archived', false)
       .eq('automated_insights_enabled', true);
 
     if (topicsError) {

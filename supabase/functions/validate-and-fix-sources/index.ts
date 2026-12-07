@@ -2,6 +2,8 @@ import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
+import { canGatherSource } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -50,7 +52,7 @@ serve(async (req) => {
     // Get problematic sources
     let query = supabase
       .from('content_sources')
-      .select('id, source_name, feed_url, success_rate, canonical_domain, last_scraped_at');
+      .select('id, topic_id, is_active, source_name, feed_url, success_rate, canonical_domain, last_scraped_at');
 
     if (sourceIds?.length > 0) {
       query = query.in('id', sourceIds);
@@ -73,6 +75,10 @@ serve(async (req) => {
     const fixedSources: any[] = [];
 
     for (const source of sources || []) {
+      if (!(await canGatherSource(supabase, source.topic_id, source.id))) {
+        console.log(`⏭️ Feed or source unavailable, not validating: ${source.source_name}`);
+        continue;
+      }
       console.log(`🔧 Validating: ${source.source_name}`);
       
       const result = await validateAndFixSource(source);

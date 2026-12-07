@@ -6,6 +6,8 @@ import { extractContentFromHTML, fetchWithRetry } from '../_shared/content-proce
 import { DatabaseOperations } from '../_shared/database-operations.ts';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
 
+import { isArchivedFeed } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -48,12 +50,16 @@ serve(async (req) => {
     if (articleId) {
       const { data, error } = await supabase
         .from('articles')
-        .select('id, source_url, body, word_count, last_extraction_attempt, extraction_attempts')
+        .select('id, topic_id, source_url, body, word_count, last_extraction_attempt, extraction_attempts')
         .eq('id', articleId)
         .single();
 
       if (error) {
         throw new Error(`Article not found: ${error.message}`);
+      }
+
+      if (await isArchivedFeed(supabase, data.topic_id)) {
+        return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable', extracted: false }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
       articleRecord = data;

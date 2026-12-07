@@ -165,7 +165,7 @@ serve(async (req) => {
     // Get topic details
     const { data: topic, error: topicError } = await supabase
       .from('topics')
-      .select('id, name, region, parliamentary_tracking_enabled')
+      .select('id, name, region, parliamentary_tracking_enabled, is_active, is_archived')
       .eq('id', topicId)
       .single();
 
@@ -177,6 +177,10 @@ serve(async (req) => {
         }),
         { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    if (!topic.is_active || topic.is_archived) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     if (!topic.parliamentary_tracking_enabled) {

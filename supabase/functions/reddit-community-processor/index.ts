@@ -60,7 +60,8 @@ serve(async (req) => {
       .from('topics')
       .select('id, name, region, topic_type, community_config, community_intelligence_enabled')
       .in('id', topic_ids)
-      .eq('community_intelligence_enabled', true);
+      .eq('community_intelligence_enabled', true)
+      .eq('is_active', true).eq('is_archived', false);
 
     if (topicsError) {
       console.error('Error fetching topics:', topicsError);

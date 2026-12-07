@@ -2,6 +2,7 @@ import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { MultiTenantDatabaseOperations } from '../_shared/multi-tenant-database-operations.ts';
+import { canGatherSource } from '../_shared/liveFeeds.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -55,6 +56,10 @@ serve(async (req) => {
         JSON.stringify({ error: 'Missing required parameter: topicId' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    if (!(await canGatherSource(supabase, topicId, sourceId))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', articlesStored: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     console.log(`🔄 Multi-tenant content extraction started: ${urls.length} URLs for topic ${topicId}`);

@@ -1,6 +1,7 @@
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { NewsquestArcClient } from '../_shared/newsquest-arc-client.ts';
+import { canGatherSource } from '../_shared/liveFeeds.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -72,6 +73,10 @@ Deno.serve(async (req) => {
       sourceToScrape = source;
     } else {
       throw new Error('Either sourceId or domain must be provided');
+    }
+
+    if (!(await canGatherSource(supabase, sourceToScrape.topic_id, sourceToScrape.id))) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed or source unavailable', storedCount: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
     // Validate domain is in allowlist

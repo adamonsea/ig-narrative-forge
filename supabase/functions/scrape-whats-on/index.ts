@@ -708,11 +708,13 @@ Deno.serve(async (req) => {
 
     if (body.action === 'discover') {
       if (!isSystem && !(await userOwnsTopic(supabase, user!.id, body.topicId))) return json({ error: 'Not your feed' }, 403);
+      if (await isArchivedFeed(supabase, body.topicId)) return json({ success: true, skipped: true, reason: 'Feed unavailable', suggestions: [] });
       return json({ success: true, suggestions: await discoverShops(supabase, body.topicId, body.url) });
     }
 
     if (body.action === 'preview' || body.action === 'save') {
       if (!isSystem && !(await userOwnsTopic(supabase, user!.id, body.topicId))) return json({ error: 'Not your feed' }, 403);
+      if (await isArchivedFeed(supabase, body.topicId)) return json({ success: true, skipped: true, reason: 'Feed unavailable', found: 0, examples: [] });
       const pasted = body.url.trim();
       const nudge = platformRootNudge(pasted);
       if (nudge) return json({ success: false, kind: 'whats_on_page', found: 0, error: nudge, examples: [] }, body.action === 'save' ? 422 : 200);
@@ -745,6 +747,9 @@ Deno.serve(async (req) => {
     const { data: source } = await supabase.from('event_sources').select('*').eq('id', body.sourceId).maybeSingle();
     if (!source) return json({ error: 'Not found' }, 404);
     if (!isSystem && !(await userOwnsTopic(supabase, user!.id, source.topic_id))) return json({ error: 'Not your feed' }, 403);
+    if ((body.action === 'update' || body.action === 'refresh') && await isArchivedFeed(supabase, source.topic_id)) {
+      return json({ success: true, skipped: true, reason: 'Feed unavailable' });
+    }
 
     if (body.action === 'remove') {
       await mirrorLegacyCalendarUrl(supabase, source, null);

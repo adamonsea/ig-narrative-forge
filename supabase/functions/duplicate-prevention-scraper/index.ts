@@ -3,6 +3,8 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 
+import { isArchivedFeed } from '../_shared/liveFeeds.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -24,6 +26,10 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseKey);
     const { articles, topicId } = await req.json();
 { const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId }); if (_deny) return _deny; }
+
+    if (await isArchivedFeed(supabase, topicId)) {
+      return new Response(JSON.stringify({ success: true, skipped: true, reason: 'Feed unavailable', inserted: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     console.log(`🛡️ Processing ${articles.length} articles with duplicate prevention for topic ${topicId}`);
 

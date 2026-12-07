@@ -23,6 +23,7 @@ Deno.serve(async (req) => {
       .from('topics')
       .select('id, name, slug')
       .eq('is_active', true)
+      .eq('is_archived', false)
       .eq('is_public', true);
 
     if (topicsError) {

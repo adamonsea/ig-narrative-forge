@@ -27,7 +27,8 @@ serve(async (req) => {
     const { data: topics, error: topicsError } = await supabase
       .from('topics')
       .select('id, name, slug, created_by, email_subscriptions_enabled, weekly_email_enabled')
-      .eq('is_active', true);
+      .eq('is_active', true)
+      .eq('is_archived', false);
 
     if (topicsError || !topics) {
       throw new Error(`Failed to fetch topics: ${topicsError?.message}`);
