@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { edgeErrorMessage } from "@/lib/edgeError";
+import { EventSourcePicker, hiddenEventSourcesParam, type EventSourceCount } from "@/components/widget/EventSourcePicker";
 import { LiveWidgetPreview } from "@/components/widget/LiveWidgetPreview";
 import { WidgetContentChoice } from "@/components/widget/WidgetContentChoice";
 import { WidgetStyleChoice } from "@/components/widget/WidgetStyleChoice";
@@ -79,6 +80,8 @@ export default function Widgets() {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarFileName, setAvatarFileName] = useState<string | null>(null);
   const [availableSources, setAvailableSources] = useState<FeedSource[]>([]);
+  const [eventSources, setEventSources] = useState<EventSourceCount[]>([]);
+  const [hiddenEventSources, setHiddenEventSources] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
 
@@ -110,6 +113,8 @@ export default function Widgets() {
         if (cancelled) return;
         const list: FeedSource[] = data?.sources || [];
         setAvailableSources(list);
+        setEventSources(data?.eventSources || []);
+        setHiddenEventSources([]);
         // Default: every source included, none featured
         setConfig(prev => ({ ...prev, sources: list.map(s => s.name), featuredSources: [], content: "auto" }));
       })
@@ -121,6 +126,7 @@ export default function Widgets() {
   const sourcesParam = availableSources.length > 0 && config.sources.length < availableSources.length
     ? config.sources.join(",")
     : "";
+  const hideEventsParam = hiddenEventSourcesParam(eventSources, hiddenEventSources);
   const featuredParam = config.featuredSources.join(",");
   // Days list aligned with the featured list order (per source)
   const featuredDaysParam = config.featuredSources
@@ -264,6 +270,7 @@ export default function Widgets() {
       if (config.frequency === "weekly") attrs.push(`data-frequency="weekly"`);
     }
     if (sourcesParam) attrs.push(`data-sources="${sourcesParam.replace(/"/g, "&quot;")}"`);
+    if (hideEventsParam) attrs.push(`data-hide-event-sources="${hideEventsParam.replace(/"/g, "&quot;")}"`);
     if (featuredParam) {
       attrs.push(`data-featured="${featuredParam.replace(/"/g, "&quot;")}"`);
       attrs.push(`data-featured-days="${featuredDaysParam}"`);
@@ -556,6 +563,10 @@ export default function Widgets() {
                 </div>
               )}
 
+              {shownContent !== "stories" && (
+                <EventSourcePicker sources={eventSources} hidden={hiddenEventSources} onChange={setHiddenEventSources} />
+              )}
+
               {/* Publications shown in this embed */}
               {availableSources.length > 1 && shownContent !== "events" && (
                 <div className="space-y-3">
@@ -685,6 +696,7 @@ export default function Widgets() {
                           subscribe: config.showSubscribe ? "true" : "",
                           frequency: config.showSubscribe && config.frequency === "weekly" ? "weekly" : "",
                           sources: sourcesParam,
+                          "hide-event-sources": hideEventsParam,
                           featured: featuredParam,
                           "featured-days": featuredParam ? featuredDaysParam : "",
                           content: config.content === "auto" ? "" : config.content,

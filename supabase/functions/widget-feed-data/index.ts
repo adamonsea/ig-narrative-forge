@@ -61,6 +61,11 @@ serve(async (req) => {
     };
     const allowedSources = parseNameList(url.searchParams.get('sources'));
     const featuredSources = parseNameList(url.searchParams.get('featured'));
+    // Events sources this embed leaves out (by the event's source name)
+    const hiddenEventSources = new Set(
+      (url.searchParams.get('hideEventSources') || '').slice(0, 1200).split(',')
+        .map(n => n.trim().toLowerCase()).filter(n => n.length > 0 && n.length <= 80).slice(0, 50),
+    );
     const MAX_FEATURED = 3;
     // How long each featured source keeps its featured slot (default 2 days).
     // Accepts a single value applied to all, or a comma list aligned with `featured`.
@@ -182,8 +187,25 @@ serve(async (req) => {
           .map(([name, count]) => ({ name, count }))
           .sort((a, b) => b.count - a.count);
 
+        // Events sources: upcoming published events per source name
+        const { data: upcoming } = await supabase
+          .from('events')
+          .select('source_name')
+          .eq('topic_id', topic.id)
+          .eq('status', 'published')
+          .gte('start_date', new Date().toISOString().slice(0, 10))
+          .limit(1000);
+        const eventCounts = new Map<string, number>();
+        for (const row of upcoming || []) {
+          const name = ((row as any).source_name || '').trim();
+          if (name) eventCounts.set(name, (eventCounts.get(name) || 0) + 1);
+        }
+        const eventSources = Array.from(eventCounts.entries())
+          .map(([name, count]) => ({ name, count }))
+          .sort((a, b) => b.count - a.count);
+
         return new Response(
-          JSON.stringify({ feed: { id: topic.id, name: topic.name, slug: topic.slug }, sources }),
+          JSON.stringify({ feed: { id: topic.id, name: topic.name, slug: topic.slug }, sources, eventSources }),
           { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
@@ -430,6 +452,7 @@ serve(async (req) => {
       const currency = feedCurrency((topic as any).event_currency, eventRows.map(e => e.source_url));
       const allEvents = eventRows
         .filter(e => typeof e.source_url === 'string' && /^https?:\/\//i.test(e.source_url))
+        .filter(e => !hiddenEventSources.has(String(e.source_name || '').trim().toLowerCase()))
         .map(e => ({
           id: e.id,
           title: eventHeadline(e.title),

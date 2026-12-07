@@ -93,6 +93,8 @@
     // Per-embed source controls: which publications to show, and which to feature on top
     const sourceList = sanitiseNameList(container.dataset.sources);
     const featuredList = sanitiseNameList(container.dataset.featured);
+    // Events sources this embed leaves out
+    const hiddenEventSources = sanitiseNameList(container.dataset.hideEventSources);
     // How many days each featured source stays in the featured strip (1-5, default 2).
     // Either one value for all, or a comma list matching data-featured order.
     const featuredDays = String(container.dataset.featuredDays || '')
@@ -109,7 +111,7 @@
     const preview = container.dataset.preview === 'true';
     // Look: headline list (default, unchanged) or a swipeable row of feed-style cards
     const style = container.dataset.style === 'cards' ? 'cards' : 'list';
-    const variantKey = `${sourceList}|${featuredList}|${featuredDays}|${content}|${style}`;
+    const variantKey = `${sourceList}|${featuredList}|${featuredDays}|${content}|${style}|${hiddenEventSources}`;
 
     if (!feedSlug) {
       console.error('Curatr Widget: Missing data-feed attribute');
@@ -145,7 +147,7 @@
     shadow.appendChild(wrapper);
 
     // Fetch fresh data
-    fetchFeedData(feedSlug, maxStories, sourceList, featuredList, featuredDays, content, style)
+    fetchFeedData(feedSlug, maxStories, sourceList, featuredList, featuredDays, content, style, hiddenEventSources)
       .then(data => {
         // Cache the successful response
         setCachedData(feedSlug, data, variantKey);
@@ -301,13 +303,14 @@
     update();
   }
 
-  async function fetchFeedData(feedSlug, maxStories, sourceList, featuredList, featuredDays, content, style) {
+  async function fetchFeedData(feedSlug, maxStories, sourceList, featuredList, featuredDays, content, style, hiddenEventSources) {
     let url = `${API_BASE}/widget-feed-data?feed=${encodeURIComponent(feedSlug)}&max=${maxStories}`;
     if (content && content !== 'auto') url += `&content=${content}`;
     if (style === 'cards') url += '&style=cards';
     if (sourceList) url += `&sources=${encodeURIComponent(sourceList)}`;
     if (featuredList) url += `&featured=${encodeURIComponent(featuredList)}`;
     if (featuredList && featuredDays) url += `&featuredDays=${encodeURIComponent(featuredDays)}`;
+    if (hiddenEventSources) url += `&hideEventSources=${encodeURIComponent(hiddenEventSources)}`;
 
     const response = await fetch(url, { headers: { 'Accept': 'application/json' } });
 

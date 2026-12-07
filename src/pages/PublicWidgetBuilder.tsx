@@ -26,6 +26,7 @@ import {
   type WidgetBuilderSettings,
 } from "@/lib/widgetBuilderSettings";
 import { useToast } from "@/hooks/use-toast";
+import { EventSourcePicker, hiddenEventSourcesParam, type EventSourceCount } from "@/components/widget/EventSourcePicker";
 import { LiveWidgetPreview } from "@/components/widget/LiveWidgetPreview";
 import { WidgetContentChoice } from "@/components/widget/WidgetContentChoice";
 import { WidgetStyleChoice } from "@/components/widget/WidgetStyleChoice";
@@ -86,6 +87,8 @@ export default function PublicWidgetBuilder() {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [avatarFileName, setAvatarFileName] = useState<string | null>(null);
   const [availableSources, setAvailableSources] = useState<FeedSource[]>([]);
+  const [eventSources, setEventSources] = useState<EventSourceCount[]>([]);
+  const [hiddenEventSources, setHiddenEventSources] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Saved settings: restored once per feed, then remembered on every change
   const restoredRef = useRef<Partial<WidgetBuilderSettings> | null>(null);
@@ -196,6 +199,8 @@ export default function PublicWidgetBuilder() {
         if (cancelled) return;
         const list: FeedSource[] = data?.sources || [];
         setAvailableSources(list);
+        setEventSources(data?.eventSources || []);
+        setHiddenEventSources([]);
         const picked = applySavedSources(restoredRef.current, list.map(s => s.name));
         setConfig(prev => ({ ...prev, ...picked }));
       })
@@ -208,6 +213,7 @@ export default function PublicWidgetBuilder() {
   const sourcesParam = availableSources.length > 0 && config.sources.length < availableSources.length
     ? config.sources.join(',')
     : '';
+  const hideEventsParam = hiddenEventSourcesParam(eventSources, hiddenEventSources);
   const featuredParam = config.featuredSources.join(',');
   // Days list aligned with the featured list order (per source)
   const featuredDaysParam = config.featuredSources
@@ -407,6 +413,9 @@ export default function PublicWidgetBuilder() {
     if (sourcesParam) {
       code += ` data-sources="${sourcesParam.replace(/"/g, '&quot;')}"`;
     }
+    if (hideEventsParam) {
+      code += ` data-hide-event-sources="${hideEventsParam.replace(/"/g, '&quot;')}"`;
+    }
     if (featuredParam) {
       code += ` data-featured="${featuredParam.replace(/"/g, '&quot;')}"`;
       code += ` data-featured-days="${featuredDaysParam}"`;
@@ -447,6 +456,7 @@ export default function PublicWidgetBuilder() {
     subscribe: config.showSubscribe ? 'true' : '',
     frequency: config.showSubscribe && config.frequency === 'weekly' ? 'weekly' : '',
     sources: sourcesParam,
+    'hide-event-sources': hideEventsParam,
     featured: featuredParam,
     'featured-days': featuredParam ? featuredDaysParam : '',
     content: config.content === 'auto' ? '' : config.content,
@@ -788,6 +798,10 @@ export default function PublicWidgetBuilder() {
                       What new sign-ups from this embed will receive.
                     </p>
                   </div>
+                )}
+
+                {shownContent !== 'stories' && (
+                  <EventSourcePicker sources={eventSources} hidden={hiddenEventSources} onChange={setHiddenEventSources} />
                 )}
 
                 {/* Publications shown in this embed */}
