@@ -30,7 +30,7 @@ export const KNOWN_PUBLICATIONS: Record<string, string> = {
   'standard.co.uk': 'Evening Standard',
 };
 
-/** Legacy or mistaken source names remapped to the real publication, so old embeds self-correct. */
+/** Legacy featured-selection values only. Never apply these aliases to a story's source. */
 export const SOURCE_ALIASES: Record<string, string> = {
   'eastbourne.news': 'eastbournereporter.co.uk',
 };

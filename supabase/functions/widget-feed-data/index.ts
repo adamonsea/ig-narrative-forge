@@ -1,7 +1,8 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { SOURCE_ALIASES, WIDGET_SOURCE_NAMES } from "../_shared/publisherNames.ts";
+import { WIDGET_SOURCE_NAMES } from "../_shared/publisherNames.ts";
+import { widgetSourceKey, widgetSourceList } from "../_shared/widgetSourceIdentity.ts";
 import { SITE_URL } from "../_shared/brandConfig.ts";
 import { formatPrice, feedCurrency } from "../_shared/currency.ts";
 import { firstWidgetTab, mixWidgetCards, parseWidgetContent, parseWidgetStyle, resolveWidgetContent } from "../_shared/widgetContent.ts";
@@ -39,10 +40,6 @@ serve(async (req) => {
     const requestedContent = parseWidgetContent(url.searchParams.get('content'));
     const style = parseWidgetStyle(url.searchParams.get('style'));
 
-    // Source aliases: remap legacy/mistaken source names to the canonical
-    // publication so existing embeds self-correct without onsite code changes.
-    const applyAlias = (name: string) => SOURCE_ALIASES[name] || name;
-
     const displayNameFor = (name: string | null): string | null => {
       if (!name) return name;
       const key = name.trim().toLowerCase();
@@ -50,17 +47,8 @@ serve(async (req) => {
     };
 
     // Optional per-embed source controls (comma separated publication names)
-    const parseNameList = (raw: string | null): string[] => {
-      if (!raw) return [];
-      return raw
-        .slice(0, 600)
-        .split(',')
-        .map(n => applyAlias(n.trim().toLowerCase()))
-        .filter(n => n.length > 0 && n.length <= 80)
-        .slice(0, 25);
-    };
-    const allowedSources = parseNameList(url.searchParams.get('sources'));
-    const featuredSources = parseNameList(url.searchParams.get('featured'));
+    const allowedSources = widgetSourceList(url.searchParams.get('sources'));
+    const featuredSources = widgetSourceList(url.searchParams.get('featured'), true);
     // Events sources this embed leaves out (by the event's source name)
     const hiddenEventSources = new Set(
       (url.searchParams.get('hideEventSources') || '').slice(0, 1200).split(',')
@@ -375,7 +363,7 @@ serve(async (req) => {
             age_minutes: storyAgeMinutes,
             // source_key: canonical domain used for featured/sources matching
             // source_name: human-readable title shown in the badge
-            source_key: rawSourceName ? applyAlias(rawSourceName.trim().toLowerCase()) : null,
+            source_key: widgetSourceKey(rawSourceName),
             source_name: displayNameFor(rawSourceName),
             source_url: sourceUrl,
             image_url: imageUrl,
