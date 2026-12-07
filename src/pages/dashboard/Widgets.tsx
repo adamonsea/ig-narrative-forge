@@ -651,6 +651,13 @@ export default function Widgets() {
                     <div className="flex items-center justify-center py-8">
                       <Loader2 className="h-6 w-6 animate-spin" />
                     </div>
+                  ) : previewData?.error === "Widget not available" ? (
+                    <div className="flex flex-col items-center gap-3 py-8 text-center text-muted-foreground">
+                      <p>Widget is off for this feed.</p>
+                      <Button variant="outline" onClick={() => navigate(`/dashboard/topic/${config.feed}/settings/share`)}>
+                        Turn on
+                      </Button>
+                    </div>
                   ) : previewData?.error ? (
                     <div className="text-center py-8 text-muted-foreground">
                       Unable to load preview
