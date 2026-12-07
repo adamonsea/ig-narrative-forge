@@ -97,9 +97,11 @@ export default function Widgets() {
     }
   }, [topics, config.feed]);
 
+  const widgetOff = (topics?.find(t => t.slug === config.feed) as { public_widget_builder_enabled?: boolean } | undefined)?.public_widget_builder_enabled === false;
+
   // Load the publications that appear in the selected feed
   useEffect(() => {
-    if (!config.feed) return;
+    if (!config.feed || widgetOff) return;
 
     let cancelled = false;
     fetch(`${SUPABASE_URL}/widget-feed-data?feed=${config.feed}&mode=sources`)
@@ -114,7 +116,7 @@ export default function Widgets() {
       .catch(err => console.error("Source list fetch error:", err));
 
     return () => { cancelled = true; };
-  }, [config.feed]);
+  }, [config.feed, widgetOff]);
 
   const sourcesParam = availableSources.length > 0 && config.sources.length < availableSources.length
     ? config.sources.join(",")
@@ -149,6 +151,10 @@ export default function Widgets() {
   // Fetch preview data when feed changes
   useEffect(() => {
     if (!config.feed) return;
+    if (widgetOff) {
+      setPreviewData({ error: "Widget not available" });
+      return;
+    }
 
     setPreviewLoading(true);
     fetch(`${SUPABASE_URL}/widget-feed-data?feed=${config.feed}&max=1`)
@@ -162,7 +168,7 @@ export default function Widgets() {
       })
       .catch(err => console.error("Preview fetch error:", err))
       .finally(() => setPreviewLoading(false));
-  }, [config.feed]);
+  }, [config.feed, widgetOff]);
 
   // What the feed can show; "auto" lets the feed decide
   const autoContent: ResolvedWidgetContent =

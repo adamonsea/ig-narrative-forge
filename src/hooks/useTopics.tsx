@@ -22,7 +22,7 @@ export function useTopics() {
 
       const { data, error } = await supabase
         .from("topics")
-        .select("id, name, slug, region, topic_type, is_active")
+        .select("id, name, slug, region, topic_type, is_active, public_widget_builder_enabled")
         .eq("is_active", true)
         .eq("is_archived", false)
         .eq("created_by", user.id)
