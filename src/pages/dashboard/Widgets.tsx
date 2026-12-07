@@ -96,7 +96,9 @@ export default function Widgets() {
   // Set default feed when topics load
   useEffect(() => {
     if (topics && topics.length > 0 && !config.feed) {
-      setConfig(prev => ({ ...prev, feed: topics[0]!.slug }));
+      // Start on a feed whose widget is on, so the builder opens ready to use
+      const firstOn = topics.find(t => (t as { public_widget_builder_enabled?: boolean }).public_widget_builder_enabled !== false);
+      setConfig(prev => ({ ...prev, feed: (firstOn ?? topics[0]!).slug }));
     }
   }, [topics, config.feed]);
 
@@ -162,10 +164,13 @@ export default function Widgets() {
       return;
     }
 
+    let cancelled = false;
+    setPreviewData(null);
     setPreviewLoading(true);
     fetch(`${SUPABASE_URL}/widget-feed-data?feed=${config.feed}&max=1`)
       .then(res => res.json())
       .then(data => {
+        if (cancelled) return;
         setPreviewData(data);
         // Set accent from feed if not overridden
         if (!config.accent && data.feed?.brand_color) {
@@ -173,7 +178,8 @@ export default function Widgets() {
         }
       })
       .catch(err => console.error("Preview fetch error:", err))
-      .finally(() => setPreviewLoading(false));
+      .finally(() => { if (!cancelled) setPreviewLoading(false); });
+    return () => { cancelled = true; };
   }, [config.feed, widgetOff]);
 
   // What the feed can show; "auto" lets the feed decide
