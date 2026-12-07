@@ -141,7 +141,14 @@ serve(async (req) => {
           .eq('is_published', true)
           .eq('status', 'published')
           .order('created_at', { ascending: false })
-          .limit(60);
+          .limit(500);
+
+        // Every active source on this feed, so quiet ones still show (count 0)
+        const { data: feedSources } = await supabase
+          .from('topic_sources')
+          .select('content_sources(canonical_domain)')
+          .eq('topic_id', topic.id)
+          .eq('is_active', true);
 
         if (recentError) {
           console.error('Error fetching feed sources:', recentError);
@@ -162,6 +169,13 @@ serve(async (req) => {
           }
           if (!name) continue;
           counts.set(name, (counts.get(name) || 0) + 1);
+        }
+        const seen = new Set(Array.from(counts.keys()).map(n => n.toLowerCase()));
+        for (const row of feedSources || []) {
+          const domain = ((row as any).content_sources?.canonical_domain || '').trim().toLowerCase().replace(/^www\./, '');
+          if (!domain || !domain.includes('.') || seen.has(domain)) continue;
+          seen.add(domain);
+          counts.set(domain, 0);
         }
 
         const sources = Array.from(counts.entries())
