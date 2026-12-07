@@ -1,3 +1,4 @@
+import { isSystemCaller } from '../_shared/auth.ts';
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 
@@ -25,7 +26,9 @@ Deno.serve(async (req) => {
     const payload = token ? JSON.parse(atob(token.split('.')[1])) : null;
     jwtRole = payload?.role;
   } catch {}
-  if (jwtRole !== 'service_role') {
+  // Scheduled jobs call with the vault job secret; the shared check verifies it.
+  const systemCaller = await isSystemCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!));
+  if (!systemCaller && jwtRole !== 'service_role') {
     return new Response(
       JSON.stringify({ error: 'Unauthorized: internal function requires service_role' }),
       { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
