@@ -31,6 +31,25 @@ export interface SourceSignals {
   /** Most recent error text and when it happened (null when none recorded). */
   error: string | null;
   errorAt: number | null;
+  /** Times (ms) the gather code changed; see gatherChanges.ts. */
+  codeChanges?: number[];
+}
+
+/** Silence after a code change, beyond which a previously normal source counts as a Curatr bug. */
+export const AFTER_CHANGE_DAYS = 2;
+
+/** The change after which a source that was arriving normally went silent for 2+ days, if any. */
+export function stoppedAfterChange(now: number, arrivals: number[], changes: number[] = []): number | null {
+  for (const c of [...changes].sort((a, b) => b - a)) {
+    if ((now - c) / DAY <= AFTER_CHANGE_DAYS) continue;
+    if (arrivals.some((t) => t >= c)) return null;
+    const before = arrivals.filter((t) => t < c && c - t <= 14 * DAY);
+    if (before.length < 3) return null;
+    const gap = medianGapDays(before);
+    const silent = (now - Math.max(...before)) / DAY;
+    return silent > quietAfterDays(gap) && (c - Math.max(...before)) / DAY <= quietAfterDays(gap) ? c : null;
+  }
+  return null;
 }
 
 export interface SourceVerdict {
@@ -59,6 +78,10 @@ export function judgeSource(s: SourceSignals): SourceVerdict {
   if (recentError && !arrivingAsNormal) {
     const kind = brokenKind(s.error!);
     return { ...base, state: 'broken', broken_kind: kind, detail: s.error!.slice(0, 300) };
+  }
+  const change = arrivingAsNormal ? null : stoppedAfterChange(s.now, s.arrivals, s.codeChanges);
+  if (change !== null) {
+    return { ...base, state: 'broken', broken_kind: 'curatr', detail: `Curatr bug: arriving normally until a gather change on ${new Date(change).toISOString().slice(0, 10)}, nothing since` };
   }
   if (arrivingAsNormal || (last === null && isNew)) {
     return { ...base, state: 'healthy', broken_kind: null, detail: last === null ? 'New source' : 'Arriving as normal' };

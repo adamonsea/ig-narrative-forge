@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { brokenKind, chunk, feedTemperature, judgeSource, medianGapDays, newAlertKeys } from './sourceHealthRules.ts';
+import { stoppedAfterChange, brokenKind, chunk, feedTemperature, judgeSource, medianGapDays, newAlertKeys } from './sourceHealthRules.ts';
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 5, 9);
@@ -54,4 +54,21 @@ Deno.test('seen-URL lookups are chunked', () => {
   const parts = chunk(urls, 100);
   assertEquals(parts.length, 5);
   assertEquals(parts.flat().length, 450);
+});
+
+Deno.test('normal source silent 2+ days after a gather change is a Curatr bug, not quiet', () => {
+  const change = daysAgo(3);
+  const v = judgeSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(3.2), daysAgo(4), daysAgo(5), daysAgo(6)], error: null, errorAt: null, codeChanges: [change] });
+  assertEquals([v.state, v.broken_kind], ['broken', 'curatr']);
+});
+
+Deno.test('a change under 2 days ago, or arrivals after it, never flags', () => {
+  const arrivals = [daysAgo(3.2), daysAgo(4), daysAgo(5), daysAgo(6)];
+  assertEquals(stoppedAfterChange(now, arrivals, [daysAgo(1.5)]), null);
+  assertEquals(stoppedAfterChange(now, [daysAgo(2.5), ...arrivals], [daysAgo(3)]), null);
+});
+
+Deno.test('a source already quiet before the change stays quiet', () => {
+  const v = judgeSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(12), daysAgo(13), daysAgo(14)], error: null, errorAt: null, codeChanges: [daysAgo(3)] });
+  assertEquals(v.state, 'quiet');
 });

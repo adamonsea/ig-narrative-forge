@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { feedTemperature, judgeSource, newAlertKeys, type SourceVerdict } from '../_shared/sourceHealthRules.ts';
 import { probeSource } from '../_shared/sourceHealRuntime.ts';
 import { canHeal } from '../_shared/sourceHeal.ts';
+import { gatherChangeTimes } from '../_shared/gatherChanges.ts';
 
 // Daily source health: measured only from the live pipeline (topic_articles for news sources,
 // events for events sources), only for active sources on live feeds (active, not archived).
@@ -112,7 +113,7 @@ serve(async (req) => {
     for (const s of news) {
       const a = bySource.get(s.id) ?? []; const e = lastErr.get(s.id);
       rows.push({ id: s.id, kind: 'news', name: s.source_name, domain: s.canonical_domain, topic_id: s.topic_id,
-        v: judgeSource({ now, createdAt: s.created_at ? Date.parse(s.created_at) : null, arrivals: a.filter((t) => now - t <= 30 * DAY), error: e?.text ?? null, errorAt: e?.at ?? null }),
+        v: judgeSource({ now, createdAt: s.created_at ? Date.parse(s.created_at) : null, arrivals: a.filter((t) => now - t <= 30 * DAY), error: e?.text ?? null, errorAt: e?.at ?? null, codeChanges: gatherChangeTimes() }),
         a24: a.filter((t) => now - t <= DAY).length, a7: a.filter((t) => now - t <= 7 * DAY).length });
     }
     for (const s of evs) {
