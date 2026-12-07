@@ -187,7 +187,7 @@ export default function PublicWidgetBuilder() {
 
   // Load the publications that appear in this feed
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || !topic) return;
     let cancelled = false;
 
     fetch(`${FUNCTIONS_BASE}/widget-feed-data?feed=${slug}&mode=sources`)
@@ -203,7 +203,7 @@ export default function PublicWidgetBuilder() {
       .finally(() => { if (!cancelled) setSourcesLoaded(true); });
 
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, topic]);
 
   const sourcesParam = availableSources.length > 0 && config.sources.length < availableSources.length
     ? config.sources.join(',')
@@ -262,7 +262,7 @@ export default function PublicWidgetBuilder() {
 
   // What this feed can show (news, events) and what "auto" picks
   useEffect(() => {
-    if (!slug) return;
+    if (!slug || !topic) return;
     let cancelled = false;
     fetch(`${FUNCTIONS_BASE}/widget-feed-data?feed=${slug}&max=1`)
       .then(res => (res.ok ? res.json() : null))
@@ -273,7 +273,7 @@ export default function PublicWidgetBuilder() {
       })
       .catch(err => console.error('Failed to fetch widget content:', err));
     return () => { cancelled = true; };
-  }, [slug]);
+  }, [slug, topic]);
 
   // The content shown: the owner's pick, else what the feed decides
   const shownContent: ResolvedWidgetContent = config.content === 'auto' ? (availability?.auto ?? 'stories') : config.content;

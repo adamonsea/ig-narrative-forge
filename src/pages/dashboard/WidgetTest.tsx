@@ -53,6 +53,11 @@ export default function WidgetTest() {
   // Fetch widget data
   useEffect(() => {
     if (!selectedFeed) return;
+    const picked = topics?.find(t => t.slug === selectedFeed) as { public_widget_builder_enabled?: boolean } | undefined;
+    if (picked?.public_widget_builder_enabled === false) {
+      setWidgetData({ error: "Widget not available" });
+      return;
+    }
 
     setLoading(true);
     fetch(`${SUPABASE_URL}/widget-feed-data?feed=${selectedFeed}&max=5`)
@@ -63,7 +68,7 @@ export default function WidgetTest() {
         setWidgetData({ error: err.message });
       })
       .finally(() => setLoading(false));
-  }, [selectedFeed]);
+  }, [selectedFeed, topics]);
 
   if (authLoading || topicsLoading) {
     return (
