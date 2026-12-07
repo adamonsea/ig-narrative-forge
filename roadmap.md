@@ -113,6 +113,7 @@ Parked: audio briefings (already parked).
 - [ ] Owner sources (claimed or verified): let a feed's own blog, press releases or original reporting run longer (In-depth/Extended) and carry its own closing call to action. Guide with nudges and where settings sit, not hard locks. Not building yet.
 
 ## Source resilience (approved 6 Dec)
+- [x] Stale RSS now falls through to later feeds and fresh page stories; quiet reads retained only as fallback. Both gatherers deployed; 31 tests, isolation 23/23 and typecheck pass; smoke 14/15 (known Lisbon picture gap). No frontend publish; no live source gather triggered.
 - [x] Beer-source false failure: SIBA live gather succeeded with 50 items, zero fresh arrivals and no errors; 28 rule tests, tenant isolation 23/23, smoke 14/15 (existing Lisbon picture gap), Eastbourne/Lisbon IDs and order unchanged.
 - [x] Source-credit smoke: actual closing-slide outbound URL verified.
 - [x] Shared dry-run reading ladder, capped repair attempts and Firecrawl budget; feed-scoped source/domain memory.

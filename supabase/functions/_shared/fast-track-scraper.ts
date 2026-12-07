@@ -240,6 +240,8 @@ export class FastTrackScraper {
     const strategyConfig = this.domainProfile?.scrapingStrategy;
     const skipStrategies = new Set(strategyConfig?.skip || []);
     const preferredStrategy = strategyConfig?.preferred;
+    // A quiet RSS feed is valid evidence, but not proof the page has no fresh news.
+    let quietRssResult: ScrapingResult | undefined;
 
     if (preferredStrategy) {
       console.log(`🎯 Domain profile prefers "${preferredStrategy}" strategy`, 
@@ -255,9 +257,10 @@ export class FastTrackScraper {
     if (preferredStrategy === 'rss' && !skipStrategies.has('rss')) {
       console.log('📰 Using preferred RSS strategy...');
       const rssResult = await this.tryFastRSSStrategy();
-      if (rssResult.success) {
+      if (rssResult.success && rssResult.articles.length > 0) {
         return rssResult;
       }
+      if (rssResult.metadata?.no_eligible_items === true) quietRssResult = rssResult;
     }
 
     // Try Newsquest Arc API if not skipped and applicable
@@ -311,16 +314,20 @@ export class FastTrackScraper {
     // Try RSS with reduced processing if not already tried
     if (!skipStrategies.has('rss') && preferredStrategy !== 'rss') {
       const rssResult = await this.tryFastRSSStrategy();
-      if (rssResult.success) {
+      if (rssResult.success && rssResult.articles.length > 0) {
         return rssResult;
       }
+      if (rssResult.metadata?.no_eligible_items === true) quietRssResult = rssResult;
     }
     
     // Fallback to minimal HTML parsing if not already tried
     if (!skipStrategies.has('html') && preferredStrategy !== 'html') {
       console.log('📄 Fallback to fast HTML parsing...');
-      return await this.tryFastHTMLStrategy();
+      const htmlResult = await this.tryFastHTMLStrategy();
+      return htmlResult.articles.length > 0 ? htmlResult : (quietRssResult ?? htmlResult);
     }
+
+    if (quietRssResult) return quietRssResult;
 
     // No strategies left to try
     return {
@@ -634,6 +641,7 @@ export class FastTrackScraper {
 
   private async tryFastHTMLStrategy(): Promise<ScrapingResult> {
     console.log('🔄 Fast HTML parsing...');
+    let quietRssResult: ScrapingResult | undefined;
     
     try {
       // Use domain-specific strategy for better success
@@ -664,10 +672,11 @@ export class FastTrackScraper {
             console.log(`📡 Trying feed: ${feedLink}`);
             const rssContent = await this.retryStrategy.fetchWithDomainSpecificStrategy(feedLink);
             const result = await this.parseFastRSSContent(rssContent, feedLink);
-            if (result.success) {
+            if (result.success && result.articles.length > 0) {
               console.log(`✅ Feed success: ${feedLink} → ${result.articles.length} articles`);
               return { ...result, method: 'rss' };
             } else {
+              if (result.metadata?.no_eligible_items === true) quietRssResult = result;
               console.log(`⚠️ Feed found no articles: ${feedLink}`);
             }
           } catch (error) {
@@ -681,11 +690,13 @@ export class FastTrackScraper {
       
       // Parse HTML articles with strict limits
       console.log('📄 Parsing HTML for article links...');
-      return await this.parseFastHTMLArticles(html, this.baseUrl);
+      const htmlResult = await this.parseFastHTMLArticles(html, this.baseUrl);
+      return htmlResult.articles.length > 0 ? htmlResult : (quietRssResult ?? htmlResult);
       
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       console.log(`❌ Fast HTML parsing failed: ${errorMessage}`);
+      if (quietRssResult) return quietRssResult;
       
       // Log source health for monitoring
       await this.retryStrategy.logSourceHealth(
