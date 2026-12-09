@@ -5,6 +5,8 @@
 
 /** The only pin lengths an owner can pick (the database accepts these too). */
 export const PIN_LENGTHS = [
+  { hours: 1, label: "1 hour" },
+  { hours: 3, label: "3 hours" },
   { hours: 24, label: "24 hours" },
   { hours: 48, label: "2 days" },
   { hours: 168, label: "7 days" },

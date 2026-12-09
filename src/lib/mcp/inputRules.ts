@@ -14,4 +14,4 @@ export const remoteUrl=z.string().url().max(2048).refine(usableRemoteUrl,'Use a 
 export const colour=z.string().regex(/^#[0-9a-f]{6}$/i,'Use a six-digit colour.');
 export const ownerStory=z.object({link:remoteUrl.optional(),text:z.string().trim().min(50).max(100000).optional()})
   .refine(v=>Boolean(v.link)!==Boolean(v.text),'Supply a link or text, not both.');
-export const pinHours=z.union([z.literal(24),z.literal(48),z.literal(168)]).default(24);
+export const pinHours=z.union([z.literal(1),z.literal(3),z.literal(24),z.literal(48),z.literal(168)]).default(24);

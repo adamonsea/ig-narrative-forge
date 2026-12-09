@@ -308,7 +308,7 @@ export function StoryDrawer({
                       <PinOff className="mr-2 h-4 w-4" />Unpin
                     </Button>
                   </div>
-                ) : (
+                ) : null}
                   <div className="flex flex-wrap items-center gap-2">
                     {PIN_LENGTHS.map((p) => (
                       <Button
@@ -322,7 +322,6 @@ export function StoryDrawer({
                       </Button>
                     ))}
                   </div>
-                )}
               </Section>
             )}
 

@@ -25,7 +25,7 @@ export function useTopicPin(topicId?: string) {
   return { pin, pinnedId: activePinId(pin) };
 }
 
-/** Pin a live story for 24, 48 or 168 hours, or unpin it (hours = 0). Up to 9 pins per feed. */
+/** Pin a live story for a shared PIN_LENGTHS duration, or unpin it (hours = 0). Up to 9 pins per feed. */
 export function useSetStoryPin(topicId?: string) {
   const queryClient = useQueryClient();
   return useCallback(async (storyId: string | null, hours: number) => {

@@ -1,3 +1,6 @@
+## Shorter story pins (9 Dec)
+- [x] Add one- and three-hour pins, keep the existing lengths, and allow changing a pin in the story drawer; 21 focused tests, feed smoke 15/15 and tenant separation 23/23. Signed-in drawer preview unavailable on the user-managed backend; drawer actions checked in interaction tests. Not published.
+
 ## Archived/deleted feed gather guard (7 Dec)
 - [x] Every gather path guarded for archived/deleted feeds and inactive/orphaned sources; un-archive/re-add restores eligibility. 18 guard/repair tests and tenant_isolation 23/23 pass; 34 functions deployed; no publish. Live archived-feed call not verified (no signed-in backend session).
 
