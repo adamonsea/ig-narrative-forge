@@ -2,7 +2,8 @@ import { isArchivedFeed } from '../_shared/liveFeeds.ts';
 import { categorizeEvent } from '../_shared/eventCategories.ts';
 import { eventHeadline, withEventHeadlines } from '../_shared/eventTitle.ts';
 import { factsHash } from '../_shared/editorial/caption.ts';
-import { cutOff, fetchFullDescriptions } from './detailPage.ts';
+import { cutOff, fetchEventPageExtras, fetchFullDescriptions } from './detailPage.ts';
+import { allowedByRobots } from './read.ts';
 import { generateEventCopy } from '../_shared/editorial/generate.ts';
 import { currencyFromUrls } from '../_shared/currency.ts';
 import { checkOtherCategories, inBackground, suggestEventClusters, tagThenSuggest, tagUpcomingEvents } from './categoryCheck.ts';
@@ -276,6 +277,33 @@ async function storeEvents(supabase: Db, reader: EventReader, source: Source, ev
     const full = await fetchFullDescriptions(need, source.url);
     for (const e of events) if (e.url && full.has(e.url) && e.description && cutOff(e.description)) e.description = full.get(e.url)!;
     console.log(`full descriptions: ${full.size} of ${need.length} read from event pages`);
+  }
+
+  // No picture or description in the listing but the event has its own page: take them from
+  // that page (same site, robots.txt respected), reusing what an earlier read already found.
+  {
+    const need: string[] = [];
+    events.forEach((e, i) => {
+      if (!e.url || e.url === source.url || (e.image && e.description)) return;
+      const prev = existing.get(ids[i]!);
+      if (!e.image && prev?.image_source_url) e.image = prev.image_source_url;
+      if (!e.description && prev?.description && !prev.description_edited) e.description = prev.description;
+      if (!e.image || !e.description) need.push(e.url);
+    });
+    if (need.length && (await allowedByRobots(source.url))) {
+      try {
+        const r = await fetch(source.url, { redirect: 'follow', signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)', Accept: 'text/html' } });
+        const listing = r.ok ? (await r.text()).slice(0, 1_500_000) : '';
+        const extras = listing ? await fetchEventPageExtras(need, source.url, listing) : new Map();
+        for (const e of events) {
+          const x = e.url ? extras.get(e.url) : null;
+          if (!x) continue;
+          if (!e.image && x.image) e.image = x.image;
+          if (!e.description && x.description) e.description = x.description;
+        }
+        console.log(`event pages: ${extras.size} of ${need.length} gave a picture or description`);
+      } catch (err) { console.warn('event page extras skipped', err instanceof Error ? err.message : err); }
+    }
   }
 
   const rows = events.map((e, i) => {

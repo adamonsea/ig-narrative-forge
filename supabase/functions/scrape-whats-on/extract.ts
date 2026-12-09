@@ -773,11 +773,12 @@ export interface TextCandidate {
 /** Anchor text -> href, for giving text-fallback events their own link when the page has one. */
 export function anchorLinks(html: string, pageUrl: string): { text: string; url: string }[] {
   const out: { text: string; url: string }[] = [];
-  const re = /<a\b[^>]*href=["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  // href may be quoted or bare (minified pages: href=https://…)
+  const re = /<a\b[^>]*?href=(?:["']([^"'#][^"']*)["']|([^\s"'#>][^\s>]*))[^>]*>([\s\S]*?)<\/a>/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(html))) {
-    const text = clean(m[2], 300);
-    const url = absolute(decodeEntities(m[1]), pageUrl);
+    const text = clean(m[3], 300);
+    const url = absolute(decodeEntities(m[1] ?? m[2]), pageUrl);
     if (text && url && text.length >= 4) out.push({ text: normaliseForMatch(text), url });
   }
   return out;
