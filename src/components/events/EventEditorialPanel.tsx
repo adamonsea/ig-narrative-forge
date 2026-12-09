@@ -36,6 +36,7 @@ export function EventEditorialPanel({ eventId, topicId }: { eventId: string; top
     },
   });
   const [writing, setWriting] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (!profile?.enabled) return null;
   if (isLoading) return <div className="h-40 w-full animate-pulse rounded-xl bg-muted" />;
@@ -58,13 +59,19 @@ export function EventEditorialPanel({ eventId, topicId }: { eventId: string; top
     qc.invalidateQueries({ queryKey: key });
   };
   const write = async () => {
-    setWriting(true); setError(null);
+    setWriting(true); setError(null); setDone(null);
     const { data: r, error: e } = await supabase.functions.invoke("scrape-whats-on", { body: { action: "editorial_copy", eventId, force: true } });
     setWriting(false);
     const res = (r ?? {}) as { error?: string; skipped?: string };
     if (e || res.error) setError(res.error === "Not enough credits" ? "Not enough credits." : "Couldn't write the copy.");
     else if (res.skipped === "not approved") setError("Put this event live first.");
     else if (res.skipped) setError("Nothing to write.");
+    else {
+      const before = (data?.caps ?? []).map((c) => c.text).join("|");
+      const after = Object.values((r as { captions?: Record<string, string> })?.captions ?? {}).join("|");
+      setDone(before && before.length === after.length && (data?.caps ?? []).every((c) => after.includes(c.text)) ? "No change" : "Written");
+      setTimeout(() => setDone(null), 3000);
+    }
     qc.invalidateQueries({ queryKey: key });
   };
 
@@ -78,7 +85,7 @@ export function EventEditorialPanel({ eventId, topicId }: { eventId: string; top
     <section className="space-y-6 border-t pt-6" aria-labelledby={`ed-${eventId}`}>
       <div className="flex items-center justify-between gap-2">
         <h3 id={`ed-${eventId}`} className="text-lg font-semibold">Captions</h3>
-        <Button variant={empty ? "default" : "ghost"} size="sm" onClick={() => void write()} disabled={writing}>{writing ? "Writing…" : empty ? "Write" : "Redraft"}</Button>
+        <Button variant={empty ? "default" : "ghost"} size="sm" onClick={() => void write()} disabled={writing}>{writing ? "Writing…" : done ?? (empty ? "Write" : "Redraft")}</Button>
       </div>
       {error && <InlineError message={error} actionLabel="Try again" onAction={() => setError(null)} />}
       {ev?.review_flags?.length ? (
