@@ -22,15 +22,15 @@ export function EventEditorialPanel({ eventId, topicId }: { eventId: string; top
   const { data: profile } = useEditorialProfile(topicId);
   const qc = useQueryClient();
   const key = ["event-editorial", eventId];
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: key,
     enabled: Boolean(profile?.enabled),
     queryFn: async () => {
-      const from = supabase.from as any;
       const [ev, ed] = await Promise.all([
-        from("events").select("genre, flags, review_flags").eq("id", eventId).maybeSingle(),
+        (supabase as any).from("events").select("genre, flags, review_flags").eq("id", eventId).maybeSingle(),
         (supabase.rpc as any)("get_event_editorial", { p_event_id: eventId }),
       ]);
+      if (ed.error) throw ed.error;
       const e = (ed.data ?? {}) as { copy?: CopyRow[]; caps?: CapRow[] };
       return { ev: (ev.data ?? null) as EvRow | null, copy: e.copy ?? [], caps: e.caps ?? [] };
     },
@@ -40,6 +40,7 @@ export function EventEditorialPanel({ eventId, topicId }: { eventId: string; top
   const [error, setError] = useState<string | null>(null);
   if (!profile?.enabled) return null;
   if (isLoading) return <div className="h-40 w-full animate-pulse rounded-xl bg-muted" />;
+  if (isError) return <InlineError message="Couldn't load the captions." actionLabel="Try again" onAction={() => void refetch()} />;
 
   const rpc = (kind: string, k: string, language: string, value: unknown) =>
     (supabase.rpc as any)("save_event_editorial", { p_event_id: eventId, p_kind: kind, p_key: k, p_language: language, p_value: value });
