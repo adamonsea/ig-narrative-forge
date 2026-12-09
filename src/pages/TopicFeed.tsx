@@ -1202,7 +1202,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
               {/* Centered logo or title */}
               {topic.branding_config?.logo_url ? (
                 <div className="flex justify-center w-full animate-fade-in">
-                  <div className="w-full max-w-md md:max-w-lg lg:max-w-xl xl:max-w-2xl flex justify-center">
+                  <div className="w-full max-w-md md:max-w-lg lg:max-w-xl xl:max-w-2xl flex items-center justify-center feed-masthead-slot">
                     <img
                       src={logoSrc}
                       alt={`${topic.name} logo`}

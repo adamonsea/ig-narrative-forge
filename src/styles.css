@@ -13,6 +13,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /* Shared with Settings' scaled phone preview: bounded, proportional artwork. */
+/* Reserve the logo's tallest size so the feed doesn't jump down when it loads. */
+.feed-masthead-slot { min-height: 92px; }
 .feed-masthead {
   display: block;
   width: auto;
@@ -24,6 +26,7 @@
 
 @media (min-width: 640px) {
   .feed-masthead { max-width: min(100%, 400px); max-height: 139px; }
+  .feed-masthead-slot { min-height: 139px; }
 }
 
 /*
