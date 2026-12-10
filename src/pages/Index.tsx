@@ -325,7 +325,7 @@ const Index = () => {
 
           {/* 4. Written */}
           <SplitSection
-            copy={{ lead: 'Simplified. Illustrated.', emphasis: 'Curated.', line: 'Clean, readable briefings. Unified tone and pictures. Linked to source.' }}
+            copy={{ lead: 'Simplified. Illustrated.', emphasis: 'Curated.', line: 'Clean, consistent, readable briefings. Unified tone and pictures. Linked to source.' }}
             scene={<WrittenScene />}
           />
 
