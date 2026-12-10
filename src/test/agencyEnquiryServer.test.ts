@@ -21,6 +21,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(
 describe('agency enquiry persistence', () => {
   it('saves before sending and records the notification reference', async () => {
     ready();
+    vi.stubEnv('OWNER_ALERT_EMAIL', 'unrelated-alerts@example.com');
     const send = vi.fn(async (_input: RequestInfo | URL, _options?: RequestInit) => {
       expect(db.single).toHaveBeenCalledOnce();
       return new Response(JSON.stringify({ id: 'notification-id' }), { status: 200 });
@@ -32,6 +33,7 @@ describe('agency enquiry persistence', () => {
     expect(db.eq).toHaveBeenCalledWith('id', 'test-enquiry-id');
     const options = send.mock.calls[0]?.[1] as RequestInit | undefined;
     expect(options?.headers).toEqual(expect.objectContaining({ 'Idempotency-Key': 'agency-enquiry-test-enquiry-id' }));
+    expect(JSON.parse(String(options?.body))).toEqual(expect.objectContaining({ to: ['adam@fromcuratr.com'], reply_to: enquiry.email }));
   });
   it('does not send an email when saving fails', async () => {
     ready();

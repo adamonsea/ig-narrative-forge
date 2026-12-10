@@ -9,7 +9,7 @@ export async function saveAgencyEnquiry(data: AgencyEnquiry): Promise<{ saved: t
   }).select('id').single();
   if (error || !row) throw new Error('Your enquiry could not be saved. Please try again.');
 
-  // Keep the existing verified Curatr sender and owner-alert destination. Save first, so a
+  // Keep the verified Curatr sender and agency-specific destination. Save first, so a
   // notification outage never loses an enquiry or makes the visitor submit it twice.
   const key = process.env['RESEND_API_KEY'];
   if (key) {
@@ -19,7 +19,7 @@ export async function saveAgencyEnquiry(data: AgencyEnquiry): Promise<{ saved: t
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': `agency-enquiry-${row.id}` },
         body: JSON.stringify({
           from: 'Curatr <noreply@curatr.pro>',
-          to: [process.env['OWNER_ALERT_EMAIL'] || 'adamonsea@gmail.com'],
+          to: ['adam@fromcuratr.com'],
           reply_to: data.email,
           subject: 'New Curatr agency enquiry',
           text: agencyEnquiryNotification(data),
