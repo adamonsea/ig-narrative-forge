@@ -20,6 +20,7 @@ import { HomeHeroMedia } from '@/components/home/HomeHeroMedia';
 import { NewsroomBand } from '@/components/home/NewsroomBand';
 import { DemoFeedSplitButton } from '@/components/home/DemoFeedSplitButton';
 import type { HomeSceneId } from '@/components/home/HomeSceneLoop';
+import { BlendScene } from '@/components/home/BlendScene';
 
 const HomeSceneLoop = lazy(() => import('@/components/home/HomeSceneLoop'));
 
@@ -136,7 +137,7 @@ const SplitSection = ({
 }: {
   flip?: boolean | undefined;
   copy: SectionCopyProps;
-  scene: { id: HomeSceneId; label: string };
+  scene: { id: HomeSceneId; label: string } | ReactNode;
 }) => (
   <section className="mx-auto flex min-h-[90svh] max-w-7xl items-center py-20 md:py-28">
     <div className="grid w-full items-center gap-12 md:grid-cols-12 md:gap-16">
@@ -144,7 +145,7 @@ const SplitSection = ({
         <SectionCopy {...copy} />
       </div>
       <div className={`md:col-span-7 ${flip ? 'md:order-1' : ''}`}>
-        <Scene {...scene} />
+        {scene && typeof scene === 'object' && 'id' in scene ? <Scene {...(scene as { id: HomeSceneId; label: string })} /> : scene}
       </div>
     </div>
   </section>
@@ -339,7 +340,7 @@ const Index = () => {
           <SplitSection
             flip
             copy={{ lead: 'Your best work,', emphasis: 'back in play.', line: 'Your own stories, old and new, surface beside the news, leading voices and events that make them matter today. Untouched, and linked to your site.' }}
-            scene={{ id: 'blend', label: 'An archive story resurfaces alongside related news, a leading voice and an upcoming event.' }}
+            scene={<BlendScene />}
           />
 
           {/* 5. Editor */}

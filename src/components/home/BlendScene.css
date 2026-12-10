@@ -1,0 +1,23 @@
+/* Homepage blend scene. Scene tokens live in styles.css (--scene-*). Flat fills only. */
+.bs-stage{position:relative;aspect-ratio:7/6;border-radius:28px;background:hsl(var(--scene-deep));overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bs-col{position:absolute;left:50%;top:48%;width:min(56%,340px);transform:translate(-50%,-50%)}
+.bs-pre .bs-col{visibility:hidden}
+.bs-pack{position:relative;display:grid;gap:8px}
+.bs-card{position:relative;border-radius:12px;background:hsl(var(--scene-card));overflow:hidden}
+.bs-art{height:120px;position:relative;overflow:hidden;background:hsl(var(--scene-fill))}
+.bs-mark{position:absolute;width:168px;height:168px;right:-14px;top:-16px;overflow:visible}
+.bs-mark path{fill:hsl(var(--scene-tone));transform-box:view-box;transform-origin:74.5px 74.2px}
+.bs-mark .bs-hero{fill:hsl(var(--scene-mint))}
+.bs-body{padding:16px;display:grid;gap:12px}
+.bs-tag{font-size:14px;font-weight:600;color:hsl(var(--scene-mint))}
+.bs-lines{flex:1;display:grid;gap:6px}
+.bs-lines i{display:block;height:6px;border-radius:3px;background:hsl(var(--scene-line));transform-origin:0 50%}
+.bs-row{display:flex;gap:16px;align-items:center;padding:16px}
+.bs-ic{width:20px;height:20px;flex:none;fill:hsl(var(--scene-icon));stroke:hsl(var(--scene-icon));stroke-width:1.25;stroke-linecap:round;stroke-linejoin:round}
+.bs-ic .bs-cut{fill:none;stroke:hsl(var(--scene-card));stroke-width:1.75}
+.bs-ghost{position:absolute;left:0;right:0;top:0;height:100%;border-radius:12px;background:hsl(var(--scene-panel))}
+.bs-ring{position:absolute;inset:-10px;width:calc(100% + 20px);height:calc(100% + 20px);overflow:visible;pointer-events:none}
+.bs-ring path{fill:none;stroke-width:1;stroke-linecap:round}
+.bs-ring .bs-draw{stroke:hsl(var(--scene-ring))}
+.bs-ring .bs-shine{stroke:hsl(var(--scene-glint));opacity:0}
+@media (max-width:480px){.bs-art{height:96px}.bs-mark{width:136px;height:136px;right:-12px;top:-14px}.bs-col{width:74%}}

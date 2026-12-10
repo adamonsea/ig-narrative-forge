@@ -1,0 +1,13 @@
+# Curatr motion
+
+Single source for how everything in Curatr moves. Tokens in src/lib/motion.ts, haptics in src/lib/haptics.ts. Reference scene: src/components/home/BlendScene.tsx (copy its patterns for every new scene).
+
+Use only motion.ts tokens; never hard-code durations, easings or springs. Bespoke scenes and key animations come from Adam/Claude; don't invent new ones.
+- Quiet (workspace, feed chrome): fade + max 12px rise, snap spring, 120–400ms, no overshoot. Workspace signature "flow": live-pulse (anything live; the only loop allowed anywhere), flow-draw, settle-in.
+- Expressive (shop-window scenes, key moments): real springs (glide, dock, pop), draw-ons, arrivals whose direction means something (the past rises from below, the present arrives from the right). No rotation. At most one small bump per scene; no knock-on nudges.
+- Pacing for human eyes: 0.15s breath first; one thing moves at a time; arrivals gather pace; 0.5s still hold before the ending; lines draw while a card settles; composition complete within 5s.
+- Scene ending: a 1px low-contrast focus stroke draws both ways from top centre and meets at the bottom; one faint glint, then rest. Never loops.
+- Scenes play when 40% in view, replay on re-entry or tap, pause off-screen. No text hints or pause buttons.
+- Scene look: flat fills from --scene-* tokens, no gradients or transparency, one mint accent, placeholder text as 3 lines in one tone (last line shorter, length varies), Lucide icons filled solid in a left column, odd numbers of things.
+- Haptics via haptics.ts (tick, confirm, success) on direct touch only, never on autoplay or scroll.
+- Reduced motion: fades only. Animate transform, opacity and SVG stroke only.

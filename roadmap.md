@@ -149,3 +149,4 @@ Parked: audio briefings (already parked).
 - [ ] Adam: signed-in check of /admin/agencies and /agency (no sandbox sign-in on this project).
 - [ ] Card pack purchase end-to-end in Stripe test Checkout (Checkout page could not be driven from the sandbox).
 - [ ] Later: self sign-up, auto top-up, volume discounts, VAT (accountant).
+- Motion system Phase 1 (10 Dec): motion.ts, haptics.ts, docs/motion.md, reference BlendScene. Phases 2–5 (feed, workspace, shop window, clean-up) to follow.
