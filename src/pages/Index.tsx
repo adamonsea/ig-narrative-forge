@@ -352,7 +352,7 @@ const Index = () => {
           <section className="mx-auto flex min-h-[90svh] max-w-7xl flex-col justify-center py-20 md:py-28">
             <SectionCopy
               center
-              lead="Made to be"
+              lead="And always made to be"
               emphasis="read."
               line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add interaction."}
             />
