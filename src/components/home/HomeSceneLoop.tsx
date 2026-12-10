@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
+import { Pause, Play } from 'lucide-react';
+import { BlendScene } from './BlendScene';
 import { TIMELINE } from '@/components/explainer/timeline';
 import { SceneContentContext, useUnit, type SceneContent } from '@/components/explainer/scenes';
 
-export type HomeSceneId = 'sources' | 'filter' | 'written' | 'editor' | 'publish';
+export type HomeSceneId = 'sources' | 'filter' | 'written' | 'blend' | 'editor' | 'publish';
+
+// Homepage-only beat: never adds a scene or changes timing in the narrated film.
+const BLEND_SCENE = { duration: 6600, Component: BlendScene };
 
 /** Pause after each run before the scene restarts. */
 const LOOP_GAP_MS = 1500;
@@ -18,6 +23,7 @@ const PORTRAIT_HEIGHT_U: Record<HomeSceneId, number> = {
   sources: 100,
   filter: 72,
   written: 70,
+  blend: 88,
   publish: 72,
   editor: 54,
 };
@@ -30,6 +36,7 @@ const LANDSCAPE_CONTENT_U: Record<HomeSceneId, { w: number; h: number }> = {
   sources: { w: 84, h: 50 },
   filter: { w: 92, h: 70 },
   written: { w: 72, h: 66 },
+  blend: { w: 86, h: 82 },
   publish: { w: 104, h: 56 },
   editor: { w: 74, h: 46 },
 };
@@ -69,7 +76,7 @@ interface HomeSceneLoopProps {
  * time it re-enters view, and loops by remounting after its duration.
  */
 const HomeSceneLoop = ({ sceneId, label, content }: HomeSceneLoopProps) => {
-  const scene = TIMELINE.find((s) => s.id === sceneId);
+  const scene = sceneId === 'blend' ? BLEND_SCENE : TIMELINE.find((s) => s.id === sceneId);
   const reduced = !!useReducedMotion();
   const u = useUnit();
   const { w: winW, h: winH } = useWindowSize();
@@ -77,6 +84,7 @@ const HomeSceneLoop = ({ sceneId, label, content }: HomeSceneLoopProps) => {
   const [frameW, setFrameW] = useState(0);
   const [inView, setInView] = useState(false);
   const [run, setRun] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const el = frameRef.current;
@@ -98,10 +106,10 @@ const HomeSceneLoop = ({ sceneId, label, content }: HomeSceneLoopProps) => {
   }, []);
 
   useEffect(() => {
-    if (!inView || reduced || !scene) return;
+    if (!inView || reduced || paused || !scene) return;
     const t = window.setTimeout(() => setRun((r) => r + 1), scene.duration + LOOP_GAP_MS);
     return () => window.clearTimeout(t);
-  }, [inView, run, reduced, scene]);
+  }, [inView, run, reduced, paused, scene]);
 
   const portrait = winH > winW;
   const stageW = winW;
@@ -120,7 +128,7 @@ const HomeSceneLoop = ({ sceneId, label, content }: HomeSceneLoopProps) => {
   return (
     <div
       ref={frameRef}
-      role="img"
+      role={sceneId === 'blend' ? 'group' : 'img'}
       aria-label={label}
       className={`relative w-full overflow-hidden rounded-[2rem] border border-white/10 bg-[hsl(214,50%,7%)] shadow-[0_40px_120px_-40px_hsl(270_100%_68%_/_0.35)] ${
         portrait ? '' : 'aspect-video'
@@ -141,9 +149,20 @@ const HomeSceneLoop = ({ sceneId, label, content }: HomeSceneLoopProps) => {
           }}
         >
           <SceneContentContext.Provider value={content ?? EMPTY_CONTENT}>
-            <Scene key={run} reduced={reduced} cue={noop} tap={noop} />
+            <Scene key={run} reduced={reduced || paused} cue={noop} tap={noop} />
           </SceneContentContext.Provider>
         </div>
+      )}
+      {sceneId === 'blend' && !reduced && (
+        <button
+          type="button"
+          aria-label={paused ? 'Play archive animation' : 'Pause archive animation'}
+          title={paused ? 'Play archive animation' : 'Pause archive animation'}
+          onClick={() => { setPaused((value) => !value); setRun((value) => value + 1); }}
+          className="absolute bottom-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-shop-mint/20 bg-shop-ink-deep text-shop-mint focus-visible:outline-2 focus-visible:outline-shop-mint"
+        >
+          {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
+        </button>
       )}
     </div>
   );

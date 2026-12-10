@@ -1,3 +1,6 @@
+## Homepage archive section (10 Dec)
+- [x] Archive blend section and scene added; alternating splits and exact distribution copy checked. Build OK; phone/desktop scrolling, pause/play, loop reset and reduced motion passed. No hero or feed changes. Existing local `/cdn-cgi/trace` 404 remains; not published.
+
 ## Legacy story-reader security (10 Dec)
 - [x] Browser access revoked to the unused legacy reader; anonymous refusal verified, tenant isolation 24/24 and feed smoke 15/15 passed. Basic scanner no longer detects the finding. Deep scan already pending; no frontend publication. Signed-in Desk not checked.
 

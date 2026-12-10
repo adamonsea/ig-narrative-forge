@@ -128,7 +128,7 @@ const SectionCopy = ({ lead, emphasis, line, center, children }: SectionCopyProp
   );
 };
 
-/** Sections 2–5: text and animation side by side, alternating sides on desktop. */
+/** Text and animation side by side, alternating sides on desktop. */
 const SplitSection = ({
   flip,
   copy,
@@ -335,9 +335,15 @@ const Index = () => {
             scene={{ id: 'written', label: 'A story card is illustrated and its headline types itself out.' }}
           />
 
-          {/* 5. Editor */}
+          {/* Archive blend */}
           <SplitSection
             flip
+            copy={{ lead: 'Your best work,', emphasis: 'back in play.', line: 'Your own stories, old and new, surface beside the news, leading voices and events that make them matter today. Untouched, and linked to your site.' }}
+            scene={{ id: 'blend', label: 'An archive story resurfaces alongside related news, a leading voice and an upcoming event.' }}
+          />
+
+          {/* 5. Editor */}
+          <SplitSection
             copy={{ lead: 'You’re still the', emphasis: 'editor.', line: 'Approve, edit prioritise or spike anything in seconds. Drip feed your backlog.' }}
             scene={{ id: 'editor', label: 'One story is approved and published while another is spiked.' }}
           />
@@ -379,7 +385,7 @@ const Index = () => {
               center
               lead="From everywhere"
               emphasis="to everyone."
-              line="Your own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
+              line="You own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
             />
             <div className="mx-auto mt-14 w-full max-w-5xl md:mt-20">
               <Scene id="publish" label="One story fans out to a feed, a newsletter, a site widget, social carousels, ChatGPT and Claude." />
