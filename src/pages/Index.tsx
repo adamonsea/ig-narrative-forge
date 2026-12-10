@@ -318,7 +318,7 @@ const Index = () => {
 
           {/* Events */}
           <SplitSection
-            copy={{ lead: 'What’s on,', emphasis: 'without the legwork.', line: 'Gather events from venue calendars, ticketing platforms and community sites. In date order, linked to their sources. Finished events leave the feed.' }}
+            copy={{ lead: 'What’s on,', emphasis: 'without the legwork.', line: 'Gather events from a wide range of sources into one consistent format. Readers can add them to their calendar and visit the source for full details.' }}
             scene={<EventsScene />}
           />
 
