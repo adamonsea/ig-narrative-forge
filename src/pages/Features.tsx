@@ -11,7 +11,7 @@ const MINT = 'hsl(155,100%,67%)';
 const VIOLET = 'hsl(270,100%,68%)';
 
 const CHAPTERS: { id: FeatureSceneName; kicker: string; title: string; body: string }[] = [
-  { id: 'gather', kicker: 'Gather', title: 'Select sources, set and forget', body: 'Add almost any news site.' },
+  { id: 'gather', kicker: 'Gather', title: 'Select sources, set and forget', body: 'Add almost any news, blog or partner site. Add events from any source.' },
   { id: 'filter', kicker: 'Filter', title: 'Only what belongs', body: 'Your topics and keywords decide what stays and what goes.' },
   { id: 'brief', kicker: 'Brief', title: 'Long reads, made quick', body: 'Each story becomes a few swipeable slides in your tone of voice, credited to the original reporter.' },
   { id: 'illustrate', kicker: 'Illustrate', title: 'Art for every story', body: 'Original artwork or photography aligned to your brand, for the stories you select.' },
