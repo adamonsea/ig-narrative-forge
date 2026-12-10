@@ -129,9 +129,9 @@ export default function Pricing() {
           </div>
         </section>
 
+        <p className="mx-auto mt-12 text-center"><Link to="/features" className="text-white/75 underline-offset-4 hover:text-white hover:underline">See everything Curatr does →</Link></p>
         <CreditScaleTable />
 
-        <p className="mx-auto mt-12 text-center"><Link to="/features" className="text-white/75 underline-offset-4 hover:text-white hover:underline">See everything Curatr does →</Link></p>
 
         {user && subscribed && <section className="mx-auto mt-6 max-w-4xl rounded-2xl border border-white/10 bg-white/[0.035] p-5 md:flex md:items-center md:justify-between">
           <div><h2 className="font-medium">Need more creative credits?</h2><p className="mt-1 text-sm text-white/55">Top-ups from £{OWNER_PACK_FROM.price.GBP / 100} for {OWNER_PACK_FROM.credits} credits. They never expire.</p></div>
