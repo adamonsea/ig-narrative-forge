@@ -17,7 +17,7 @@ describe("one pack list", () => {
   });
   it("best value is the lowest price per credit", () => {
     expect(bestValuePack(OWNER_PACKS)?.id).toBe("small");
-    expect(bestValuePack([OWNER_PACKS[0]])).toBeNull();
+    expect(bestValuePack(OWNER_PACKS.slice(0, 1))).toBeNull();
   });
 });
 
