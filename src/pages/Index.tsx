@@ -325,7 +325,7 @@ const Index = () => {
           {/* Archive blend */}
           <SplitSection
             flip
-            copy={{ lead: 'Your best work,', emphasis: 'back in play.', line: 'Your stories, past and present, surface beside the complementary news, leading voices and events that make elevate their relevance.' }}
+            copy={{ lead: 'Your archive,', emphasis: 'back in play.', line: 'Your stories, past and present, surface beside the complementary news, leading voices and events that make elevate their relevance.' }}
             scene={<ArchiveScene />}
           />
 
