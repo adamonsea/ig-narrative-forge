@@ -11,17 +11,17 @@ describe('credit scaling estimates', () => {
     expect(IMAGE_CREDIT_COSTS['gpt-image-2-low']).toBe(1);
     expect(CREDIT_PRICE_LIST.find((r) => r.use === 'Autopilot picture')!.credits).toBe(1);
   });
-  it('Pro at $19 covers 250 standard illustrations', () => {
-    expect(monthlyCostForIllustrations(250)).toBe(19);
+  it('Pro at £15 covers 250 standard illustrations', () => {
+    expect(monthlyCostForIllustrations(250)).toBe(15);
   });
-  it('one more illustration needs a $10 top-up', () => {
-    expect(monthlyCostForIllustrations(251)).toBe(29);
+  it('one more illustration needs a £12 top-up', () => {
+    expect(monthlyCostForIllustrations(251)).toBe(27);
   });
-  it('1,000 standard illustrations cost $79 a month', () => {
-    expect(monthlyCostForIllustrations(1000)).toBe(79);
+  it('1,000 standard illustrations cost £87 a month', () => {
+    expect(monthlyCostForIllustrations(1000)).toBe(87);
   });
   it('scaling table rows match the published price points', () => {
-    expect(scalingRows().map((r) => [r.perMonth, r.cost])).toEqual([[250, 19], [375, 29], [500, 39], [625, 49], [1000, 79]]);
+    expect(scalingRows().map((r) => [r.perMonth, r.cost])).toEqual([[250, 15], [375, 27], [500, 39], [625, 51], [1000, 87]]);
   });
   it('1,000 credits buy 58 premium illustrations and 33 audio briefings', () => {
     const find = (u: string) => CREDIT_PRICE_LIST.find((r) => r.use === u)!.perAllowance;

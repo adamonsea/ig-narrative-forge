@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { WorkspaceDrawer } from "@/components/workspace/WorkspaceDrawer";
+import { PackList } from "@/components/billing/TopUpSheet";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { InfoHint, InlineError, SaveIndicator, type SaveState } from "@/components/ui/editorial";
 import { RememberedFold } from "@/components/settings/RememberedFold";
@@ -319,6 +320,9 @@ export default function DesignSystem() {
             <div className="grid gap-6 md:grid-cols-2">
               <Spec name="Side drawer · WorkspaceDrawer, every editing view">
                 <Button variant="outline" onClick={() => setDrawer(true)}>Open drawer</Button>
+              </Spec>
+              <Spec name="Add credits · PackList in the drawer (best value from the pack list)">
+                <PackList onBuy={() => {}} />
               </Spec>
               <Spec name="RememberedFold">
                 <RememberedFold foldKey="design-sample" label="More options">

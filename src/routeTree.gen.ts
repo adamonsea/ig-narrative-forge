@@ -45,6 +45,7 @@ import { Route as PlaySlugRouteImport } from './routes/play/$slug'
 import { Route as StudioMcpRouteImport } from './routes/studio/mcp'
 import { Route as WaitlistWelcomeRouteImport } from './routes/waitlist/welcome'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as DashboardTopicSlugRouteImport } from './routes/dashboard/topic/$slug'
 import { Route as DashboardWidgetsIndexRouteImport } from './routes/dashboard/widgets/index'
 import { Route as DashboardWidgetsTestRouteImport } from './routes/dashboard/widgets/test'
@@ -251,6 +252,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
+  id: '/api/public/stripe-webhook',
+  path: '/api/public/stripe-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardTopicSlugRoute = DashboardTopicSlugRouteImport.update({
   id: '/dashboard/topic/$slug',
   path: '/dashboard/topic/$slug',
@@ -417,6 +423,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof DashboardIndexRoute
   '/design/': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
   '/feed/$slug/about': typeof FeedSlugAboutRoute
@@ -478,6 +485,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardIndexRoute
   '/design': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
   '/feed/$slug/about': typeof FeedSlugAboutRoute
@@ -541,6 +549,7 @@ export interface FileRoutesById {
   '/dashboard/': typeof DashboardIndexRoute
   '/design/': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
   '/feed/$slug/about': typeof FeedSlugAboutRoute
@@ -605,6 +614,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/design/'
     | '/.lovable/oauth/consent'
+    | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
     | '/feed/$slug/about'
@@ -666,6 +676,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/design'
     | '/.lovable/oauth/consent'
+    | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
     | '/feed/$slug/about'
@@ -728,6 +739,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/design/'
     | '/.lovable/oauth/consent'
+    | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
     | '/feed/$slug/about'
@@ -791,6 +803,7 @@ export interface RootRouteChildren {
   DashboardIndexRoute: typeof DashboardIndexRoute
   DesignIndexRoute: typeof DesignIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   DashboardTopicSlugRoute: typeof DashboardTopicSlugRoute
   DashboardWidgetsTestRoute: typeof DashboardWidgetsTestRoute
   StudioHandoverTokenRoute: typeof StudioHandoverTokenRoute
@@ -1057,6 +1070,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/stripe-webhook': {
+      id: '/api/public/stripe-webhook'
+      path: '/api/public/stripe-webhook'
+      fullPath: '/api/public/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard/topic/$slug': {
       id: '/dashboard/topic/$slug'
       path: '/dashboard/topic/$slug'
@@ -1304,6 +1324,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardIndexRoute: DashboardIndexRoute,
   DesignIndexRoute: DesignIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   DashboardTopicSlugRoute: DashboardTopicSlugRoute,
   DashboardWidgetsTestRoute: DashboardWidgetsTestRoute,
   StudioHandoverTokenRoute: StudioHandoverTokenRoute,

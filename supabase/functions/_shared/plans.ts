@@ -13,8 +13,7 @@ export interface PlanDef {
 
 export const MONTHLY_PRO_CREDITS = 1000;
 export const WELCOME_CREDITS = 20;
-export const TOP_UP_CREDITS = 500;
-export const TOP_UP_PRICE_ID = 'price_1Ul80rGqUvaIABmcctdWx1X9';
+// Owner top-ups come from the shared pack list (OWNER_PACKS in agencyPricing.ts).
 
 export const PLANS: Record<string, PlanDef> = {
   pro: {
@@ -22,8 +21,8 @@ export const PLANS: Record<string, PlanDef> = {
     name: 'Pro',
     priceId: 'price_1Ul80qGqUvaIABmcwSZ9jUY8',
     annualPriceId: 'price_1Ul80rGqUvaIABmcMEBbBRRr',
-    amountCents: 1900,
-    annualAmountCents: 19000,
+    amountCents: 1500,
+    annualAmountCents: 15000,
   },
 };
 

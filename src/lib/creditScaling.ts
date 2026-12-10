@@ -6,18 +6,20 @@ import {
   PRO_PRICE,
   REEL_CREDIT_COST,
   SATIRICAL_IMAGE_CREDIT_COST,
-  TOP_UP_CREDITS,
-  TOP_UP_PRICE_USD,
 } from './billing';
+import { OWNER_PACK_FROM } from './agencyPricing';
+
+const TOP_UP_CREDITS = OWNER_PACK_FROM.credits;
+const TOP_UP_PRICE_GBP = OWNER_PACK_FROM.price.GBP / 100;
 
 /** Default illustration quality used when a curator generates an image. */
 export const STANDARD_ILLUSTRATION_CREDITS = IMAGE_CREDIT_COSTS['gpt-image-2-medium'];
 
-/** Monthly Pro cost (USD) for a number of illustrations, buying top-ups for anything over the allowance. */
+/** Monthly Pro cost (GBP) for a number of illustrations, buying top-ups for anything over the allowance. */
 export function monthlyCostForIllustrations(illustrations: number, creditsEach = STANDARD_ILLUSTRATION_CREDITS): number {
   const extraCredits = Math.max(0, illustrations * creditsEach - PRO_MONTHLY_CREDITS);
   const topUps = Math.ceil(extraCredits / TOP_UP_CREDITS);
-  return PRO_PRICE.month + topUps * TOP_UP_PRICE_USD;
+  return PRO_PRICE.month + topUps * TOP_UP_PRICE_GBP;
 }
 
 export interface ScaleRow { perDay: number; perMonth: number; cost: number; firstRow: boolean }

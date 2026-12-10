@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
-import { PRO_MONTHLY_CREDITS, TOP_UP_CREDITS, TOP_UP_PRICE_USD } from '@/lib/billing';
+import { PRO_MONTHLY_CREDITS } from '@/lib/billing';
+import { OWNER_PACK_FROM } from '@/lib/agencyPricing';
 import { CREDIT_PRICE_LIST, scalingRows } from '@/lib/creditScaling';
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
@@ -29,13 +30,13 @@ export function CreditScaleTable() {
               <tr key={row.perMonth} className="border-b border-white/5 last:border-0">
                 <td className="py-3 pr-4 text-white/85">{row.firstRow ? `Up to ${row.perDay}` : `About ${row.perDay}`}</td>
                 <td className="py-3 pr-4 text-white/65">{fmt(row.perMonth)}</td>
-                <td className={`py-3 text-right font-medium ${row.firstRow ? 'text-emerald-300' : 'text-white'}`}>${row.cost}</td>
+                <td className={`py-3 text-right font-medium ${row.firstRow ? 'text-emerald-300' : 'text-white'}`}>£{row.cost}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-xs text-white/45">Based on a standard illustration on every story. Extra credits are ${TOP_UP_PRICE_USD} per {TOP_UP_CREDITS} and never expire.</p>
+      <p className="mt-4 text-xs text-white/45">Based on a standard illustration on every story. Extra credits from £{OWNER_PACK_FROM.price.GBP / 100} for {OWNER_PACK_FROM.credits}, and they never expire.</p>
 
       <button
         type="button"

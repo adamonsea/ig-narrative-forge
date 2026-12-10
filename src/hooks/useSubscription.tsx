@@ -26,13 +26,13 @@ export const useSubscription = () => {
   const refresh = useCallback(async (sessionId?: string | null) => {
     if (!user) {
       setState(EMPTY);
-      return;
+      return null;
     }
     // Only ask the server while we hold a live token — otherwise it answers 401.
     const { data: sessionData } = await supabase.auth.getSession();
     if (!sessionData.session?.access_token) {
       setState(EMPTY);
-      return;
+      return null;
     }
     setLoading(true);
     try {
@@ -40,7 +40,7 @@ export const useSubscription = () => {
         body: sessionId ? { sessionId } : {},
       });
       if (error || !data || data.error) {
-        return;
+        return null;
       }
       setState({
         subscribed: !!data.subscribed,
@@ -49,6 +49,7 @@ export const useSubscription = () => {
         currentPeriodEnd: data.current_period_end ?? null,
         cancelAtPeriodEnd: !!data.cancel_at_period_end,
       });
+      return data as { top_up?: { credited: number; balance?: number } | null };
     } finally {
       setLoading(false);
     }

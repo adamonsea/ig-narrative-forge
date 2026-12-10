@@ -9,7 +9,8 @@ import { useAuth } from '@/hooks/useAuth';
 import { useToast } from '@/hooks/use-toast';
 import { usePageFavicon } from '@/hooks/usePageFavicon';
 import { supabase } from '@/integrations/supabase/client';
-import { PRO_MONTHLY_CREDITS, TOP_UP_CREDITS, WELCOME_CREDITS } from '@/lib/billing';
+import { PRO_MONTHLY_CREDITS, PRO_PRICE, WELCOME_CREDITS } from '@/lib/billing';
+import { OWNER_PACK_FROM } from '@/lib/agencyPricing';
 import { useSubscription } from '@/hooks/useSubscription';
 import { CuratrLogo } from '@/components/brand/CuratrLogo';
 import { NewsroomBand } from '@/components/home/NewsroomBand';
@@ -79,7 +80,7 @@ export default function Pricing() {
       </div>
       <Helmet>
         <title>Pricing — Curatr</title>
-        <meta name="description" content="Create and curate for free. Publish with Curatr Pro for $19 a month." />
+        <meta name="description" content="Create and curate for free. Publish with Curatr Pro for £15 a month." />
         <link rel="canonical" href="https://curatr.pro/pricing" />
       </Helmet>
       <div className="fixed inset-0 pointer-events-none overflow-hidden">
@@ -100,7 +101,7 @@ export default function Pricing() {
         <section className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
           <div className="flex flex-col rounded-3xl border border-white/10 bg-white/[0.035] p-8">
             <div className="flex items-center justify-between"><p className="text-sm text-white/55">Planning stage</p><span className="rounded-full bg-white/10 px-3 py-1 text-xs text-white/70">No card needed</span></div>
-            <div className="mt-3 text-4xl font-semibold">$0</div>
+            <div className="mt-3 text-4xl font-semibold">£0</div>
             <p className="mt-5 text-white/60">Build your feed. Upgrade when you’re ready to go live and publish.</p>
             <ul className="mt-7 mb-8 space-y-3">{freeFeatures.map((item) => <li key={item} className="flex gap-3 text-sm text-white/75"><Check className="h-5 w-5 shrink-0 text-white/40" />{item}</li>)}</ul>
             <Button asChild variant="outline" className="mt-auto w-full rounded-full border-white/20 bg-transparent text-white hover:bg-white/10"><Link to={user ? '/dashboard' : '/auth'}>Start free</Link></Button>
@@ -108,7 +109,7 @@ export default function Pricing() {
 
           <div className="rounded-3xl border border-emerald-300/45 bg-white/[0.06] p-8 shadow-2xl shadow-violet-950/30">
             <div className="flex items-center justify-between"><p className="text-sm text-emerald-300">Pro</p><span className="rounded-full bg-emerald-300/10 px-3 py-1 text-xs text-emerald-200">Cancel any time</span></div>
-            <div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">${interval === 'year' ? '190' : '19'}</span><span className="text-white/50">/{interval === 'year' ? 'year' : 'month'}</span></div>
+            <div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">£{interval === 'year' ? PRO_PRICE.year : PRO_PRICE.month}</span><span className="text-white/50">/{interval === 'year' ? 'year' : 'month'}</span></div>
             <div className="mt-5 inline-flex rounded-full border border-white/15 bg-black/15 p-1 text-sm">
               <button onClick={() => setInterval('month')} className={`rounded-full px-4 py-2 ${interval === 'month' ? 'bg-white text-slate-950' : 'text-white/60'}`}>Monthly</button>
               <button onClick={() => setInterval('year')} className={`rounded-full px-4 py-2 ${interval === 'year' ? 'bg-white text-slate-950' : 'text-white/60'}`}>Yearly · 2 months free</button>
@@ -126,7 +127,7 @@ export default function Pricing() {
         </section>
 
         {user && subscribed && <section className="mx-auto mt-6 max-w-4xl rounded-2xl border border-white/10 bg-white/[0.035] p-5 md:flex md:items-center md:justify-between">
-          <div><h2 className="font-medium">Need more creative credits?</h2><p className="mt-1 text-sm text-white/55">Add {TOP_UP_CREDITS} credits for $10. Top-ups do not expire.</p></div>
+          <div><h2 className="font-medium">Need more creative credits?</h2><p className="mt-1 text-sm text-white/55">Top-ups from £{OWNER_PACK_FROM.price.GBP / 100} for {OWNER_PACK_FROM.credits} credits. They never expire.</p></div>
           <Button onClick={() => checkout('top_up')} disabled={busy !== null} variant="outline" className="mt-4 rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 md:mt-0">{busy === 'top_up' ? 'Opening…' : 'Add credits'}</Button>
         </section>}
 

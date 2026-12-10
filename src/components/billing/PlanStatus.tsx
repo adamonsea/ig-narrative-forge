@@ -5,11 +5,13 @@ import { supabase } from '@/integrations/supabase/client';
 import { useSubscription } from '@/hooks/useSubscription';
 import { useToast } from '@/hooks/use-toast';
 import { useCredits } from '@/hooks/useCredits';
+import { TopUpSheet } from '@/components/billing/TopUpSheet';
 
 export const PlanStatus = () => {
   const { subscribed, plan, source, currentPeriodEnd, cancelAtPeriodEnd, loading, refresh } = useSubscription();
   const [params, setParams] = useSearchParams();
   const [opening, setOpening] = useState(false);
+  const [topUpOpen, setTopUpOpen] = useState(false);
   const { toast } = useToast();
   const { credits, refreshCredits } = useCredits();
 
@@ -17,13 +19,18 @@ export const PlanStatus = () => {
   useEffect(() => {
     if (params.get('checkout') === 'success') {
       const sessionId = params.get('session_id');
-      toast({ title: 'Payment received — confirming your access.' });
       params.delete('checkout');
       params.delete('session_id');
       setParams(params, { replace: true });
       const timer = setTimeout(async () => {
-        await refresh(sessionId);
+        const result = await refresh(sessionId);
         await refreshCredits();
+        const t = result?.top_up;
+        toast({
+          title: t?.credited
+            ? `${t.credited.toLocaleString('en-GB')} credits added. Balance ${(t.balance ?? 0).toLocaleString('en-GB')}.`
+            : 'Payment received.',
+        });
       }, 800);
       return () => clearTimeout(timer);
     }
@@ -79,9 +86,8 @@ export const PlanStatus = () => {
 
       <div className="flex items-center gap-2">
         <span className="text-sm text-muted-foreground">{credits?.credits_balance ?? 0} credits</span>
-        <Button size="sm" variant="ghost" asChild>
-          <Link to="/pricing">Add credits</Link>
-        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setTopUpOpen(true)}>Add credits</Button>
+        <TopUpSheet open={topUpOpen} onOpenChange={setTopUpOpen} canTopUp={subscribed} />
         {subscribed && source === 'stripe' ? (
           <Button size="sm" variant="outline" onClick={openPortal} disabled={opening}>
             {opening ? 'Opening…' : 'Manage or cancel'}
