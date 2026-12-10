@@ -14,6 +14,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { CuratrLogo } from '@/components/brand/CuratrLogo';
 import { NewsroomBand } from '@/components/home/NewsroomBand';
 import { CreditScaleTable } from '@/components/pricing/CreditScaleTable';
+import { AgencyEnquiryDialog } from '@/components/pricing/AgencyEnquiryDialog';
 
 const features = [
   'Publish public feeds',
@@ -36,6 +37,7 @@ const agencyFeatures = [
 ];
 
 export default function Pricing() {
+  const [agencyOpen, setAgencyOpen] = useState(false);
   const [interval, setInterval] = useState<'month' | 'year'>('month');
   const [voucher, setVoucher] = useState('');
   const [voucherNote, setVoucherNote] = useState<string | null>(null);
@@ -125,7 +127,7 @@ export default function Pricing() {
             <p className="text-sm text-white/55">Agencies</p>
             <div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">£{AGENCY_FEED_PRICE.GBP / 100}</span><span className="text-white/50">/month per client channel</span></div>
             <ul className="mt-7 mb-8 space-y-3">{agencyFeatures.map((item) => <li key={item} className="flex gap-3 text-sm text-white/75"><Check className="h-5 w-5 shrink-0 text-white/40" />{item}</li>)}</ul>
-            <Button asChild variant="outline" className="mt-auto w-full rounded-full border-white/20 bg-transparent text-white hover:bg-white/10"><Link to="/for/agencies">Talk to us</Link></Button>
+            <Button onClick={() => setAgencyOpen(true)} variant="outline" className="mt-auto w-full rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Talk to us</Button>
           </div>
         </section>
 
@@ -139,6 +141,7 @@ export default function Pricing() {
         </section>}
 
       </main>
+      <AgencyEnquiryDialog open={agencyOpen} onOpenChange={setAgencyOpen} />
     </div>
   );
 }

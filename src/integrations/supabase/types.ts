@@ -163,6 +163,46 @@ export type Database = {
           },
         ]
       }
+      agency_enquiries: {
+        Row: {
+          agency: string
+          contact_preference: string
+          created_at: string
+          customers: string
+          email: string
+          id: string
+          name: string
+          notification_email_id: string | null
+          phone: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          agency: string
+          contact_preference: string
+          created_at?: string
+          customers: string
+          email: string
+          id?: string
+          name: string
+          notification_email_id?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Update: {
+          agency?: string
+          contact_preference?: string
+          created_at?: string
+          customers?: string
+          email?: string
+          id?: string
+          name?: string
+          notification_email_id?: string | null
+          phone?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       agency_feeds: {
         Row: {
           agency_id: string

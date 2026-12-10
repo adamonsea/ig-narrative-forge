@@ -197,3 +197,10 @@ Parked: audio briefings (already parked).
 ## Events and pinning story scenes (10 Dec)
 - [x] Events after the archive on the homepage; pinning as its own Features chapter.
 - [x] Checked 1280/390, tap and keyboard replay, reduced-motion finished frames, measured card order and no sideways scroll. Build OK; Archive re-checked. Fixed the existing Features reduced-motion hydration mismatch; no page errors. Intermittent preview resource 404 warnings remain (not reproduced by the network check). Not published. Actual: see meter.
+
+## Agency enquiries (10 Dec)
+- Estimate 4–7 credits; actual: see meter. Approved.
+ [x] Pricing “Talk to us” modal, stored enquiries, owner notification and confirmed Cal.com booking link.
+ [x] Admin enquiry list and validation/privacy tests: nine tests pass; anonymous direct reads/writes blocked (401), admin-only RLS, inherited grants removed.
+ [x] Checked 1280/390, callback and meeting submission, keyboard/button close, meeting link and unchanged annual pricing; email delivery confirmed to the existing owner inbox, test rows removed. Build OK. Local /cdn-cgi/trace 404 remains; no page errors. Not published.
+ [ ] Signed-in Admin → Agencies visual check waits on Adam: a session cannot be minted for this user-managed Supabase project.

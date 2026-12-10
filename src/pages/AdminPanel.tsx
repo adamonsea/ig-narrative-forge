@@ -24,6 +24,7 @@ import { AdminArchive } from '@/components/admin/AdminArchive';
 import AgencyAdminPage from '@/pages/AgencyAdminPage';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ADMIN_LEGACY } from '@/lib/featureFlags';
+import { AgencyEnquiries } from '@/components/admin/AgencyEnquiries';
 
 const TABS = ['health', 'agencies', 'customers', 'tools'] as const;
 type Tab = (typeof TABS)[number];
@@ -70,6 +71,7 @@ export default function AdminPanel({ tab, onTab }: { tab?: string | undefined; o
             </TabsContent>
 
             <TabsContent value="agencies" className="space-y-6 pt-6">
+              <AgencyEnquiries />
               <AgencyAdminPage embedded />
               <section>
                 <SectionLabel>AI costs</SectionLabel>
