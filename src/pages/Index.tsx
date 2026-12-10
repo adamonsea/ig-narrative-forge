@@ -331,7 +331,7 @@ const Index = () => {
 
           {/* 5. Editor */}
           <SplitSection
-            copy={{ lead: 'You’re still the', emphasis: 'editor.', line: 'Approve, edit prioritise or spike anything in seconds. Drip feed your backlog.' }}
+            copy={{ lead: 'You’re still the', emphasis: 'editor.', line: 'Approve, edit, prioritise or spike anything in seconds. Drip feed your backlog.' }}
             scene={<EditorScene />}
           />
 
