@@ -17,14 +17,13 @@ type Ctx = {
   lines: (card: Element, delay: number) => void;
   light: (ic: Element | null, at: number) => void;
   dock: (el: Element, at: number) => Animation;
-  ring: (pack: HTMLElement, at: number, h?: number) => void;
+  ring: (pack: HTMLElement, at: number, h?: number) => void; // reflection ending (name kept)
 };
 type Run = ((c: Ctx, b: number) => void) & { final?: (c: Ctx) => void };
 
 let S: ReturnType<typeof cssSprings>;
 const EASE_OUT = easeCss.out, EASE_IO = easeCss.inOut;
 let MINT = '', ICON = '', SOFT = '';
-const NS = 'http://www.w3.org/2000/svg';
 
 function Scene({ html, label, run, mini }: { html: string; label: string; run: Run; mini?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
@@ -58,25 +57,19 @@ function Scene({ html, label, run, mini }: { html: string; label: string; run: R
       dock(el, at) {
         return c.a(el, [{ transform: `translateX(${M.arrive}px) scale(.98)`, opacity: 0, offset: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'none', opacity: 1 }], S.dock.ms, at, S.dock.easing);
       },
-      ring(pack, at, h) {
-        let svg = pack.querySelector(':scope > .ring') as SVGSVGElement | null;
-        if (!svg) {
-          svg = document.createElementNS(NS, 'svg') as SVGSVGElement;
-          svg.setAttribute('class', 'ring');
-          svg.setAttribute('aria-hidden', 'true');
-          svg.innerHTML = '<path class="draw" pathLength="1000"/><path class="draw" pathLength="1000"/><path class="shine" pathLength="1000"/><path class="shine" pathLength="1000"/>';
-          pack.appendChild(svg);
-        }
-        const w = pack.offsetWidth + 20, hh = (h ?? pack.offsetHeight) + 20, k = 20, o = 0.5, cx = w / 2;
-        const x0 = o, y0 = o, x1 = w - o, y1 = hh - o;
-        const R = `M${cx},${y0} H${x1 - k} A${k},${k} 0 0 1 ${x1},${y0 + k} V${y1 - k} A${k},${k} 0 0 1 ${x1 - k},${y1} H${cx}`;
-        const L = `M${cx},${y0} H${x0 + k} A${k},${k} 0 0 0 ${x0},${y0 + k} V${y1 - k} A${k},${k} 0 0 0 ${x0 + k},${y1} H${cx}`;
-        svg.setAttribute('width', String(w)); svg.setAttribute('height', String(hh)); svg.setAttribute('viewBox', `0 0 ${w} ${hh}`);
-        const p = svg.querySelectorAll('path');
-        [p[0], p[2]].forEach((x) => x.setAttribute('d', L));
-        [p[1], p[3]].forEach((x) => x.setAttribute('d', R));
-        [p[0], p[1]].forEach((x) => c.a(x, [{ strokeDasharray: '1000 1000', strokeDashoffset: 1000 }, { strokeDasharray: '1000 1000', strokeDashoffset: 0 }], 900, at, EASE_IO));
-        [p[2], p[3]].forEach((x) => c.a(x, [{ strokeDasharray: '36 964', strokeDashoffset: -964, opacity: 0 }, { opacity: 0.6, offset: 0.2 }, { opacity: 0.6, offset: 0.75 }, { strokeDasharray: '36 964', strokeDashoffset: 0, opacity: 0 }], 1500, at + 950, EASE_IO));
+      ring(pack, at) {
+        // No frame: one soft reflection crosses each surface in turn (only those still showing).
+        const els = [...pack.querySelectorAll<HTMLElement>('.card,.src,.tile,.vote,.pic')]
+          .filter((el) => el.getAnimations().every((an) => {
+            const kf = (an.effect as KeyframeEffect | null)?.getKeyframes?.() ?? [];
+            const last = kf[kf.length - 1] as { opacity?: string | number } | undefined;
+            return !last || last.opacity === undefined || Number(last.opacity) > 0;
+          }));
+        els.forEach((el, i) => {
+          let s = el.querySelector(':scope > .sheen') as HTMLElement | null;
+          if (!s) { s = document.createElement('span'); s.className = 'sheen'; el.appendChild(s); }
+          c.a(s, [{ transform: 'translateX(-140%) skewX(-18deg)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1, offset: 0.7 }, { transform: 'translateX(260%) skewX(-18deg)', opacity: 0 }], 1100, at + i * 90, EASE_IO);
+        });
       },
     };
     const play = () => {
@@ -129,7 +122,7 @@ function Scene({ html, label, run, mini }: { html: string; label: string; run: R
 const html_sources = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"card counter\" data-k=\"head\"><span class=\"tag\">Found today</span><span class=\"num\" data-k=\"num\">0</span></div><div class=\"srcs\"><div class=\"src\" data-k=\"s0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg></div><div class=\"src\" data-k=\"s1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"5\" cy=\"19\" r=\"2.2\" stroke=\"none\"/><path class=\"arc\" d=\"M4 11a9 9 0 0 1 9 9\"/><path class=\"arc\" d=\"M4 4a16 16 0 0 1 16 16\"/></svg></div><div class=\"src\" data-k=\"s2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg></div><div class=\"src\" data-k=\"s3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"8.5\" y=\"2\" width=\"7\" height=\"12\" rx=\"3.5\"/><path class=\"arc\" d=\"M5 11a7 7 0 0 0 14 0M12 18v4\"/></svg></div><div class=\"src\" data-k=\"s4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg></div></div><div class=\"inbox\" data-k=\"inbox\"><div class=\"card row inc\" data-k=\"c0\" data-src=\"0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:54%\"></i></div></div><div class=\"card row inc\" data-k=\"c1\" data-src=\"2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:68%\"></i></div></div><div class=\"card row inc\" data-k=\"c2\" data-src=\"4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:47%\"></i></div></div><div class=\"card row inc\" data-k=\"c3\" data-src=\"1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"5\" cy=\"19\" r=\"2.2\" stroke=\"none\"/><path class=\"arc\" d=\"M4 11a9 9 0 0 1 9 9\"/><path class=\"arc\" d=\"M4 4a16 16 0 0 1 16 16\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:61%\"></i></div></div><div class=\"card row inc\" data-k=\"c4\" data-src=\"3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"8.5\" y=\"2\" width=\"7\" height=\"12\" rx=\"3.5\"/><path class=\"arc\" d=\"M5 11a7 7 0 0 0 14 0M12 18v4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:72%\"></i></div></div><div class=\"card row inc\" data-k=\"c5\" data-src=\"0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:50%\"></i></div></div><div class=\"card row inc\" data-k=\"c6\" data-src=\"2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:58%\"></i></div></div></div></div></div>";
 // eslint-disable-next-line
 const run_sources: Run = (c, b) => {
-  const { q, a } = c, num=q('num'), pack=q('pack'), inbox=q('inbox'), H=84, G=12;
+  const { q, a } = c, num=q('num'), pack=q('pack'), inbox=q('inbox'), H=96, G=14;
   const cards=[...inbox.querySelectorAll<HTMLElement>('.inc')], tiles=[0,1,2,3,4].map(i=>q('s'+i));
   const T=[850,1300,1700,2050,2350,2600,2820];          // deliveries gather pace
   const V=[0,6,15,23,34,41,52,67];                       // each delivery brings several stories
@@ -219,7 +212,7 @@ const run_editor: Run = (c, b) => {
 export const EditorScene = () => <Scene html={html_editor} label="One story is approved, another is spiked, the next moves up and a backlog story drips in." run={run_editor} />;
 
 // ---- PublishScene ----
-const html_publish = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\" style=\"gap:0\"><svg class=\"links\" data-k=\"links\" aria-hidden=\"true\"></svg><div class=\"card story\" data-k=\"story\"><div class=\"art p-art\"><svg viewBox=\"0 0 240 64\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><path class=\"hill\" d=\"M0 64V40c34-18 72-22 112-8s78 14 128-6v38Z\"/><path class=\"hill2\" d=\"M0 64V54c50-10 100-12 150-2s62 6 90 0v12Z\"/></svg></div><div class=\"p-body\"><div class=\"lines\"><i></i><i></i><i style=\"width:52%\"></i></div></div></div><div class=\"tiles\"><div class=\"tile\" data-k=\"t0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2.5\"/><path class=\"cut\" d=\"M10 18h4\"/></svg></div><div class=\"tile\" data-k=\"t1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path class=\"cut\" d=\"m22 7-10 6L2 7\"/></svg></div><div class=\"tile\" data-k=\"t2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"M3 9h18M9 21V9\"/></svg></div><div class=\"tile\" data-k=\"t3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"m21 15-4.5-4.5L6 21\"/><circle class=\"cut\" cx=\"9\" cy=\"9\" r=\"1.6\"/></svg></div><div class=\"tile\" data-k=\"t4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 2.5l2.3 6.4 6.7 2.3-6.7 2.4L12 20l-2.3-6.4L3 11.2l6.7-2.3Z\"/></svg></div></div></div></div>";
+const html_publish = "<div class=\"col wide\"><div class=\"pack\" data-k=\"pack\" style=\"gap:0\"><svg class=\"links\" data-k=\"links\" aria-hidden=\"true\"></svg><div class=\"card story\" data-k=\"story\"><div class=\"art p-art\"><svg viewBox=\"0 0 240 64\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><path class=\"hill\" d=\"M0 64V40c34-18 72-22 112-8s78 14 128-6v38Z\"/><path class=\"hill2\" d=\"M0 64V54c50-10 100-12 150-2s62 6 90 0v12Z\"/></svg></div><div class=\"p-body\"><div class=\"lines\"><i></i><i></i><i style=\"width:52%\"></i></div></div></div><div class=\"tiles\"><div class=\"tile\" data-k=\"t0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2.5\"/><path class=\"cut\" d=\"M10 18h4\"/></svg></div><div class=\"tile\" data-k=\"t1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path class=\"cut\" d=\"m22 7-10 6L2 7\"/></svg></div><div class=\"tile\" data-k=\"t2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"M3 9h18M9 21V9\"/></svg></div><div class=\"tile\" data-k=\"t3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"m21 15-4.5-4.5L6 21\"/><circle class=\"cut\" cx=\"9\" cy=\"9\" r=\"1.6\"/></svg></div><div class=\"tile\" data-k=\"t4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 2.5l2.3 6.4 6.7 2.3-6.7 2.4L12 20l-2.3-6.4L3 11.2l6.7-2.3Z\"/></svg></div></div></div></div>";
 // eslint-disable-next-line
 const run_publish: Run = (c, b) => {
   const { q, a } = c, pack=q('pack'), story=q('story'), svg=q('links'), tiles=[0,1,2,3,4].map(i=>q('t'+i));
@@ -265,27 +258,29 @@ export const IllustratedScene = () => <Scene html={html_illus} label="Three stor
 const html_play = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"deck\"><div class=\"card m-card d3\" data-k=\"p3\"><div class=\"art m-art\"><svg viewBox=\"0 0 240 90\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><circle class=\"sun\" data-sun cx=\"176\" cy=\"34\" r=\"15\"/><path class=\"hill\" data-h1 d=\"M0 90V58c34-20 72-26 112-10s78 16 128-6v48Z\"/><path class=\"hill2\" data-h2 d=\"M0 90V74c52-14 104-15 156-3s58 8 84 2v17Z\"/></svg></div><div class=\"m-body\"><div class=\"lines\"><i></i><i></i><i style=\"width:49%\"></i></div></div></div><div class=\"card m-card d2\" data-k=\"p2\"><div class=\"stamp down\" data-k=\"sd\"><svg class=\"th flip\" viewBox=\"0 0 24 24\"><path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/></svg></div><div class=\"art m-art\"><svg viewBox=\"0 0 240 90\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><circle class=\"sun\" data-sun cx=\"176\" cy=\"34\" r=\"15\"/><path class=\"hill\" data-h1 d=\"M0 90V58c34-20 72-26 112-10s78 16 128-6v48Z\"/><path class=\"hill2\" data-h2 d=\"M0 90V74c52-14 104-15 156-3s58 8 84 2v17Z\"/></svg></div><div class=\"m-body\"><div class=\"lines\"><i></i><i></i><i style=\"width:71%\"></i></div></div></div><div class=\"card m-card d1\" data-k=\"p1\"><div class=\"stamp up\" data-k=\"su\"><svg class=\"th \" viewBox=\"0 0 24 24\"><path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/></svg></div><div class=\"art m-art\"><svg viewBox=\"0 0 240 90\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><circle class=\"sun\" data-sun cx=\"176\" cy=\"34\" r=\"15\"/><path class=\"hill\" data-h1 d=\"M0 90V58c34-20 72-26 112-10s78 16 128-6v48Z\"/><path class=\"hill2\" data-h2 d=\"M0 90V74c52-14 104-15 156-3s58 8 84 2v17Z\"/></svg></div><div class=\"m-body\"><div class=\"lines\"><i></i><i></i><i style=\"width:56%\"></i></div></div></div></div><div class=\"votes\"><span class=\"vote\" data-k=\"vd\"><svg class=\"th flip\" viewBox=\"0 0 24 24\"><path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/></svg></span><span class=\"vote\" data-k=\"vu\"><svg class=\"th \" viewBox=\"0 0 24 24\"><path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/></svg></span></div></div></div>";
 // eslint-disable-next-line
 const run_play: Run = (c, b) => {
+  // A fanned deck (the joy of Play Mode): swipe right with a thumbs up, then left with a thumbs down.
+  // Paced for the eye: a slow drag, a held beat with the verdict, then the card leaves with a tilt.
   const { q, a } = c, d=[q('p1'),q('p2'),q('p3')], LIGHT=SOFT;
-  const back=i=>`translateY(${i*15}px) scale(${1-i*.05})`;
-  d.forEach((x,i)=>a(x,[{transform:`translateY(${i*15+M.rise}px) scale(${1-i*.05})`,opacity:0},{transform:back(i),opacity:1}],400,b+i*M.stagger*1000));
-  d.forEach((x,i)=>c.lines(x,b+200+i*60));
-  [q('vd'),q('vu')].forEach((v,i)=>a(v,[{opacity:0,transform:`translateY(${M.rise}px)`},{opacity:1,transform:'none'}],400,b+250+i*60));
-  const ex=Math.round(460*M.exitScale), su=q('su'), sd=q('sd');
-  // 1. drag right; thumbs up lands on the card and the button lights; the card flies right
-  a(d[0],[{transform:back(0)},{transform:'translateX(39px)'}],S.glide.ms,900,S.glide.easing);
-  a(su,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,980,S.pop.easing);
-  c.light(q('vu').querySelector('.th'),980);
-  a(d[0],[{transform:'translateX(39px)',opacity:1},{transform:'translateX(140%)',opacity:0}],ex,1420);
-  a(d[1],[{transform:back(1)},{transform:back(0)}],S.glide.ms,1520,S.glide.easing);
-  a(d[2],[{transform:back(2)},{transform:back(1)}],S.glide.ms,1580,S.glide.easing);
-  // 2. drag left; thumbs down shows; the card flies left
-  a(d[1],[{transform:back(0)},{transform:'translateX(-39px)'}],S.glide.ms,2050,S.glide.easing);
-  a(sd,[{opacity:0},{opacity:1}],200,2120);
-  const vdt=q('vd').querySelector('.th');
-  a(vdt,[{fill:ICON,stroke:ICON},{fill:LIGHT,stroke:LIGHT,offset:.3},{fill:LIGHT,stroke:LIGHT,offset:.5},{fill:ICON,stroke:ICON}],900,2120);
-  a(d[1],[{transform:'translateX(-39px)',opacity:1},{transform:'translateX(-140%)',opacity:0}],ex,2520);
-  a(d[2],[{transform:back(1)},{transform:back(0)}],S.glide.ms,2620,S.glide.easing);
-  c.ring(q('pack'),2620+S.glide.ms*.5+M.hold*1000);
+  const slot=['translateX(0) rotate(0deg) scale(1)','translateX(-22px) rotate(-7deg) scale(.95)','translateX(22px) rotate(7deg) scale(.9)'];
+  d.forEach((x,i)=>a(x,[{transform:`translateY(${M.rise*2}px) ${slot[i]}`,opacity:0},{transform:slot[i],opacity:1}],520,b+i*120));
+  d.forEach((x,i)=>c.lines(x,b+300+i*80));
+  [q('vd'),q('vu')].forEach((v,i)=>a(v,[{opacity:0,transform:`translateY(${M.rise}px)`},{opacity:1,transform:'none'}],420,b+500+i*80));
+  const su=q('su'), sd=q('sd'), vdt=q('vd').querySelector('.th');
+  const fl=(el,at)=>a(el,[{fill:ICON,stroke:ICON},{fill:LIGHT,stroke:LIGHT,offset:.3},{fill:LIGHT,stroke:LIGHT,offset:.6},{fill:ICON,stroke:ICON}],1200,at);
+  // 1. right
+  a(d[0],[{transform:slot[0]},{transform:'translateX(56px) rotate(8deg) scale(1)'}],800,1300,EASE_OUT);
+  a(su,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,1650,S.pop.easing);
+  c.light(q('vu').querySelector('.th'),1650);
+  a(d[0],[{transform:'translateX(56px) rotate(8deg) scale(1)',opacity:1},{transform:'translateX(170%) rotate(22deg) scale(1)',opacity:0}],700,2500,EASE_IO);
+  a(d[1],[{transform:slot[1]},{transform:slot[0]}],S.glide.ms,2750,S.glide.easing);
+  a(d[2],[{transform:slot[2]},{transform:slot[1]}],S.glide.ms,2850,S.glide.easing);
+  // 2. left
+  a(d[1],[{transform:slot[0]},{transform:'translateX(-56px) rotate(-8deg) scale(1)'}],800,3700,EASE_OUT);
+  a(sd,[{transform:'scale(.6)',opacity:0},{transform:'none',opacity:1}],320,4050,EASE_OUT);
+  fl(vdt,4050);
+  a(d[1],[{transform:'translateX(-56px) rotate(-8deg) scale(1)',opacity:1},{transform:'translateX(-170%) rotate(-22deg) scale(1)',opacity:0}],700,4900,EASE_IO);
+  a(d[2],[{transform:slot[1]},{transform:slot[0]}],S.glide.ms,5150,S.glide.easing);
+  c.ring(q('pack'),5150+S.glide.ms*.6+M.hold*1000);
 };
 export const PlayModeScene = () => <Scene html={html_play} label="A reader swipes one story right with a thumbs up and the next left with a thumbs down, bringing the third forward." run={run_play} mini />;
 
@@ -304,3 +299,23 @@ const run_quiz: Run = (c, b) => {
   c.ring(q('pack'),1900+400+M.hold*1000);
 };
 export const QuizScene = () => <Scene html={html_quiz} label="A quiz question appears with three answers, and the right one is picked." run={run_quiz} mini />;
+
+// ---- ArchiveScene ("Your best work, back in play") ----
+const html_archive = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"archive\"><div class=\"card ghost\" data-k=\"g2\"></div><div class=\"card ghost\" data-k=\"g1\"></div><div class=\"card\" data-k=\"own\"><div class=\"art w-art\"><svg viewBox=\"0 0 340 150\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><circle class=\"sun\" data-sun cx=\"250\" cy=\"62\" r=\"20\"/><path class=\"hill\" data-h1 d=\"M0 150V96c46-30 96-40 150-18s104 26 190-10v82Z\"/><path class=\"hill2\" data-h2 d=\"M0 150V120c70-22 140-24 210-6s92 12 130 2v34Z\"/></svg></div><div class=\"w-body\"><span class=\"tag\" data-k=\"tag\">From the archive</span><div class=\"lines\"><i></i><i></i><i style=\"width:58%\"></i></div></div></div></div><div class=\"card row\" data-k=\"news\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:46%\"></i></div></div><div class=\"card row\" data-k=\"voice\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:70%\"></i></div></div><div class=\"card row\" data-k=\"event\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:52%\"></i></div></div></div></div>";
+const run_archive: Run = (c, b) => {
+  // The past rises from below; the present (news, a voice, an event) arrives from the right and lights as it matches.
+  const { q, a } = c, T={news:1450,voice:2000,event:2450};
+  a(q('g1'),[{transform:'translateY(10px) scale(.97)',opacity:1},{transform:'translateY(33px) scale(.94)',opacity:0}],520,b+80);
+  a(q('g2'),[{transform:'translateY(21px) scale(.94)',opacity:1},{transform:'translateY(48px) scale(.9)',opacity:0}],520,b+40);
+  a(q('own'),[{transform:'translateY(42px) scale(.96)'},{transform:'none'}],S.glide.ms,b,S.glide.easing);
+  const own=q('own');
+  a(own.querySelector('[data-h1]')!,[{transform:'translateY(50px)'},{transform:'none'}],S.glide.ms,b+300,S.glide.easing);
+  a(own.querySelector('[data-h2]')!,[{transform:'translateY(40px)'},{transform:'none'}],S.glide.ms,b+380,S.glide.easing);
+  const sun=own.querySelector<SVGElement>('[data-sun]')!;sun.style.transformBox='fill-box';sun.style.transformOrigin='center';
+  a(sun,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,b+700,S.pop.easing);
+  a(q('tag'),[{opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}],260,b+650);
+  c.lines(own,b+750);
+  (['news','voice','event'] as const).forEach((id)=>{const r=q(id),at=T[id];c.dock(r,at);c.lines(r,at+250);c.light(r.querySelector('.ic'),at+200)});
+  c.ring(q('pack'),T.event+S.dock.ms*.6+M.hold*1000);
+};
+export const ArchiveScene = () => <Scene html={html_archive} label="An archive story rises and current news, a leading voice and an upcoming event arrive beside it, gathered as one." run={run_archive} />;

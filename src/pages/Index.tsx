@@ -18,8 +18,7 @@ import { CuratrLogo } from '@/components/brand/CuratrLogo';
 import { HomeHeroMedia } from '@/components/home/HomeHeroMedia';
 import { NewsroomBand } from '@/components/home/NewsroomBand';
 import { DemoFeedSplitButton } from '@/components/home/DemoFeedSplitButton';
-import { SourcesScene, FilterScene, WrittenScene, EditorScene, PublishScene, IllustratedScene, PlayModeScene, QuizScene } from '@/components/home/HomeScenes';
-import { BlendScene } from '@/components/home/BlendScene';
+import { SourcesScene, FilterScene, WrittenScene, EditorScene, PublishScene, IllustratedScene, PlayModeScene, QuizScene, ArchiveScene } from '@/components/home/HomeScenes';
 
 const HEADING = 'font-display tracking-tight leading-[1.05] text-white text-[clamp(2.75rem,6vw,5.5rem)]';
 const BODY = 'text-[1.25rem] md:text-[1.5rem] leading-relaxed text-white/80 [text-wrap:pretty]';
@@ -126,7 +125,7 @@ const SplitSection = ({
   copy: SectionCopyProps;
   scene: ReactNode;
 }) => (
-  <section className="mx-auto flex min-h-[90svh] max-w-7xl items-center py-20 md:py-28">
+  <section className="mx-auto flex min-h-[100svh] max-w-7xl items-center py-20 md:py-28">
     <div className="grid w-full items-center gap-12 md:grid-cols-12 md:gap-16">
       <div className={`md:col-span-4 ${flip ? 'md:order-2' : ''}`}>
         <SectionCopy {...copy} />
@@ -327,7 +326,7 @@ const Index = () => {
           <SplitSection
             flip
             copy={{ lead: 'Your best work,', emphasis: 'back in play.', line: 'Your own stories, old and new, surface beside the news, leading voices and events that make them matter today. Untouched, and linked to your site.' }}
-            scene={<BlendScene />}
+            scene={<ArchiveScene />}
           />
 
           {/* 5. Editor */}
@@ -344,7 +343,7 @@ const Index = () => {
               emphasis="read."
               line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add interaction."}
             />
-            <div className="mx-auto mt-14 grid w-full max-w-7xl gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
+            <div className="mx-auto mt-14 grid w-full max-w-7xl items-start gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
               {[
                 { name: 'illustrations', title: 'Illustrated', Comp: IllustratedScene },
                 { name: 'play', title: 'Play Mode', Comp: PlayModeScene },
@@ -366,14 +365,14 @@ const Index = () => {
           </section>
 
           {/* 7. Publish */}
-          <section className="mx-auto flex min-h-[90svh] max-w-7xl flex-col justify-center py-20 md:py-28">
+          <section className="mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center py-20 md:py-28">
             <SectionCopy
               center
               lead="From everywhere"
               emphasis="to everyone."
               line="You own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
             />
-            <div className="mx-auto mt-14 w-full max-w-6xl md:mt-20">
+            <div className="mx-auto mt-14 w-full max-w-7xl md:mt-20">
               <PublishScene />
             </div>
           </section>

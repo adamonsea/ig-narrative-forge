@@ -187,3 +187,4 @@ Parked: audio briefings (already parked).
 - Motion Phase 4, homepage scenes: estimate 3–5 credits, actual: see meter.
 - Scene colour match: estimate 1 credit, actual: see meter.
 - Homepage scenes v2 (purple glass, +50%): estimate 1–2 credits, actual: see meter.
+- Homepage scenes v3 (no frames, bigger, Play Mode fan, archive scene): estimate 1–2 credits, actual: see meter.
