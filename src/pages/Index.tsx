@@ -18,7 +18,7 @@ import { CuratrLogo } from '@/components/brand/CuratrLogo';
 import { HomeHeroMedia } from '@/components/home/HomeHeroMedia';
 import { NewsroomBand } from '@/components/home/NewsroomBand';
 import { DemoFeedSplitButton } from '@/components/home/DemoFeedSplitButton';
-import { SourcesScene, FilterScene, WrittenScene, EditorScene, PublishScene, IllustratedScene, PlayModeScene, QuizScene, ArchiveScene } from '@/components/home/HomeScenes';
+import { SourcesScene, FilterScene, WrittenScene, EditorScene, PublishScene, IllustratedScene, PlayModeScene, QuizScene, ArchiveScene, EventsScene } from '@/components/home/HomeScenes';
 
 const HEADING = 'font-display tracking-tight leading-[1.05] text-white text-[clamp(2.75rem,6vw,5.5rem)]';
 const BODY = 'text-[1.25rem] md:text-[1.5rem] leading-relaxed text-white/80 [text-wrap:pretty]';
@@ -314,6 +314,12 @@ const Index = () => {
             flip
             copy={{ lead: 'Your archive,', emphasis: 'back in play.', line: '...It pairs these with your own stories, past and present. An engaging mix of leading voices, blogs and events that give your content new relevance.' }}
             scene={<ArchiveScene />}
+          />
+
+          {/* Events */}
+          <SplitSection
+            copy={{ lead: 'What’s on,', emphasis: 'without the legwork.', line: 'Gather events from venue calendars, ticketing platforms and community sites. In date order, linked to their sources. Finished events leave the feed.' }}
+            scene={<EventsScene />}
           />
 
           {/* 3. Filter */}

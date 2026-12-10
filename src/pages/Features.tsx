@@ -6,16 +6,18 @@ import { usePageFavicon } from '@/hooks/usePageFavicon';
 import { useAuth } from '@/hooks/useAuth';
 import { CuratrLogo } from '@/components/brand/CuratrLogo';
 import { FeatureScene, type FeatureSceneName } from '@/components/features/FeatureScenes';
+import { PinningScene } from '@/components/home/HomeScenes';
 
 const MINT = 'hsl(155,100%,67%)';
 const VIOLET = 'hsl(270,100%,68%)';
 
-const CHAPTERS: { id: FeatureSceneName; kicker: string; title: string; body: string }[] = [
+const CHAPTERS: { id: FeatureSceneName | 'pin'; kicker: string; title: string; body: string }[] = [
   { id: 'gather', kicker: 'Gather', title: 'Select sources, set and forget', body: 'Add almost any news, blog or partner site. Add events from any source.' },
   { id: 'filter', kicker: 'Filter', title: 'Only what belongs', body: 'Your topics and keywords decide what stays and what goes.' },
   { id: 'brief', kicker: 'Brief', title: 'Long reads, made quick', body: 'Each story becomes a few swipeable slides in your tone of voice, credited to the original reporter.' },
   { id: 'illustrate', kicker: 'Illustrate', title: 'Art for every story', body: 'Original artwork or photography aligned to your brand, for the stories you select.' },
   { id: 'publish', kicker: 'Publish', title: 'Approve once, appear everywhere', body: 'Your feed, email briefings, website widgets and social reels, all from one tap, maximising reach and efficiency.' },
+  { id: 'pin', kicker: 'Pinning', title: 'Pin what matters, for as long as it matters', body: 'Keep one story at the top of your feed and lead the next email. Choose how long it stays. When the pin ends, it returns to its place.' },
   { id: 'grow', kicker: 'Grow', title: 'Readers become subscribers', body: 'Sign up in the feed. Readers become a valuable community.' },
   { id: 'readers', kicker: 'Learn', title: 'See what lands', body: 'Key insights and where readers drop off.' },
   { id: 'ask', kicker: 'Ask', title: 'Read in ChatGPT & Claude', body: 'Connect ChatGPT or Claude to a feed. Answers come from your stories, with original sources.' },
@@ -102,7 +104,7 @@ const Features = () => {
               className={`grid items-center gap-10 md:gap-16 ${i % 2 ? 'lg:grid-cols-[1fr_1.25fr]' : 'lg:grid-cols-[1.25fr_1fr]'}`}
             >
               <div className={i % 2 ? 'lg:order-2' : ''}>
-                <FeatureScene name={c.id} />
+                {c.id === 'pin' ? <PinningScene /> : <FeatureScene name={c.id} />}
               </div>
               <div>
                 <p className="mb-3 text-base font-semibold uppercase tracking-[0.16em]" style={{ color: MINT }}>

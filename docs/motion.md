@@ -14,3 +14,9 @@ Use only motion.ts tokens; never hard-code durations, easings or springs. Bespok
 - Scenes sit directly on the page: no box, border or background behind them. The focus stroke is the only frame.
 - Haptics via haptics.ts (tick, confirm, success) on direct touch only, never on autoplay or scroll.
 - Reduced motion: fades only. Animate transform, opacity and SVG stroke only.
+
+## Events and timed pinning
+
+- Events follows the archive on the homepage. Three sources deliver listings, each date remains visible, the day advances, a finished event leaves and today's listing rises. Source credits stay on the surviving cards.
+- Pinning has its own Features chapter. A person chooses the pin and a real duration (1h, 3h, 24h, 2d, 7d), the story rises, then an explicit “24 hours later” jump shows it returning to its normal place. Never imply multiple pinned stories or events.
+- Both use the homepage scene engine, measured card positions, the shared beat/reveal/UI tokens and glide/dock springs. Each beat has a visible cause; the payoff holds before the reflection. Reduced motion shows the completed composition and final labels. Listings, dates and story titles are illustrative, not live content.

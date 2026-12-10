@@ -193,3 +193,7 @@ Parked: audio briefings (already parked).
 - Homepage story scenes (Sources night, Filter reading line, Written print build, Editor Desk): estimate 1–2 credits, actual: see meter.
 - Features page scenes visual pass to match homepage look: estimate 1 credit, actual: see meter.
 - "From everywhere to everyone" story scene: estimate 1 credit, actual: see meter.
+
+## Events and pinning story scenes (10 Dec)
+- [x] Events after the archive on the homepage; pinning as its own Features chapter.
+- [x] Checked 1280/390, tap and keyboard replay, reduced-motion finished frames, measured card order and no sideways scroll. Build OK; Archive re-checked. Fixed the existing Features reduced-motion hydration mismatch; no page errors. Intermittent preview resource 404 warnings remain (not reproduced by the network check). Not published. Actual: see meter.

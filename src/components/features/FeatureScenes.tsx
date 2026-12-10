@@ -1,4 +1,5 @@
 import type { MotionStyle } from "framer-motion";
+import { useHydrated } from '@tanstack/react-router';
 /**
  * Curatr — Features page explainer scenes (main brand: "Dark Ink Editorial").
  *
@@ -1040,7 +1041,9 @@ const SCENES: Record<FeatureSceneName, { label: string; C: (p: SceneProps) => Re
 };
 
 export const FeatureScene = ({ name }: { name: FeatureSceneName }) => {
-  const reduced = !!useReducedMotion();
+  const prefersReduced = !!useReducedMotion();
+  const hydrated = useHydrated();
+  const reduced = hydrated && prefersReduced;
   const { label: aria, C } = SCENES[name];
   return <SceneBoard label={aria} render={(inView) => <C active={inView && !reduced} still={reduced} />} />;
 };

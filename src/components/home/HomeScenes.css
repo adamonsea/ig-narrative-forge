@@ -159,3 +159,22 @@
 .hs .pv-lab{font:600 15px/1.2 system-ui,sans-serif;color:hsl(var(--scene-soft));text-align:center;opacity:0}
 .hs .pv-dot{fill:hsl(var(--scene-mint));filter:drop-shadow(0 0 6px hsl(var(--scene-mint)))}
 @media(max-width:480px){.hs .pv-lab{font-size:11px}.hs .pv-body .ev-btn{font-size:13px;padding:8px 10px}}
+
+/* Events and timed pinning: one calm list, a visible cause and a measured consequence. */
+.hs .ns-sources{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:24px}
+.hs .ns-source{aspect-ratio:auto;min-height:96px;flex-direction:column;gap:12px;color:hsl(var(--scene-soft));font-size:16px}
+.hs .ns-icon{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.75;flex:none}
+.hs .ns-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:20px;font-weight:600;color:hsl(var(--scene-mint))}
+.hs .ns-day{font-size:16px;font-variant-numeric:tabular-nums;color:hsl(var(--scene-soft))}
+.hs .ns-list{display:grid;gap:16px}
+.hs .ns-event,.hs .ns-story{display:flex;align-items:center;gap:24px;padding:24px;min-height:120px}
+.hs .ns-date{display:grid;gap:4px;text-align:center;min-width:48px;color:hsl(var(--scene-soft));font-variant-numeric:tabular-nums}
+.hs .ns-date small{font-size:14px}.hs .ns-date strong{font-size:36px;line-height:1}
+.hs .ns-copy{flex:1;min-width:0;display:grid;gap:12px;color:hsl(var(--scene-soft));font-size:18px}
+.hs .ns-copy>span{font-size:14px}.hs .ns-copy .lines{gap:8px}.hs .ns-copy .lines i{height:6px}
+.hs .ns-status{font-size:14px;color:hsl(var(--scene-mint));flex:none}
+.hs .ns-duration{display:flex;justify-content:center;gap:8px;min-height:48px;opacity:0}
+.hs .ns-choice{display:grid;place-items:center;min-width:48px;border-radius:8px;color:hsl(var(--scene-soft));font-size:16px}
+.hs .ns-pin-button{display:grid;place-items:center;width:48px;height:48px;border-radius:8px;color:hsl(var(--scene-soft));background:hsl(var(--scene-fill)/.5);flex:none}
+.hs .ns-caption{display:flex;align-items:center;justify-content:center;gap:12px;color:hsl(var(--scene-soft));font-size:16px;min-height:48px}
+@media(max-width:480px){.hs .ns-event,.hs .ns-story{gap:12px;padding:16px;min-height:110px}.hs .ns-copy{font-size:16px}.hs .ns-status{font-size:14px}.hs .ns-heading{font-size:18px}.hs .ns-day{font-size:14px}.hs .ns-caption{font-size:14px}.hs .ns-date strong{font-size:30px}}

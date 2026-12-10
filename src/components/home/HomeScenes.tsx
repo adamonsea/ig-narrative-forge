@@ -1,6 +1,8 @@
 // @ts-nocheck -- scene choreography ported 1:1 from the approved demo; typed engine above
 import { useEffect, useRef } from 'react';
-import { cssSprings, easeCss, motion as M } from '@/lib/motion';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { CalendarDays, Pin, Clock3 } from 'lucide-react';
+import { cssSprings, dur, easeCss, motion as M } from '@/lib/motion';
 import { haptic } from '@/lib/haptics';
 import './HomeScenes.css';
 
@@ -98,12 +100,14 @@ function Scene({ html, label, run, mini }: { html: string; label: string; run: R
       else anims.forEach((x) => x.playState === 'paused' && x.play());
     }, { threshold: [0, M.inView] });
     io.observe(stage);
+    stage.dataset.sceneReady = 'true';
     const replay = () => { haptic('tick'); play(); };
     const key = (ev: KeyboardEvent) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); replay(); } };
     stage.addEventListener('click', replay);
     stage.addEventListener('keydown', key);
     return () => {
       io.disconnect();
+      delete stage.dataset.sceneReady;
       stage.removeEventListener('click', replay);
       stage.removeEventListener('keydown', key);
       anims.forEach((x) => x.cancel());
@@ -429,3 +433,70 @@ const run_archive: Run = (c, b) => {
 };
 run_archive.final = (c) => { const d=c.q('date'); d.style.color='#0B1522'; d.style.backgroundColor=MINT; };
 export const ArchiveScene = () => <Scene html={html_archive} label="News arrives, then an event. Its date lights up and sets a deep archive of past stories spinning. It stops on one, which is plucked out and slots into the feed between them, highlighted." run={run_archive} />;
+
+// Events and pinning use the same playback and measured-layout engine as the homepage stories.
+// Illustrative listings only: these scenes never read or change a feed's content.
+const CALENDAR = renderToStaticMarkup(<CalendarDays className="ns-icon" aria-hidden="true" />);
+const PIN = renderToStaticMarkup(<Pin className="ns-icon" aria-hidden="true" />);
+const CLOCK = renderToStaticMarkup(<Clock3 className="ns-icon" aria-hidden="true" />);
+const BEAT = dur.beat * 1000;
+const UI = dur.ui * 1000;
+const REVEAL = dur.reveal * 1000;
+const html_events = `<div class="col"><div class="pack ns-events" data-k="pack"><div class="ns-sources">${['Venue','Calendar','Tickets'].map((name,i)=>`<div class="src ns-source" data-k="source${i}">${CALENDAR}<span>${name}</span></div>`).join('')}</div><div class="ns-heading"><span>What's on</span><span class="ns-day" data-k="day">Fri 18</span></div><div class="ns-list">${[['Fri','18','Evening talk','Venue'],['Sat','19','Trail weekend','Calendar'],['Sun','20','Open studio','Tickets']].map(([day,date,title,source],i)=>`<div class="card ns-event" data-k="event${i}"><span class="ns-date" data-k="date${i}"><small>${day}</small><strong>${date}</strong></span><div class="ns-copy"><strong>${title}</strong><span>More at ${source} ↗</span></div><span class="ns-status" data-k="status${i}"></span></div>`).join('')}</div></div></div>`;
+const run_events: Run = (c,b) => {
+  const {q,a,then}=c, cards=[0,1,2].map(i=>q('event'+i));
+  q('day').textContent='Fri 18';
+  [0,1,2].forEach(i=>{q('status'+i).textContent=''; RISE(c,q('source'+i),b+i*M.stagger*1000);});
+  // Each source wakes before delivering its dated listing, in deliberately mixed arrival order.
+  [2,0,1].forEach((i,n)=>{
+    const at=b+BEAT*(n+1), source=q('source'+i), sr=source.getBoundingClientRect(), cr=cards[i].getBoundingClientRect();
+    then(source,[{color:SOFT},{color:MINT},{color:SOFT}],BEAT,at-UI);
+    a(cards[i],[{opacity:0,transform:`translate(${sr.left+sr.width/2-cr.left-cr.width/2}px,${sr.top-cr.top}px) scale(.65)`},{opacity:1,transform:'none'}],S.dock.ms,at,S.dock.easing);
+  });
+  // Date order is now legible. The day advances; the finished event leaves without a tap.
+  const advance=b+BEAT*4.5;
+  c.later(()=>{q('day').textContent='Sat 19';q('status0').textContent='Ended';},advance);
+  then(q('date0'),[{opacity:1},{opacity:.35}],UI,advance);
+  then(cards[0],[{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${-M.arrive}px)`}],EXIT_MS(),advance+BEAT*.6);
+  const shift=cards[0].offsetTop-cards[1].offsetTop, settle=advance+BEAT;
+  [1,2].forEach(i=>then(cards[i],[{transform:'none'},{transform:`translateY(${shift}px)`}],S.glide.ms,settle,S.glide.easing));
+  then(q('date1'),[{color:SOFT},{color:MINT}],UI,settle+REVEAL);
+  c.later(()=>{q('status1').textContent='Today';},settle+REVEAL);
+  c.ring(q('pack'),settle+S.glide.ms+M.hold*1000);
+};
+run_events.final=c=>{c.q('day').textContent='Sat 19';c.q('status0').textContent='Ended';c.q('status1').textContent='Today';};
+export const EventsScene=()=> <Scene html={html_events} label="Three sources deliver dated events. They settle in date order. Friday becomes Saturday, the finished event leaves and today's event rises to the top, still linked to its source." run={run_events} />;
+
+const html_pinning=`<div class="col"><div class="pack ns-pin" data-k="pack"><div class="ns-heading"><span>Live now</span><span class="ns-day" data-k="clock">Choose a pin</span></div><div class="ns-duration" data-k="duration">${['1h','3h','24h','2d','7d'].map(t=>`<span class="ns-choice" ${t==='24h'?'data-k="pick"':''}>${t}</span>`).join('')}</div><div class="ns-list">${['Latest news','Weekend guide','Earlier story'].map((title,i)=>`<div class="card ns-story" data-k="story${i}"><div class="ns-copy"><strong>${title}</strong>${LN(0,0,58)}</div>${i===1?`<span class="ns-pin-button" data-k="pin">${PIN}</span>`:''}</div>`).join('')}</div><div class="ns-caption" data-k="caption">${CLOCK}<span data-k="message">Pick how long it stays</span></div><span class="ev-tap" data-k="tap"></span></div></div>`;
+const run_pinning: Run=(c,b)=>{
+  const {q,a,then}=c, top=q('story0'), chosen=q('story1'), pack=q('pack'), tap=q('tap');
+  q('clock').textContent='Choose a pin';q('message').textContent='Pick how long it stays';
+  [0,1,2].forEach(i=>RISE(c,q('story'+i),b+i*M.stagger*1000));
+  const point=(el:Element)=>{const r=el.getBoundingClientRect(),p=pack.getBoundingClientRect();return `translate(${r.left-p.left+r.width/2-24}px,${r.top-p.top+r.height/2-24}px)`;};
+  const pinAt=point(q('pin')), pickAt=point(q('pick'));
+  a(tap,[{opacity:0,transform:pinAt+' scale(1.2)'},{opacity:1,transform:pinAt}],REVEAL,b+BEAT);
+  then(tap,[{transform:pinAt},{transform:pinAt+' scale(.78)',offset:.5},{transform:pinAt}],UI,b+BEAT*1.5);
+  then(q('pin'),[{color:SOFT},{color:MINT}],UI,b+BEAT*1.5);
+  a(q('duration'),[{opacity:0,transform:`translateY(${M.rise}px)`},{opacity:1,transform:'none'}],REVEAL,b+BEAT*1.7);
+  then(tap,[{transform:pinAt},{transform:pickAt}],S.glide.ms,b+BEAT*2,S.glide.easing);
+  then(tap,[{transform:pickAt},{transform:pickAt+' scale(.78)',offset:.5},{transform:pickAt}],UI,b+BEAT*2.8);
+  then(q('pick'),[{color:SOFT,backgroundColor:'transparent'},{color:'hsl(var(--scene-deep))',backgroundColor:MINT}],UI,b+BEAT*2.8);
+  then(tap,[{opacity:1},{opacity:0}],UI,b+BEAT*3);
+  const up=top.offsetTop-chosen.offsetTop, down=chosen.offsetHeight+parseFloat(getComputedStyle(top.parentElement).rowGap);
+  const lift=b+BEAT*3.2;
+  then(chosen,[{transform:'none'},{transform:`translateY(${up}px)`}],S.glide.ms,lift,S.glide.easing);
+  then(top,[{transform:'none'},{transform:`translateY(${down}px)`}],S.glide.ms,lift,S.glide.easing);
+  then(chosen,[{borderColor:'hsl(var(--scene-ring))'},{borderColor:MINT}],UI,lift);
+  c.later(()=>{q('clock').textContent='Pinned · 24h';q('message').textContent='Leads the feed and next email';},lift);
+  // A visible time jump explains expiry, not an unexplained countdown or a second pin.
+  const expiry=b+BEAT*5.5;
+  c.later(()=>{q('clock').textContent='24 hours later';q('message').textContent='Back in its place';},expiry);
+  then(chosen,[{transform:`translateY(${up}px)`},{transform:'none'}],S.glide.ms,expiry+UI,S.glide.easing);
+  then(top,[{transform:`translateY(${down}px)`},{transform:'none'}],S.glide.ms,expiry+UI,S.glide.easing);
+  then(q('pin'),[{color:MINT},{color:SOFT}],UI,expiry+UI);
+  then(chosen,[{borderColor:MINT},{borderColor:'hsl(var(--scene-ring))'}],UI,expiry+UI);
+  then(q('duration'),[{opacity:1},{opacity:0}],UI,expiry);
+  c.ring(pack,expiry+UI+S.glide.ms+M.hold*1000);
+};
+run_pinning.final=c=>{c.q('clock').textContent='24 hours later';c.q('message').textContent='Back in its place';};
+export const PinningScene=()=> <Scene html={html_pinning} label="An editor pins the weekend guide for 24 hours. It rises above newer news and leads the next email. When the pin ends, it returns to its normal place." run={run_pinning} />;
