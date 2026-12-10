@@ -95,7 +95,7 @@ export default function Pricing() {
         <section className="mx-auto max-w-2xl text-center">
           <p className="mb-4 text-sm font-medium text-emerald-300">{"\n"}</p>
           <h1 className="font-display text-5xl tracking-tight md:text-6xl">Create and plan for free.</h1>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-white/65">One plan. Every distribution channel. Creative credits included.</p>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-white/65">{"\n"}</p>
         </section>
 
         <section className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
