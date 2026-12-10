@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { InfoHint, InlineError, SaveIndicator, type SaveState } from "@/components/ui/editorial";
 import { RememberedFold } from "@/components/settings/RememberedFold";
 import { PictureEditor } from "@/components/picture-edit/PictureEditor";
-import { DeskCard, DeskBadge, MetaLine, PublishSplitButton, ShelfLabel, SpikeButton } from "@/components/topic-pipeline/DeskCard";
+import { DeskCard, DeskBadge, MetaLine, PinButton, PublishSplitButton, ShelfLabel, SpikeButton } from "@/components/topic-pipeline/DeskCard";
 import { AutopilotPill, GlanceTiles, PoolSummary } from "@/components/topic-pipeline/PoolGlance";
 import { AttentionTag } from "@/components/events/DeskEvents";
 import { HEALTH_DOT, HEALTH_FILL, HEALTH_TEXT, SourceFigures } from "@/components/sources/SourceCard";
@@ -308,6 +308,9 @@ export default function DesignSystem() {
                   actions={<><Button size="sm" variant="ghost">Skip</Button><Button size="sm" variant="outline">Publish</Button></>} />
               </Spec>
             </div>
+            <Spec name="Quick pin · tap, then choose a duration">
+              <PinButton onPin={async () => {}} />
+            </Spec>
             <Spec name="Needs your OK · pinned at the top">
               <section className="space-y-2 rounded-xl border border-attention/50 bg-attention-soft p-3">
                 <p className="flex items-center gap-2 text-base font-medium"><span className="h-2 w-2 rounded-full bg-attention" />1 event needs your OK</p>

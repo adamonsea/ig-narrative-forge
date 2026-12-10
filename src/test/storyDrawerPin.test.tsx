@@ -23,7 +23,7 @@ function openDrawer(onPin: (hours: number) => Promise<void>, pinnedUntil: string
 }
 
 describe("story drawer pin actions", () => {
-  it.each([["1 hour", 1], ["3 hours", 3]] as const)("pins for %s from the drawer", async (label, hours) => {
+  it.each([["1 hour", 1], ["3 hours", 3], ["12 hours", 12]] as const)("pins for %s from the drawer", async (label, hours) => {
     const onPin = vi.fn().mockResolvedValue(undefined);
     openDrawer(onPin);
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${label}$`) }));

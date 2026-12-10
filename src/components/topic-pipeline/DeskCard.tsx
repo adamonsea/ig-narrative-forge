@@ -3,6 +3,9 @@ import { ChevronDown, Loader2, Newspaper, Pin, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { InlineError } from "@/components/ui/editorial";
+import { PIN_LENGTHS, pinTimeLeft } from "@/lib/storyPin";
 import { cn } from "@/lib/utils";
 
 const isTouch = () => typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches;
@@ -175,32 +178,71 @@ export function SpikeButton({ label = "Skip", onClick, disabled }: { label?: str
   );
 }
 
-/**
- * The quick pin on a Live now card: a small, quiet icon at the end of the action row,
- * kept apart from the spike (opposing actions never sit together). One click pins for
- * 24 hours; on a pinned story it unpins. Longer pin lengths live in the story drawer.
- */
-export function PinButton({ pinned = false, onClick, disabled, busy, pinLabel = "Pin to top for 24 hours" }: { pinned?: boolean | undefined; onClick: () => void; disabled?: boolean | undefined; busy?: boolean | undefined; pinLabel?: string | undefined }) {
-  const label = pinned ? "Unpin" : pinLabel;
+/** Quick pin durations stay beside the card; every change uses the guarded owner action. */
+export function PinButton({ pinned = false, pinnedUntil, onPin, disabled, busy }: {
+  pinned?: boolean | undefined;
+  pinnedUntil?: string | undefined;
+  onPin: (hours: number) => Promise<void>;
+  disabled?: boolean | undefined;
+  busy?: boolean | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const label = pinned ? "Change pin" : "Pin to top";
+  const pending = busy || saving;
+  const choose = async (hours: number) => {
+    setSaving(true);
+    setError(false);
+    try {
+      await onPin(hours);
+      setOpen(false);
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label={label}
-          aria-pressed={pinned}
-          disabled={disabled || busy}
-          onClick={(e) => { e.stopPropagation(); onClick(); }}
-          className={cn(
-            "ml-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-            pinned ? "bg-primary/10 text-primary hover:bg-primary/15" : "text-muted-foreground hover:bg-muted hover:text-foreground",
-          )}
-        >
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Pin className={cn("h-4 w-4", pinned && "fill-current")} aria-hidden="true" />}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <Popover open={open} onOpenChange={(next) => { if (!pending) { setOpen(next); setError(false); } }}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label={label}
+              aria-pressed={pinned}
+              disabled={disabled || pending}
+              onClick={(e) => e.stopPropagation()}
+              className={cn(
+                "ml-3 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+                pinned ? "bg-mint-soft text-pop hover:bg-mint-soft" : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <Pin className={cn("h-4 w-4", pinned && "fill-current")} aria-hidden="true" />
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{label}</TooltipContent>
+      </Tooltip>
+      <PopoverContent side="top" align="end" aria-label="Pin duration" className="w-72 max-w-[calc(100vw-32px)] rounded-xl border-border space-y-3" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            {pinned && pinnedUntil ? `Pinned · ${pinTimeLeft(pinnedUntil)}` : "Pin for"}
+          </p>
+          {pinned && <Button variant="ghost" size="sm" disabled={pending} onClick={() => void choose(0)}>Unpin</Button>}
+        </div>
+        <div className="grid grid-cols-3 gap-2" aria-busy={pending}>
+          {PIN_LENGTHS.map(({ hours, label: durationLabel }) => (
+            <Button key={hours} variant="outline" className="h-11 rounded-full text-base" aria-label={durationLabel} disabled={pending} onClick={() => void choose(hours)}>
+              {hours < 48 ? `${hours}h` : `${hours / 24}d`}
+            </Button>
+          ))}
+        </div>
+        {pending && <p role="status" className="text-sm text-muted-foreground">Saving</p>}
+        {error && <InlineError message="Couldn't change the pin. Choose a time to try again." />}
+      </PopoverContent>
+    </Popover>
   );
 }
 

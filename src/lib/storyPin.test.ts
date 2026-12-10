@@ -6,11 +6,11 @@ const NOW = new Date("2026-11-19T12:00:00Z").getTime();
 const hoursFromNow = (h: number) => new Date(NOW + h * 3_600_000).toISOString();
 
 describe("story pin", () => {
-  it("adds 1 and 3 hours without removing the existing lengths", () => {
-    expect(PIN_LENGTHS.map((p) => p.hours)).toEqual([1, 3, 24, 48, 168]);
+  it("adds 12 hours without removing the existing lengths", () => {
+    expect(PIN_LENGTHS.map((p) => p.hours)).toEqual([1, 3, 12, 24, 48, 168]);
   });
 
-  it.each([1, 3])("expires a %sh pin at exactly its end", (hours) => {
+  it.each([1, 3, 12])("expires a %sh pin at exactly its end", (hours) => {
     const pin = { story_id: "a", pinned_until: hoursFromNow(hours) };
     expect(activePinId(pin, NOW + hours * 3_600_000 - 1)).toBe("a");
     expect(activePinId(pin, NOW + hours * 3_600_000)).toBeNull();

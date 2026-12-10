@@ -205,3 +205,8 @@ Parked: audio briefings (already parked).
 - [x] Checked 1280/390, callback and meeting submission, keyboard/button close, meeting link and unchanged annual pricing; email delivery confirmed to the existing owner inbox, test rows removed. Build OK. Local /cdn-cgi/trace 404 remains; no page errors. Not published.
 - [ ] Signed-in Admin → Agencies visual check waits on Adam: a session cannot be minted for this user-managed Supabase project.
 - [x] Pixel booking hand-off: saved a phone-sized test enquiry, opened Cal.com in the same tab with available times, retained a direct fallback; desktop callback validation/close unchanged. Twelve tests pass; test enquiry removed. No page errors; existing location-check 404 remains. Not published.
+
+## Quick story pin picker (10 Dec)
+- [x] Two-tap card picker, existing-pin controls and 12h across drawer, SQL and Studio.
+- [x] Isolated real-card browser checks at 1280/390: duration selection, change, Unpin, keyboard and no overflow; 33 tests and 15 feed smoke checks pass. SQL validator and owner guard confirmed; actual: see meter.
+- [ ] Signed-in Desk end-to-end check waits on Adam; sandbox sessions unavailable for this external Supabase project.

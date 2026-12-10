@@ -130,19 +130,12 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
     }
   };
 
-  /** One-click pin from the card: 24 hours, or unpin when it's the pinned story. */
-  const handleQuickPin = async (storyId: string) => {
+  /** The card picker chooses a shared duration, or zero to unpin. */
+  const handleQuickPin = async (storyId: string, hours: number) => {
     if (!onPin) return;
     setPinningIds(prev => new Set(prev.add(storyId)));
     try {
-      if (pins[storyId]) {
-        await onPin(storyId, 0);
-      } else {
-        await onPin(storyId, 24);
-        toast({ title: 'Pinned for 24 hours', description: 'Added to the pinned cards at the top of the feed.' });
-      }
-    } catch (e: any) {
-      toast({ title: "Couldn't pin", description: edgeErrorMessage(e) || 'Try again.', variant: 'destructive' });
+      await onPin(storyId, hours);
     } finally {
       setPinningIds(prev => { const n = new Set(prev); n.delete(storyId); return n; });
     }
@@ -500,7 +493,8 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
                     <PinButton
                       pinned={Boolean(pins[story.id])}
                       busy={pinningIds.has(story.id)}
-                      onClick={() => handleQuickPin(story.id)}
+                      pinnedUntil={pins[story.id]}
+                      onPin={(hours) => handleQuickPin(story.id, hours)}
                     />
                   )}
                 </>
