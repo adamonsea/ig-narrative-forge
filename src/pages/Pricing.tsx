@@ -138,11 +138,6 @@ export default function Pricing() {
           <Button onClick={() => checkout('top_up')} disabled={busy !== null} variant="outline" className="mt-4 rounded-full border-white/20 bg-transparent text-white hover:bg-white/10 md:mt-0">{busy === 'top_up' ? 'Opening…' : 'Add credits'}</Button>
         </section>}
 
-        <section className="mx-auto mt-12 max-w-xl text-center">
-          <p className="text-sm text-white/55">Have a code?</p>
-          <div className="mt-3 flex gap-2"><Input value={voucher} onChange={(event) => setVoucher(event.target.value.toUpperCase())} placeholder="Enter code" className="rounded-full border-white/15 bg-white/5 text-white" /><Button onClick={applyVoucher} disabled={busy !== null || voucher.trim().length < 3} variant="outline" className="rounded-full border-white/20 bg-transparent text-white hover:bg-white/10">Apply</Button></div>
-          {voucherNote && <p className="mt-2 text-sm text-white/65">{voucherNote}</p>}
-        </section>
       </main>
     </div>
   );
