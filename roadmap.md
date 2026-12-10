@@ -1,3 +1,6 @@
+## Feed branding optimisation (10 Dec)
+- [x] Real compressed uploads and immutable URLs; six logos and four icons processed, three regression tests, feed smoke 15/15 and tenant isolation 23/23. Phone/desktop logo and repeat-visit URL checks passed. Owner upload click unavailable without sign-in; frontend not published. Cap: 6 credits.
+
 ## Shorter story pins (9 Dec)
 - [x] Add one- and three-hour pins, keep the existing lengths, and allow changing a pin in the story drawer; 21 focused tests, feed smoke 15/15 and tenant separation 23/23. Signed-in drawer preview unavailable on the user-managed backend; drawer actions checked in interaction tests. Not published.
 

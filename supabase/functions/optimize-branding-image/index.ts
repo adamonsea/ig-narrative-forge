@@ -1,174 +1,75 @@
-import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
+import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
+import { requireTopicManager, requireSystemOrAdmin } from '../_shared/auth.ts';
+import { LOGO_SIZES, ICON_SIZES, imageMime, extension, assertSafeSvg, transformUrl } from './processing.ts';
 
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-};
-
-interface OptimizationRequest {
-  topicId: string;
-  imageType: 'logo' | 'icon';
-  base64Data: string;
-  mimeType: string;
-  originalFileName: string;
-}
-
-interface OptimizedVariant {
-  name: string;
-  width: number;
-  height: number;
-  quality: number;
-  suffix: string;
-}
-
-// Define variants for each image type
-const LOGO_VARIANTS: OptimizedVariant[] = [
-  { name: 'header', width: 400, height: 120, quality: 90, suffix: '-header' },
-  { name: 'thumbnail', width: 100, height: 30, quality: 85, suffix: '-thumb' },
-  { name: 'email', width: 200, height: 60, quality: 85, suffix: '-email' },
-];
-
-const ICON_VARIANTS: OptimizedVariant[] = [
-  { name: 'pwa-512', width: 512, height: 512, quality: 90, suffix: '-512' },
-  { name: 'pwa-192', width: 192, height: 192, quality: 90, suffix: '-192' },
-  { name: 'favicon', width: 64, height: 64, quality: 85, suffix: '-64' },
-  { name: 'widget', width: 48, height: 48, quality: 85, suffix: '-48' },
-  { name: 'notification', width: 96, height: 96, quality: 85, suffix: '-96' },
-];
-
+const corsHeaders = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type' };
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-  const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-  const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
+  if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
+  const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   try {
-    const { topicId, imageType, base64Data, mimeType, originalFileName } = await req.json() as OptimizationRequest;
-
-    { const _deny = await requireTopicManager(req, supabase, topicId, corsHeaders); if (_deny) return _deny; }
-    if (!topicId || !imageType || !base64Data) {
-      throw new Error('Missing required fields: topicId, imageType, base64Data');
-    }
-
-    console.log(`🖼️ Optimizing ${imageType} for topic ${topicId}`);
-
-    // Remove data URI prefix if present
-    const cleanBase64 = base64Data.includes('base64,') 
-      ? base64Data.split('base64,')[1] 
-      : base64Data;
-
-    // Decode to binary
-    const binaryData = Uint8Array.from(atob(cleanBase64), c => c.charCodeAt(0));
-    const originalSize = binaryData.length;
-    console.log(`📊 Original size: ${(originalSize / 1024).toFixed(1)} KB`);
-
-    // Determine bucket and variants
+    const { topicId, imageType, base64Data, backfill = false } = await req.json();
+    if (!topicId || !['logo', 'icon'].includes(imageType)) return reply({ success: false, error: 'Choose a feed and image type.' }, 400);
+    const deny = backfill ? await requireSystemOrAdmin(req, service, corsHeaders) : await requireTopicManager(req, service, topicId, corsHeaders);
+    if (deny) return deny;
+    const { data: topic, error } = await service.from('topics').select('branding_config').eq('id', topicId).single();
+    if (error) throw error;
+    const config = topic.branding_config || {};
     const bucket = imageType === 'logo' ? 'topic-logos' : 'topic-icons';
-    const variants = imageType === 'logo' ? LOGO_VARIANTS : ICON_VARIANTS;
-    const baseFileName = imageType === 'logo' ? 'logo' : 'icon';
-
-    // Upload original as WebP for better compression
-    const originalPath = `${topicId}/${baseFileName}.webp`;
-    
-    // For now, upload original as-is (Supabase doesn't have native image processing)
-    // The key optimization is storing as WebP and creating standardized sizes
-    const { error: uploadError } = await supabase.storage
-      .from(bucket)
-      .upload(originalPath, binaryData, {
-        upsert: true,
-        contentType: mimeType.includes('svg') ? 'image/svg+xml' : 'image/webp',
-      });
-
-    if (uploadError) {
-      throw new Error(`Upload failed: ${uploadError.message}`);
+    let bytes: Uint8Array;
+    if (backfill) {
+      const source = config[`${imageType}_variants`]?.original || config[`${imageType}_url`];
+      if (!source) return reply({ success: true, skipped: 'No image' });
+      const url = new URL(source);
+      if (url.origin !== new URL(Deno.env.get('SUPABASE_URL')!).origin || !url.pathname.startsWith(`/storage/v1/object/public/${bucket}/${topicId}/`)) throw new Error('Image is outside this feed storage.');
+      const response = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error('Original image unavailable.');
+      bytes = new Uint8Array(await response.arrayBuffer());
+    } else {
+      if (typeof base64Data !== 'string' || base64Data.length > 12 * 1024 * 1024) throw new Error('Use an image under 8MB.');
+      bytes = Uint8Array.from(atob(base64Data.split('base64,').pop()!), c => c.charCodeAt(0));
     }
-
-    // Get public URL for original
-    const { data: { publicUrl: originalUrl } } = supabase.storage
-      .from(bucket)
-      .getPublicUrl(originalPath);
-
-    console.log(`✅ Original uploaded: ${originalUrl}`);
-
-    // Generate variant URLs using Supabase Image Transformations
-    // Note: Requires Pro plan. On Free plans, these will return original.
-    const variantUrls: Record<string, string> = {
-      original: originalUrl,
+    if (bytes.length > 8 * 1024 * 1024) throw new Error('Use an image under 8MB.');
+    const mime = imageMime(bytes);
+    if (mime === 'image/svg+xml') assertSafeSvg(bytes);
+    const version = crypto.randomUUID();
+    const path = `${topicId}/${imageType}-${version}`;
+    const store = async (suffix: string, data: Uint8Array, type: string) => {
+      const file = `${path}-${suffix}.${extension(type)}`;
+      const { error } = await service.storage.from(bucket).upload(file, data, { contentType: type, cacheControl: '31536000' });
+      if (error) throw error;
+      return service.storage.from(bucket).getPublicUrl(file).data.publicUrl;
     };
-
-    for (const variant of variants) {
-      // Use Supabase's render/image endpoint for transformations
-      const renderUrl = originalUrl.replace(
-        '/storage/v1/object/public/',
-        '/storage/v1/render/image/public/'
-      );
-      
-      const params = new URLSearchParams({
-        width: variant.width.toString(),
-        height: variant.height.toString(),
-        quality: variant.quality.toString(),
-        resize: 'contain',
-      });
-
-      variantUrls[variant.name] = `${renderUrl}?${params.toString()}`;
+    const original = await store('original', bytes, mime);
+    const variants: Record<string, string> = { original };
+    const sizes = imageType === 'logo' ? LOGO_SIZES : ICON_SIZES;
+    let primary = original, primarySize = bytes.length;
+    for (const [name, [width, height]] of Object.entries(sizes)) {
+      // Vectors are already resolution independent. Do not rasterise them.
+      if (mime === 'image/svg+xml') { variants[name] = original; continue; }
+      const resizedUrl = new URL(transformUrl(original, width, height));
+      // Keep PNG icons compatible with Apple touch icons and install surfaces.
+      if (imageType === 'icon') resizedUrl.searchParams.set('format', 'origin');
+      const response = await fetch(resizedUrl, { headers: { Accept: imageType === 'icon' ? 'image/png' : 'image/webp' }, signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error('Image resizing unavailable. Your previous image is unchanged.');
+      const resized = new Uint8Array(await response.arrayBuffer());
+      const resizedMime = imageMime(resized);
+      variants[name] = await store(name, resized, resizedMime);
+      if (name === 'header' || name === 'pwa-512') {
+        // Never make the primary download larger solely for compression.
+        if (resized.length < bytes.length) { primary = variants[name]; primarySize = resized.length; }
+      }
     }
-
-    console.log(`🎉 Generated ${Object.keys(variantUrls).length} variants`);
-
-    // Update topic branding_config with optimized URLs
-    const { data: topic, error: fetchError } = await supabase
-      .from('topics')
-      .select('branding_config')
-      .eq('id', topicId)
-      .single();
-
-    if (fetchError) {
-      throw new Error(`Failed to fetch topic: ${fetchError.message}`);
-    }
-
-    const existingConfig = topic?.branding_config || {};
-    const updatedConfig = {
-      ...existingConfig,
-      [`${imageType}_url`]: originalUrl,
-      [`${imageType}_variants`]: variantUrls,
-      updated_at: new Date().toISOString(),
-    };
-
-    const { error: updateError } = await supabase
-      .from('topics')
-      .update({ 
-        branding_config: updatedConfig,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', topicId);
-
-    if (updateError) {
-      throw new Error(`Failed to update topic: ${updateError.message}`);
-    }
-
-    return new Response(JSON.stringify({
-      success: true,
-      originalUrl,
-      variants: variantUrls,
-      originalSize,
-      message: `${imageType} optimized with ${variants.length} variants`,
-    }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
-
+    // Re-read to preserve settings changed during processing; do not replace a concurrent upload.
+    const { data: latest, error: latestError } = await service.from('topics').select('branding_config').eq('id', topicId).single();
+    if (latestError) throw latestError;
+    if (latest.branding_config?.[`${imageType}_url`] !== config[`${imageType}_url`]) throw new Error('Image changed during processing. Please try again.');
+    const { error: saveError } = await service.from('topics').update({ branding_config: { ...latest.branding_config, [`${imageType}_url`]: primary, [`${imageType}_variants`]: variants } }).eq('id', topicId);
+    if (saveError) throw saveError;
+    return reply({ success: true, originalUrl: primary, variants, originalSize: bytes.length, optimizedSize: primarySize });
   } catch (error) {
-    console.error('❌ Optimization error:', error);
-    return new Response(JSON.stringify({
-      success: false,
-      error: error instanceof Error ? error.message : String(error),
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error('Branding optimisation failed', error);
+    return reply({ success: false, error: error instanceof Error ? error.message : 'Image could not be uploaded.' }, 400);
   }
 });

@@ -213,7 +213,7 @@ export function FeedLookEditor({ topicId, name, colour, brandingConfig, coverSty
         body: { topicId, imageType: "logo", base64Data, mimeType: file.type, originalFileName: file.name },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Upload failed");
-      queueConfig({ logo_url: data.originalUrl, show_topic_name: false });
+      queueConfig({ logo_url: data.originalUrl, logo_variants: data.variants, show_topic_name: false });
     } catch (e) {
       toast({ title: "Logo not uploaded", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
     } finally {
@@ -245,7 +245,7 @@ export function FeedLookEditor({ topicId, name, colour, brandingConfig, coverSty
         body: { topicId, imageType: "icon", base64Data, mimeType: file.type, originalFileName: file.name },
       });
       if (error || !data?.success) throw new Error(data?.error || error?.message || "Upload failed");
-      queueConfig({ icon_url: data.originalUrl });
+      queueConfig({ icon_url: data.originalUrl, icon_variants: data.variants });
     } catch (e) {
       toast({ title: "App icon not uploaded", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
     } finally {

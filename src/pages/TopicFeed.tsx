@@ -200,13 +200,8 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
     prefetchForFilter
   } = useHybridTopicFeedWithKeywords(slug || '', firstScreen, privatePreview);
 
-  // Stable logo URL with a cache-buster computed once per logo (NOT per render).
-  // Using Date.now() inline in src caused a new URL every render, triggering an
-  // endless image re-fetch loop that stalled the feed on production.
-  const logoSrc = React.useMemo(() => {
-    const url = topic?.branding_config?.logo_url;
-    return url ? `${url}?t=${Date.now()}` : undefined;
-  }, [topic?.branding_config?.logo_url]);
+  // Uploads have unique immutable URLs. Reuse them across visits for CDN/browser caching.
+  const logoSrc = topic?.branding_config?.logo_url;
 
   // OPTIMIZED: Fetch all secondary metadata in parallel via cached React Query
   // Seed the loader's first screen into the query cache once, so settings and events don't wait for their own calls.
@@ -1205,6 +1200,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
                   <div className="w-full max-w-md md:max-w-lg lg:max-w-xl xl:max-w-2xl flex items-center justify-center feed-masthead-slot">
                     <img
                       src={logoSrc}
+                      fetchPriority="high"
                       alt={`${topic.name} logo`}
                       className="feed-masthead"
                     />
