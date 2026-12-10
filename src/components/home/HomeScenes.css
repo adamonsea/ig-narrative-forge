@@ -152,3 +152,10 @@
 .hs .ev-pill svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .hs .ev-tap{position:absolute;left:0;top:0;width:48px;height:48px;border-radius:50%;z-index:6;pointer-events:none;opacity:0;border:2px solid rgba(255,255,255,.75);background:rgba(255,255,255,.14);box-shadow:0 6px 20px rgba(6,4,20,.5)}
 @media(max-width:480px){.hs .wv-art{height:230px}.hs .sv-time{font-size:24px}.hs .ev-btn,.hs .fv-flag,.hs .ev-pill{font-size:15px;padding:9px 12px}.hs .ev .row,.hs .fv .row{gap:16px;padding:24px 18px}}
+/* Publish story: Publish button on the story, a spark per channel, channel names */
+.hs .pv-body{display:flex;gap:18px;align-items:center}
+.hs .pv-ch{display:grid;gap:12px;justify-items:center}
+.hs .pv-ch .tile{width:100%}
+.hs .pv-lab{font:600 15px/1.2 system-ui,sans-serif;color:hsl(var(--scene-soft));text-align:center;opacity:0}
+.hs .pv-dot{fill:hsl(var(--scene-mint));filter:drop-shadow(0 0 6px hsl(var(--scene-mint)))}
+@media(max-width:480px){.hs .pv-lab{font-size:11px}.hs .pv-body .ev-btn{font-size:13px;padding:8px 10px}}

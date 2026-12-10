@@ -44,7 +44,7 @@ const Features = () => {
   const startHref = user ? '/dashboard' : '/auth';
 
   return (
-    <div className="min-h-dvh bg-[hsl(214,50%,9%)] text-white">
+    <div className="min-h-dvh bg-shop-ink text-white">
       <Helmet>
         <title>Features — Run your own niche news channel | Curatr</title>
         <meta

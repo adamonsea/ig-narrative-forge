@@ -191,3 +191,5 @@ Parked: audio briefings (already parked).
 - Archive scene story version: estimate <1 credit, actual: see meter.
 - Archive scene spinning reel (archive of years spins, one plucked into the feed): estimate 1–2 credits, actual: see meter.
 - Homepage story scenes (Sources night, Filter reading line, Written print build, Editor Desk): estimate 1–2 credits, actual: see meter.
+- Features page scenes visual pass to match homepage look: estimate 1 credit, actual: see meter.
+- "From everywhere to everyone" story scene: estimate 1 credit, actual: see meter.

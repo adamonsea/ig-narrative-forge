@@ -266,28 +266,50 @@ const run_editor: Run = (c, b) => {
 };
 export const EditorScene = () => <Scene html={html_editor} label="On the Desk, a finger taps Publish and the story rises into Live now, taps Skip and another leaves, and the last story gets its 2pm release time." run={run_editor} />;
 
-// ---- PublishScene ----
-const html_publish = "<div class=\"col wide\"><div class=\"pack\" data-k=\"pack\" style=\"gap:0\"><svg class=\"links\" data-k=\"links\" aria-hidden=\"true\"></svg><div class=\"card story\" data-k=\"story\"><div class=\"art p-art\"><svg viewBox=\"0 0 240 64\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><path class=\"hill\" d=\"M0 64V40c34-18 72-22 112-8s78 14 128-6v38Z\"/><path class=\"hill2\" d=\"M0 64V54c50-10 100-12 150-2s62 6 90 0v12Z\"/></svg></div><div class=\"p-body\"><div class=\"lines\"><i></i><i></i><i style=\"width:52%\"></i></div></div></div><div class=\"tiles\"><div class=\"tile\" data-k=\"t0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2.5\"/><path class=\"cut\" d=\"M10 18h4\"/></svg></div><div class=\"tile\" data-k=\"t1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path class=\"cut\" d=\"m22 7-10 6L2 7\"/></svg></div><div class=\"tile\" data-k=\"t2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"M3 9h18M9 21V9\"/></svg></div><div class=\"tile\" data-k=\"t3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"m21 15-4.5-4.5L6 21\"/><circle class=\"cut\" cx=\"9\" cy=\"9\" r=\"1.6\"/></svg></div><div class=\"tile\" data-k=\"t4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 2.5l2.3 6.4 6.7 2.3-6.7 2.4L12 20l-2.3-6.4L3 11.2l6.7-2.3Z\"/></svg></div></div></div></div>";
+// ---- PublishScene ("From everywhere to everyone") ----
+// Story: one finished story waits. A finger taps Publish (a person sends it). The button turns mint, then the
+// story travels: a mint spark runs down one line at a time, gathering pace, into each place readers are: the
+// feed, the newsletter, a site widget, social, ChatGPT and Claude. Each lights and names itself as it arrives.
+// Payoff: every channel lit, the story's own sun rises. Then the reflection.
+const html_publish = `<div class="col wide"><div class="pack" data-k="pack" style="gap:0"><svg class="links" data-k="links" aria-hidden="true"></svg><div class="card story" data-k="story"><div class="art p-art"><svg viewBox="0 0 240 64" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle class="sun" data-k="sun" cx="184" cy="26" r="10"/><path class="hill" d="M0 64V40c34-18 72-22 112-8s78 14 128-6v38Z"/><path class="hill2" d="M0 64V54c50-10 100-12 150-2s62 6 90 0v12Z"/></svg></div><div class="p-body pv-body"><div class="lines"><i></i><i></i><i style="width:52%"></i></div><span class="ev-btn" data-k="pub">Publish</span></div></div><div class="tiles"><div class="pv-ch"><div class="tile" data-k="t0"><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path class="cut" d="M10 18h4"/></svg></div><span class="pv-lab" data-k="l0">Feed</span></div><div class="pv-ch"><div class="tile" data-k="t1"><svg class="ic" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path class="cut" d="m22 7-10 6L2 7"/></svg></div><span class="pv-lab" data-k="l1">Newsletter</span></div><div class="pv-ch"><div class="tile" data-k="t2"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path class="cut" d="M3 9h18M9 21V9"/></svg></div><span class="pv-lab" data-k="l2">Widget</span></div><div class="pv-ch"><div class="tile" data-k="t3"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path class="cut" d="m21 15-4.5-4.5L6 21"/><circle class="cut" cx="9" cy="9" r="1.6"/></svg></div><span class="pv-lab" data-k="l3">Social</span></div><div class="pv-ch"><div class="tile" data-k="t4"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2.5l2.3 6.4 6.7 2.3-6.7 2.4L12 20l-2.3-6.4L3 11.2l6.7-2.3Z"/></svg></div><span class="pv-lab" data-k="l4">ChatGPT &amp; Claude</span></div></div><span class="ev-tap" data-k="tap"></span></div></div>`;
 // eslint-disable-next-line
 const run_publish: Run = (c, b) => {
-  const { q, a } = c, pack=q('pack'), story=q('story'), svg=q('links'), tiles=[0,1,2,3,4].map(i=>q('t'+i));
+  const { q, a, then } = c, pack=q('pack'), story=q('story'), svg=q('links'), tap=q('tap'), pub=q('pub'), tiles=[0,1,2,3,4].map(i=>q('t'+i));
   const pr=pack.getBoundingClientRect(), sr=story.getBoundingClientRect();
   const sx=sr.left-pr.left+sr.width/2, sy=sr.bottom-pr.top;
-  svg.setAttribute('width',pr.width);svg.setAttribute('height',pr.height);svg.setAttribute('viewBox',`0 0 ${pr.width} ${pr.height}`);
+  svg.setAttribute('width',String(pr.width));svg.setAttribute('height',String(pr.height));svg.setAttribute('viewBox',`0 0 ${pr.width} ${pr.height}`);
   svg.innerHTML='';
   a(story,[{transform:'translateY(28px) scale(.96)',opacity:0},{transform:'none',opacity:1}],S.glide.ms,b,S.glide.easing);
   c.lines(story,b+300);
-  const T=[1000,1420,1780,2080,2320];
+  tiles.forEach((t,i)=>a(t,[{opacity:0,transform:`translateY(${M.rise}px)`},{opacity:.45,transform:'none'}],400,b+400+i*M.stagger*1000));
+  // 1. a person sends it
+  const br=pub.getBoundingClientRect(), x=br.left-pr.left+br.width/2-24, y=br.top-pr.top+br.height/2-24, T=(s=1,dx=0,dy=0)=>`translate(${x+dx}px,${y+dy}px) scale(${s})`;
+  a(tap,[{opacity:0,transform:T(1.15,30,40)},{opacity:1,transform:T()}],600,1300,EASE_OUT);
+  then(tap,[{transform:T()},{transform:T(.78),offset:.4},{transform:T()}],320,2000);
+  then(pub,[{backgroundColor:'rgba(255,255,255,.06)',color:SOFT},{backgroundColor:MINT,color:'#0B1522'}],200,2100);
+  then(tap,[{opacity:1},{opacity:0}],300,2450);
+  then(story,[{boxShadow:'0 0 0 1px rgba(255,255,255,.12)'},{boxShadow:`0 0 0 2px ${MINT}, 0 0 40px ${MINT.replace(')',' / .3)')}`,offset:.4},{boxShadow:'0 0 0 1px rgba(255,255,255,.12), 0 18px 45px -12px rgba(6,4,20,.6)'}],1200,2200);
+  // 2. it travels, one place at a time, gathering pace
+  const D=[2650,3250,3750,4150,4500], RUN=[560,500,440,380,340];
   tiles.forEach((t,i)=>{
-    const tr=t.getBoundingClientRect(), tx=tr.left-pr.left+tr.width/2, ty=tr.top-pr.top, my=(sy+ty)/2;
-    const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',`M${sx},${sy} C${sx},${my} ${tx},${my} ${tx},${ty}`);p.setAttribute('pathLength','1000');svg.appendChild(p);
-    a(p,[{strokeDasharray:'1000 1000',strokeDashoffset:1000},{strokeDasharray:'1000 1000',strokeDashoffset:0}],260,T[i]);
-    a(t,[{transform:'translateY(-16px)',opacity:0},{transform:'none',opacity:1}],S.dock.ms,T[i]+180,S.dock.easing);
-    c.light(t.querySelector('.ic'),T[i]+300);
+    const tr=t.getBoundingClientRect(), tx=tr.left-pr.left+tr.width/2, ty=tr.top-pr.top, my=(sy+ty)/2, d=`M${sx},${sy} C${sx},${my} ${tx},${my} ${tx},${ty}`;
+    const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('pathLength','1000');svg.appendChild(p);
+    a(p,[{strokeDasharray:'1000 1000',strokeDashoffset:1000},{strokeDasharray:'1000 1000',strokeDashoffset:0}],RUN[i],D[i],EASE_IO);
+    const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');dot.setAttribute('r','5');dot.setAttribute('class','pv-dot');svg.appendChild(dot);
+    (dot.style as any).offsetPath=`path("${d}")`;
+    a(dot,[{offsetDistance:'0%',opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.9},{offsetDistance:'100%',opacity:0}],RUN[i],D[i],EASE_IO);
+    const land=D[i]+RUN[i]-60;
+    then(t,[{opacity:.45,transform:'none'},{opacity:1,transform:'translateY(-8px)',offset:.4},{opacity:1,transform:'none'}],S.dock.ms,land,S.dock.easing);
+    c.light(t.querySelector('.ic'),land);
+    a(q('l'+i),[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],260,land+80);
   });
-  c.ring(pack,T[4]+S.dock.ms*.6+M.hold*1000);
+  // 3. payoff: everywhere lit, the story's sun rises
+  const end=4500+340+200;
+  a(q('sun'),[{transform:'translateY(30px)',opacity:0},{transform:'none',opacity:1}],700,end,EASE_OUT);
+  tiles.forEach((t,i)=>a(t.querySelector('.ic'),[{fill:ICON,stroke:ICON},{fill:MINT,stroke:MINT}],300,end+200+i*60));
+  c.ring(pack,end+700+M.hold*1000);
 };
-export const PublishScene = () => <Scene html={html_publish} label="One story goes out to a feed, a newsletter, a site widget, social carousels, and ChatGPT and Claude." run={run_publish} />;
+export const PublishScene = () => <Scene html={html_publish} label="An editor taps Publish and the story travels, one line at a time, to the feed, a newsletter, a site widget, social, and ChatGPT and Claude, each lighting up as it arrives." run={run_publish} />;
 
 // ---- IllustratedScene ----
 const html_illus = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"strip\"><div class=\"art pic\" data-k=\"i0\"><svg viewBox=\"0 0 60 80\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><path class=\"hill\" data-w1 d=\"M0 50c10-6 20-6 30 0s20 6 30 0V80H0Z\"/><path class=\"hill2\" data-w2 d=\"M0 62c10-5 20-5 30 0s20 5 30 0V80H0Z\"/></svg></div><div class=\"art pic\" data-k=\"i1\"><svg viewBox=\"0 0 60 80\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><rect class=\"hill\" data-b x=\"5\" y=\"38\" width=\"12\" height=\"42\"/><rect class=\"hill2\" data-b x=\"19\" y=\"24\" width=\"14\" height=\"56\"/><rect class=\"hill\" data-b x=\"35\" y=\"44\" width=\"10\" height=\"36\"/><rect class=\"hill2\" data-b x=\"47\" y=\"32\" width=\"9\" height=\"48\"/></svg></div><div class=\"art pic\" data-k=\"i2\"><svg viewBox=\"0 0 60 80\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><circle class=\"sun\" data-sun cx=\"42\" cy=\"26\" r=\"8\"/><path class=\"hill\" data-h1 d=\"M0 80V52c10-8 22-10 34-4s18 6 26 0v32Z\"/><path class=\"hill2\" data-h2 d=\"M0 80V66c14-6 28-6 42-1s12 3 18 0v15Z\"/></svg></div></div></div></div>";

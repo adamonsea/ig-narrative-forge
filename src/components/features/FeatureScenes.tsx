@@ -72,14 +72,14 @@ export const TOPIC = {
 
 /* ================================================================= tokens */
 
-const INK = 'hsl(214,50%,9%)';
-const BOARD = 'hsl(214,50%,11%)';
-const CARD = 'hsl(214,50%,15%)';
-const CARD_HI = 'hsl(214,50%,19%)';
+const INK = 'hsl(var(--scene-deep))';
+const BOARD = 'hsl(var(--scene-panel))';
+const CARD = 'hsl(var(--scene-card))';
+const CARD_HI = 'hsl(var(--scene-fill))';
 const LINE = 'rgba(255,255,255,0.12)';
 const MINT = 'hsl(155,100%,67%)';
-const VIOLET = 'hsl(270,100%,68%)';
-const ROSE = 'hsl(352,90%,68%)';
+const VIOLET = 'hsl(var(--scene-soft))'; // secondary marks: soft purple, so mint stays the one accent
+const ROSE = 'hsl(var(--scene-soft))'; // 'not this one' reads quiet, as on the homepage scenes
 const TEXT = '#FFFFFF';
 const MUTED = 'rgba(255,255,255,0.55)';
 const FAINT = 'rgba(255,255,255,0.14)';
@@ -93,14 +93,14 @@ const H = 360;
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 const card = (accent?: string): CSSProperties => ({
-  background: CARD,
+  background: 'linear-gradient(160deg, hsl(var(--scene-card) / .92) 0%, hsl(var(--scene-panel) / .74) 100%)',
   border: `1px solid ${accent ? accent : LINE}`,
   borderRadius: 14,
-  boxShadow: accent ? `0 0 0 1px ${accent}33, 0 0 28px ${accent}33, 0 12px 30px rgba(0,0,0,.35)` : '0 12px 30px rgba(0,0,0,.35)',
+  boxShadow: accent ? `0 0 0 1px ${accent}33, 0 0 28px ${accent}33, 0 12px 30px rgba(0,0,0,.35)` : '0 18px 45px -12px rgba(6,4,20,.6), inset 0 1px 0 rgba(255,255,255,.07)',
   transition: 'border-color .4s, box-shadow .4s',
 });
 
-const label: CSSProperties = { fontSize: 12.5, fontWeight: 600, letterSpacing: '.12em', color: MUTED, textTransform: 'uppercase' };
+const label: CSSProperties = { fontSize: 14, fontWeight: 600, color: MUTED }; // sentence case, as on the homepage scenes
 
 /* ============================================================== utilities */
 
@@ -161,10 +161,9 @@ const SceneBoard = ({ label: aria, render }: { label: string; render: (active: b
         position: 'relative',
         width: '100%',
         aspectRatio: `${W} / ${H}`,
-        borderRadius: 24,
         overflow: 'hidden',
-        background: `radial-gradient(120% 90% at 0% 0%, hsla(155,100%,67%,.10), transparent 55%), radial-gradient(120% 90% at 100% 100%, hsla(270,100%,68%,.12), transparent 55%), ${BOARD}`,
-        border: `1px solid ${LINE}`,
+        // No box: the scene sits on the page with a soft brand-purple glow behind, as on the homepage.
+        background: 'radial-gradient(closest-side, hsl(var(--shop-violet) / .2), transparent), radial-gradient(40% 40% at 20% 15%, hsl(var(--scene-mint) / .06), transparent)',
       }}
     >
       <div
@@ -269,7 +268,7 @@ const Cross = ({ size = 26 }: { size?: number | undefined }) => (
 
 type Pal = { bg: string; c: [string, string, string] };
 const PALS: Pal[] = [
-  { bg: 'hsl(214,45%,20%)', c: [MINT, VIOLET, '#EAF2FF'] },
+  { bg: 'hsl(var(--scene-fill))', c: [MINT, VIOLET, '#EAF2FF'] },
   { bg: 'hsl(200,40%,18%)', c: ['#FFB547', '#3DD9C1', '#F5EFE6'] },
   { bg: 'hsl(230,35%,20%)', c: ['#FF7A8A', '#7AA8FF', '#F5EFE6'] },
 ];
@@ -336,7 +335,7 @@ const Art = ({ seed = 'a', pal = 0, uid, layer }: { seed?: 'a' | 'b' | 'c'; pal?
 /** Satirical cartoon: clean white line drawing, one accent. */
 const Cartoon = () => (
   <svg viewBox="0 0 300 200" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style={{ display: 'block' }}>
-    <rect width="300" height="200" fill="hsl(214,45%,16%)" />
+    <rect width="300" height="200" fill="hsl(var(--scene-card))" />
     <g fill="none" stroke="#FFFFFF" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
       {/* chart frame with a gap where the line breaks out */}
       <path d="M60 40 V170 H250 V40 H196 M170 40 H60" />
@@ -363,7 +362,7 @@ type SceneProps = { active: boolean; still: boolean };
 /* 01 — Gather -------------------------------------------------------------- */
 
 const GATHER_STEPS = [850, 850, 850, 850, 850, 2200];
-const SRC_DOTS = [MINT, VIOLET, '#7AA8FF', '#FFB547'];
+const SRC_DOTS = [MINT, 'hsl(var(--scene-soft))', 'hsl(var(--scene-icon))', 'hsl(var(--scene-line))'];
 
 const GatherScene = ({ active, still }: SceneProps) => {
   const step = useSceneClock(GATHER_STEPS, active, still ? 4 : null);
@@ -525,8 +524,8 @@ const FilterScene = ({ active, still }: SceneProps) => {
 const BRIEF_STEPS = [1300, 1300, 700, 1600, 1600, 2400];
 
 const Phone = ({ x, y, w, h, children }: { x: number; y: number; w: number; h: number; children: ReactNode }) => (
-  <Abs x={x} y={y} w={w} h={h} style={{ background: 'hsl(214,40%,5%)', border: `1px solid rgba(255,255,255,.18)`, borderRadius: 28, padding: 8, boxShadow: '0 20px 40px rgba(0,0,0,.45)' }}>
-    <div style={{ position: 'relative', width: '100%', height: '100%', background: 'hsl(214,50%,10%)', borderRadius: 21, overflow: 'hidden' }}>{children}</div>
+  <Abs x={x} y={y} w={w} h={h} style={{ background: 'hsl(var(--scene-deep))', border: `1px solid rgba(255,255,255,.18)`, borderRadius: 28, padding: 8, boxShadow: '0 20px 40px rgba(0,0,0,.45)' }}>
+    <div style={{ position: 'relative', width: '100%', height: '100%', background: 'hsl(var(--scene-panel))', borderRadius: 21, overflow: 'hidden' }}>{children}</div>
   </Abs>
 );
 
@@ -610,7 +609,7 @@ const IllustrateScene = ({ active, still }: SceneProps) => {
   return (
     <>
       <Abs x={20} y={22} w={292} h={316} style={{ ...card(), padding: 10 }}>
-        <div style={{ position: 'relative', width: ART_W, height: 206, borderRadius: 10, overflow: 'hidden', background: 'hsl(214,45%,14%)' }}>
+        <div style={{ position: 'relative', width: ART_W, height: 206, borderRadius: 10, overflow: 'hidden', background: 'hsl(var(--scene-card))' }}>
           {[0, 1, 2].map((l) => (
             <motion.div
               key={l}
@@ -902,7 +901,7 @@ const ReadersScene = ({ active, still }: SceneProps) => {
           <Art seed="a" uid="reads" />
         </div>
         <div>
-          <div style={{ ...label, fontSize: 11, color: MINT, letterSpacing: '.08em' }}>Top headline stopper</div>
+          <div style={{ ...label, fontSize: 11, color: MINT }}>Top headline stopper</div>
           <div style={{ fontFamily: SERIF, fontSize: 19, lineHeight: 1.05, marginTop: 5 }}>{TOPIC.stopper}</div>
         </div>
       </Abs>
