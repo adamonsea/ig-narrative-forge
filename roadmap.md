@@ -181,3 +181,4 @@ Parked: audio briefings (already parked).
 - Real address-lookup failures: about 1 an hour, platform side; next run picks up.
 
 - Stripe: own Curatr test account (Lindon East LLP) reconnected; Pro monthly/annual and 500-credit top-up recreated in test mode (10 Dec). Estimate 2–4, actual see meter.
+- Stripe test prices switched to GBP: Pro £15/month, £150/year, top-up £8 (10 Dec). Estimate 1–2, actual see meter.

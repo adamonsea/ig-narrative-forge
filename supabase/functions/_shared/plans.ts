@@ -14,20 +14,21 @@ export interface PlanDef {
 export const MONTHLY_PRO_CREDITS = 1000;
 export const WELCOME_CREDITS = 20;
 export const TOP_UP_CREDITS = 500;
-export const TOP_UP_PRICE_ID = 'price_1Ul7uCGqUvaIABmcaAYD4dhS';
+export const TOP_UP_PRICE_ID = 'price_1Ul80rGqUvaIABmcctdWx1X9';
 
 export const PLANS: Record<string, PlanDef> = {
   pro: {
     id: 'pro',
     name: 'Pro',
-    priceId: 'price_1Ul7uBGqUvaIABmcnAl3Gu3a',
-    annualPriceId: 'price_1Ul7uCGqUvaIABmcjfX00CI8',
+    priceId: 'price_1Ul80qGqUvaIABmcwSZ9jUY8',
+    annualPriceId: 'price_1Ul80rGqUvaIABmcMEBbBRRr',
     amountCents: 1900,
     annualAmountCents: 19000,
   },
 };
 
 const LEGACY_PRICE_IDS = new Set([
+  'price_1Ul7uBGqUvaIABmcnAl3Gu3a', 'price_1Ul7uCGqUvaIABmcjfX00CI8',
   'price_1UHoOnEc632ZWfk7msX20fz0', 'price_1UHoOoEc632ZWfk7vV1WVN1N',
   'price_1UH7pXEc632ZWfk7z5SnTP5x', 'price_1UH84FEc632ZWfk72zabxFct',
   'price_1UH7pYEc632ZWfk7ecaG8aAW', 'price_1UH84GEc632ZWfk7wUXmu09C',
