@@ -25,7 +25,7 @@ const EXTRAS = ['Play Mode', 'Quiz cards', 'Sentiment tracking'];
 
 const EVERYTHING = [
   { group: 'Your channel', items: ['Your own branded feed and address', 'Logo, icon and colours per feed', 'Daily and weekly roundups, plus archive', 'Widgets for any website'] },
-  { group: 'Sources', items: ['RSS, sitemaps or plain web pages', 'Health checks and alerts', 'Duplicates caught automatically', 'Add your own stories'] },
+  { group: 'Sources', items: ['RSS, sitemaps or plain web pages', 'Health checks and alerts', 'Duplicates caught automatically', 'NEW: Add your own stories'] },
   { group: 'Insight', items: ['Reads and top headline stopper', 'Drop-off across slides', 'Email opens and clicks', 'Widget views by website'] },
   { group: 'Trust', items: ['Every story credited and linked', 'Extra care on sensitive stories', 'GDPR-safe subscriber handling'] },
 ];
