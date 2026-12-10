@@ -143,12 +143,12 @@ export const FeedIdeaGenerator = ({ ideas = DEFAULT_PLACEHOLDER_IDEAS }: FeedIde
             onChange={(e) => setInput(e.target.value)}
             placeholder={placeholder}
             aria-label="Your niche or topic"
-            className="h-14 w-full min-w-0 flex-1 rounded-2xl border border-white/20 bg-white/10 px-5 text-center text-lg text-white shadow-[0_0_30px_-8px_rgba(173,92,255,0.5)] placeholder:text-white/70 focus-visible:border-[hsl(155,100%,67%)]/60 focus-visible:ring-0 focus-visible:ring-offset-0 sm:rounded-full sm:border-none sm:bg-transparent sm:px-6 sm:text-left sm:font-light sm:shadow-none md:text-xl"
+            className="h-14 w-full min-w-0 flex-1 rounded-full border border-white/20 bg-white/10 px-5 text-center text-lg text-white shadow-[0_0_30px_-8px_rgba(173,92,255,0.5)] placeholder:text-white/70 focus-visible:border-[hsl(155,100%,67%)]/60 focus-visible:ring-0 focus-visible:ring-offset-0 sm:border-none sm:bg-transparent sm:px-6 sm:text-left sm:font-light sm:shadow-none md:text-xl"
           />
           <Button
             type="submit"
             disabled={loading || input.trim().length < 2}
-            className="h-14 w-full shrink-0 rounded-2xl bg-[hsl(155,100%,67%)] px-8 text-lg font-bold text-[hsl(214,50%,9%)] shadow-lg transition-all hover:bg-[hsl(155,100%,60%)] hover:shadow-[0_0_28px_rgba(87,255,185,0.3)] active:scale-95 disabled:opacity-100 sm:w-auto sm:rounded-full sm:disabled:opacity-60"
+            className="h-14 w-full shrink-0 rounded-full bg-[hsl(155,100%,67%)] px-8 text-lg font-bold text-[hsl(214,50%,9%)] shadow-lg transition-all hover:bg-[hsl(155,100%,60%)] hover:shadow-[0_0_28px_rgba(87,255,185,0.3)] active:scale-95 disabled:opacity-100 sm:w-auto sm:disabled:opacity-60"
           >
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {loading ? 'Thinking…' : 'Show me feed ideas'}
