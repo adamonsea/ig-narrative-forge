@@ -354,7 +354,7 @@ const Index = () => {
               center
               lead="And always made to be"
               emphasis="read."
-              line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add interaction."}
+              line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add deeper engagement."}
             />
             <div className="mx-auto mt-14 grid w-full max-w-7xl items-start gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
               {[
