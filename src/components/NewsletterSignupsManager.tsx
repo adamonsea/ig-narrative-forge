@@ -1,3 +1,4 @@
+import { csvCell } from '@/lib/csvCell';
 import { SettingLoadError } from '@/components/settings/SettingRow';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -163,15 +164,15 @@ export const NewsletterSignupsManager = ({ topicId }: NewsletterSignupsManagerPr
         headers.join(','),
         ...emailSubscribers.map(sub => {
           return [
-            `"${sub.first_name || ''}"`,
-            `"${sub.email}"`,
-            `"${sub.notification_type}"`,
-            `"${sub.topic.name}"`,
-            `"${sub.signup_source}"`,
-            `"${sub.source_domain || ''}"`,
-            `"${sub.is_verified ? 'Yes' : 'No'}"`,
-            `"${format(new Date(sub.created_at), 'yyyy-MM-dd HH:mm:ss')}"`
-          ].join(',');
+            sub.first_name || '',
+            sub.email,
+            sub.notification_type,
+            sub.topic.name,
+            sub.signup_source,
+            sub.source_domain || '',
+            sub.is_verified ? 'Yes' : 'No',
+            format(new Date(sub.created_at), 'yyyy-MM-dd HH:mm:ss'),
+          ].map(csvCell).join(',');
         })
       ].join('\n');
 

@@ -11,6 +11,7 @@ import {
   FOLLOWUP_SUBJECT,
 } from '../_shared/waitlist-followup-email.ts'
 import { WAITLIST_FROM, WAITLIST_HEADERS, WAITLIST_REPLY_TO } from '../_shared/waitlist-email.ts'
+import { maskEmail } from '../_shared/maskEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -157,7 +158,7 @@ Deno.serve(async (req) => {
       })
 
       if (sendError) {
-        console.error('Follow-up send error:', row.email, sendError)
+        console.error('Follow-up send error:', maskEmail(row.email), sendError)
         await supabase
           .from('waitlist')
           .update({ follow_up_error: String(sendError.message ?? sendError) })

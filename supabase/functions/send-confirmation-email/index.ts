@@ -6,6 +6,7 @@ import { Resend } from 'npm:resend@4.0.0';
 import { renderAsync } from 'npm:@react-email/components@0.0.22';
 import { ConfirmationEmail } from './_templates/confirmation.tsx';
 import { SITE_URL, senderFor } from "../_shared/brandConfig.ts";
+import { isSystemCaller } from "../_shared/auth.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -35,6 +36,11 @@ serve(async (req) => {
   
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
+  // Internal only: the signup function calls this with the service key after it has stored the signup.
+  if (!(await isSystemCaller(req, supabase))) {
+    return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  }
+
   try {
     const { 
       signupId, 
@@ -46,7 +52,7 @@ serve(async (req) => {
       notificationType 
     }: SendConfirmationRequest = await req.json();
 
-    console.log(`📧 Sending confirmation email to ${email} for ${topicName}`);
+    console.log(`📧 Sending confirmation email for ${topicName}`);
 
     if (!resendApiKey) {
       console.warn('⚠️ RESEND_API_KEY not configured');
@@ -97,7 +103,7 @@ serve(async (req) => {
       .update({ verification_sent_at: new Date().toISOString() })
       .eq('verification_token', verificationToken);
 
-    console.log(`✅ Confirmation email sent to ${email}`);
+    console.log(`✅ Confirmation email sent for ${topicName}`);
 
     // Log the operation
     await supabase
@@ -126,7 +132,7 @@ serve(async (req) => {
     
     return new Response(JSON.stringify({
       success: false,
-      error: error instanceof Error ? error.message : String(error)
+      error: 'Could not send confirmation email'
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

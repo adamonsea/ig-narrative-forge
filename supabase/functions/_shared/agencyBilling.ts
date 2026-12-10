@@ -1,3 +1,4 @@
+import { safeReturnOrigin } from './returnOrigin.ts';
 // Agency billing module (agency accounts): per-feed subscription, credit packs, reconciliation with
 // Stripe (polling, no webhook, like Pro), included credits per paid period, refunds, once-only alert
 // emails. Entry point: handleAgencyBilling(req, body), dispatched from create-checkout (buy/subscribe/
@@ -145,7 +146,7 @@ export async function handleAgencyBilling(req: Request, body: Record<string, unk
 
     const stripe = stripeClient();
     if (!stripe) return json({ error: 'Card payments are not switched on yet.' }, 503);
-    const origin = String(body.returnUrl || req.headers.get('origin') || SITE_URL);
+    const origin = safeReturnOrigin(body.returnUrl || req.headers.get('origin'), SITE_URL);
     const currency = agency.currency as AgencyCurrency;
 
     if (action === 'agency_reconcile') return json(await reconcileAgency(stripe, service, agency));

@@ -1,3 +1,4 @@
+import { safeReturnOrigin } from '../_shared/returnOrigin.ts';
 // Opens the Stripe billing portal so a subscriber can manage or cancel their plan.
 import Stripe from 'https://esm.sh/stripe@14.21.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -38,12 +39,14 @@ Deno.serve(async (req) => {
 
     let customerId = row?.stripe_customer_id as string | undefined;
     if (!customerId) {
-      const found = await stripe.customers.list({ email: user.email, limit: 1 });
-      customerId = found.data[0]?.id;
+      // Email lookups only count when Stripe records this exact account on the customer,
+      // so an unconfirmed address can never open someone else's billing.
+      const found = await stripe.customers.list({ email: user.email, limit: 10 });
+      customerId = found.data.find((c: any) => c.metadata?.user_id === user.id || c.metadata?.supabase_user_id === user.id)?.id;
     }
     if (!customerId) return json({ error: 'No billing account found yet.' }, 400);
 
-    const origin = req.headers.get('origin') || 'https://curatr.pro';
+    const origin = safeReturnOrigin(req.headers.get('origin'));
     const portal = await stripe.billingPortal.sessions.create({
       customer: customerId,
       return_url: `${origin}/dashboard`,

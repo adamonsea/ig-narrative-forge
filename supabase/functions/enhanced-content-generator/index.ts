@@ -156,8 +156,8 @@ serve(async (req) => {
 
   const supabase = createClient(supabaseUrl, supabaseKey);
 
-  // Auto-recover stuck stories (passive self-healing)
-  try {
+  // Auto-recover stuck stories (passive self-healing). Touches every feed, so only for system callers.
+  if (await isSystemCaller(req, supabase)) try {
     const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { data: stuckStories } = await supabase
       .from('stories')

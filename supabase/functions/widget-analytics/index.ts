@@ -88,13 +88,26 @@ serve(async (req) => {
       }
     }
 
+    // A story id is kept only when it is a published story of this feed.
+    let safeStoryId: string | null = null;
+    if (storyId && typeof storyId === 'string' && /^[0-9a-f-]{36}$/i.test(storyId)) {
+      const { data: owned } = await supabase
+        .from('stories')
+        .select('id, topic_articles!inner(topic_id)')
+        .eq('id', storyId)
+        .eq('is_published', true)
+        .eq('topic_articles.topic_id', topic.id)
+        .maybeSingle();
+      safeStoryId = owned?.id ?? null;
+    }
+
     // Insert analytics event
     const { error: insertError } = await supabase
       .from('widget_analytics')
       .insert({
         topic_id: topic.id,
         event_type: eventType,
-        story_id: storyId || null,
+        story_id: safeStoryId,
         visitor_hash: visitorHash || null,
         referrer_url: referrerUrl || null,
       });

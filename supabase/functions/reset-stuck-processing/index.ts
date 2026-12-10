@@ -40,7 +40,7 @@ serve(async (req) => {
     console.log(`🔄 Reset action: ${action}`, { jobId, storyId });
 
     // Targeted resets need the feed's owner; listing everyone's stuck items is admin/system only;
-    // the general stuck-job clean-up only needs a signed-in user (it never reveals or edits content).
+    // untargeted resets and clean-ups are admin/system only.
     if (!isServiceRole(req)) {
       if (storyId) {
         const _deny = await requireTopicManager(req, supabase, await topicIdForStory(supabase, storyId), corsHeaders); if (_deny) return _deny;
@@ -50,7 +50,10 @@ serve(async (req) => {
         const _deny = await requireTopicManager(req, supabase, _ta?.topic_id, corsHeaders); if (_deny) return _deny;
       } else if (action === 'get_stuck_items') {
         const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny;
-      } else if (!(await getUser(req))) return unauthorized(corsHeaders);
+      } else {
+        // Untargeted resets and clean-ups touch every feed: system or admin only.
+        const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny;
+      }
     }
 
     let result: { success: boolean; message: string; data: any } = { success: false, message: '', data: null };

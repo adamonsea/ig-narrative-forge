@@ -21,7 +21,9 @@ function safeUrl(raw: string | null | undefined): URL | null {
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
     const h = u.hostname.toLowerCase();
     if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || h.startsWith("[") ||
-      /^(127|10|0)\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h)) return null;
+      /^(127|10|0)\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h) || /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(h) || /^(22[4-9]|2[3-5]\d)\./.test(h) || /^\d+$/.test(h) || h === "metadata") return null;
+    if (u.port && u.port !== "80" && u.port !== "443") return null;
     return u;
   } catch { return null; }
 }
@@ -89,7 +91,18 @@ export const Route = createFileRoute("/api/picture-source")({
         const url = safeUrl(source);
         if (!url) return fail(404, "No picture");
         try {
-          const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "image/jpeg,image/png,image/webp,image/*" }, redirect: "follow", signal: AbortSignal.timeout(15_000) });
+          // Follow up to 3 redirects by hand, re-checking every hop so none can reach an internal host.
+          let current: URL | null = url;
+          let res: Response | null = null;
+          for (let hop = 0; hop <= 3 && current; hop++) {
+            res = await fetch(current, { headers: { "User-Agent": UA, Accept: "image/jpeg,image/png,image/webp,image/*" }, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+            if (res.status < 300 || res.status >= 400) break;
+            const loc = res.headers.get("location");
+            await res.body?.cancel();
+            current = loc ? safeUrl(new URL(loc, current).toString()) : null;
+            res = null;
+          }
+          if (!res) return fail(502, "Picture unavailable");
           const type = (res.headers.get("content-type") || "").split(";")[0]!.trim();
           if (!res.ok || !type.startsWith("image/") || Number(res.headers.get("content-length") || 0) > MAX_BYTES) {
             await res.body?.cancel();

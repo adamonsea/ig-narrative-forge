@@ -81,8 +81,11 @@ Deno.serve(async (req) => {
     // Fetch the actual story details
     const { data: stories, error: storiesError } = await supabase
       .from('stories')
-      .select('id, title, slug, created_at')
-      .in('id', topStoryIds);
+      .select('id, title, slug, created_at, topic_articles!inner(topic_id)')
+      .in('id', topStoryIds)
+      // Only this feed's own published stories can appear on its card.
+      .eq('topic_articles.topic_id', topicId)
+      .eq('is_published', true);
 
     if (storiesError || !stories) {
       throw new Error(`Failed to fetch stories: ${storiesError?.message}`);

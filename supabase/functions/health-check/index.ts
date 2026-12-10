@@ -1,3 +1,4 @@
+import { requireSystemOrAdmin } from '../_shared/auth.ts';
 // access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
@@ -29,6 +30,11 @@ interface HealthResult {
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // Detailed metrics are for system callers and admins; anyone else gets a bare liveness reply.
+  if (await requireSystemOrAdmin(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders)) {
+    return new Response(JSON.stringify({ status: 'ok' }), { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
   }
 
   const startTime = Date.now();

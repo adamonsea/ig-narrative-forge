@@ -1,3 +1,4 @@
+import { requireSystemOrAdmin } from '../_shared/auth.ts';
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -79,6 +80,9 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+
+  // System job: scheduled callers (vault job secret / service key) or admins only.
+  { const _deny = await requireSystemOrAdmin(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders); if (_deny) return _deny; }
 
   try {
     // Initialize Supabase client with service role key

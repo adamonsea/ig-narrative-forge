@@ -11,6 +11,7 @@ import {
   WAITLIST_REPLY_TO,
   WAITLIST_SUBJECT,
 } from '../_shared/waitlist-email.ts'
+import { maskEmail } from '../_shared/maskEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -120,7 +121,7 @@ Deno.serve(async (req) => {
 
     const { email, plan } = await req.json()
 
-    console.log('Waitlist signup attempt:', { email, plan })
+    console.log('Waitlist signup attempt:', { email: maskEmail(email), plan })
 
     if (!email) {
       return new Response(
@@ -195,7 +196,7 @@ Deno.serve(async (req) => {
       )
     }
 
-    console.log('Waitlist signup successful:', data)
+    console.log('Waitlist signup successful:', { id: (data as any)?.id })
 
     await sendWaitlistEmail(
       supabase,

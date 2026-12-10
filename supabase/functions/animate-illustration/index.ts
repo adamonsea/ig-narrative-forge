@@ -116,6 +116,17 @@ serve(async (req) => {
       );
     }
 
+    // The picture to animate must be one of ours (project storage), never an outside address.
+    try {
+      const imgHost = new URL(staticImageUrl).host;
+      if (imgHost !== new URL(Deno.env.get('SUPABASE_URL')!).host) throw new Error('outside');
+    } catch {
+      return new Response(
+        JSON.stringify({ error: 'Picture must be a stored story picture' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     // Validate quality tier
     const qualityConfig = QUALITY_CONFIGS[quality as AnimationQuality];
     if (!qualityConfig) {

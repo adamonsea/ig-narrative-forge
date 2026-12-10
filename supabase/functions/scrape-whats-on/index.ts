@@ -44,6 +44,7 @@ import { z } from 'npm:zod@3';
 import { getUser, userOwnsTopic, isServiceRole } from '../_shared/auth.ts';
 import { addDays, londonToday } from './extract.ts';
 import { isPublicHttpUrl } from './read.ts';
+import { isPublicHttpUrl as resolvesPublic } from '../_shared/safeUrl.ts';
 import { listingUrlOk, suggestionDateOk, suggestionStatus, SUGGEST_PER_FEED_PER_DAY, SUGGEST_PER_READER_PER_DAY } from './suggestion.ts';
 import { detectKind, isEventSourceKind, readerFor, type EventReader, type ReaderEvent, type ReaderResult } from './readers/index.ts';
 import { buildPlaceProfile, hasLocalEvidence, judgeEvents, type PlaceProfile, type Verdict } from './locality.ts';
@@ -85,7 +86,8 @@ interface Source { id: string; topic_id: string; url: string; name: string; kind
 // ---------- reading ----------
 
 async function readSafely(reader: EventReader, url: string, fallbackName: string): Promise<ReaderResult> {
-  if (!isPublicHttpUrl(url)) return { events: [], method: null, name: fallbackName, error: 'That address can’t be read.' };
+  // Syntax check, then a DNS check that every resolved address is public (owner-entered and stored links alike).
+  if (!isPublicHttpUrl(url) || !(await resolvesPublic(url))) return { events: [], method: null, name: fallbackName, error: 'That address can’t be read.' };
   try {
     return await reader.read(url);
   } catch (e) {

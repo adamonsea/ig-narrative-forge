@@ -35,21 +35,6 @@ serve(async (req) => {
   }
 
   // Authorize: service_role (cron/internal) or authenticated user (dashboard)
-  const authHeader = req.headers.get('Authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  let jwtRole: string | null = null;
-  try {
-    const payload = token ? JSON.parse(atob(token.split('.')[1])) : null;
-    jwtRole = payload?.role;
-  } catch {}
-  // Internal calls (queue-processor) send the service key itself, which may not be a JWT.
-  if (token && token === Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) jwtRole = 'service_role';
-  if (jwtRole !== 'service_role' && jwtRole !== 'authenticated') {
-    return new Response(
-      JSON.stringify({ error: 'Unauthorized' }),
-      { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
-  }
 
   const startTime = Date.now();
   const logs: string[] = [];
@@ -81,8 +66,15 @@ serve(async (req) => {
     }
 
     // Scheduled runs send no feed; a request naming a feed (or forcing publish) must come from its owner.
-    if ((targetTopicId || emergencyPublishAll) && !isServiceRole(req)) {
-      const _deny = await requireTopicManager(req, supabase, targetTopicId, corsHeaders); if (_deny) return _deny;
+    // Untargeted whole-system runs: system or admin only. Emergency publish needs a named feed.
+    if (emergencyPublishAll && !targetTopicId) {
+      return new Response(JSON.stringify({ error: 'topic_id required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    {
+      const _deny = targetTopicId
+        ? await requireTopicManager(req, supabase, targetTopicId, corsHeaders)
+        : await requireSystemOrAdmin(req, supabase, corsHeaders);
+      if (_deny) return _deny;
     }
     log('🕐 Drip Feed Scheduler starting...');
 

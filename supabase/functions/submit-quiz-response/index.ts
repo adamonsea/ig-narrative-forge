@@ -1,6 +1,7 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { getUser } from "../_shared/auth.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -17,7 +18,9 @@ serve(async (req) => {
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    const { questionId, selectedOption, visitorId, userId, responseTimeMs } = await req.json();
+    const { questionId, selectedOption, visitorId, responseTimeMs } = await req.json();
+    // The account is taken from the verified sign-in, never from the request body.
+    const userId = (await getUser(req))?.id ?? null;
 
     if (!questionId || !selectedOption || !visitorId) {
       return new Response(JSON.stringify({ 
@@ -29,7 +32,14 @@ serve(async (req) => {
       });
     }
 
-    console.log('Processing quiz response', { questionId, selectedOption, visitorId });
+    const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (typeof questionId !== 'string' || !UUID.test(questionId)
+      || !['A', 'B', 'C', 'D'].includes(selectedOption)
+      || typeof visitorId !== 'string' || visitorId.length < 16 || visitorId.length > 128) {
+      return new Response(JSON.stringify({ success: false, error: 'Invalid request' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     // OPTIMIZATION: Run both queries in parallel - they're independent reads
     const [questionResult, existingResult] = await Promise.all([
@@ -38,7 +48,9 @@ serve(async (req) => {
         .from('quiz_questions')
         .select('*')
         .eq('id', questionId)
-        .single(),
+        .eq('is_published', true)
+        .or(`valid_until.is.null,valid_until.gt.${new Date().toISOString()}`)
+        .maybeSingle(),
       // Query 2: Check if user already responded to this question
       supabase
         .from('quiz_responses')
@@ -171,7 +183,7 @@ serve(async (req) => {
     console.error('Submit quiz response error:', error);
     return new Response(JSON.stringify({ 
       success: false, 
-      error: error instanceof Error ? error.message : 'Unknown error' 
+      error: 'Could not record your answer' 
     }), {
       status: 500,
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

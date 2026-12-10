@@ -1,3 +1,4 @@
+import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { isServiceRole, getUser, unauthorized, requireTopicManager } from '../_shared/auth.ts';
@@ -456,6 +457,10 @@ serve(async (req) => {
 
   try {
     const { url, sourceType, topicType, region, topicId, existingCanonicalDomain, resilience }: ValidationRequest = await req.json();
+    // Server-side fetches only reach public web addresses.
+    if (url && !(await isPublicHttpUrl(/^https?:\/\//i.test(String(url)) ? String(url) : `https://${url}`))) return new Response(JSON.stringify({ error: 'That address is not allowed' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+
     if (!isServiceRole(req)) {
       const user = await getUser(req);
       if (!user) return unauthorized(corsHeaders);

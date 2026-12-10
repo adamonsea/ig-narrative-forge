@@ -1,3 +1,4 @@
+import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
@@ -115,7 +116,11 @@ serve(async (req) => {
 
   try {
     const { url, sourceId, topicId, options } = await req.json() as FirecrawlRequest;
+
 { const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { topicId, sourceIds: [sourceId] }); if (_deny) return _deny; }
+
+    // Server-side fetches only reach public web addresses.
+    if (url && !(await isPublicHttpUrl(String(url)))) return new Response(JSON.stringify({ error: 'That address is not allowed' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     if (!url) {
       return new Response(

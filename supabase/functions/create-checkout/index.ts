@@ -1,3 +1,4 @@
+import { safeReturnOrigin } from '../_shared/returnOrigin.ts';
 // Starts a Stripe Checkout session for a Curatr plan.
 import Stripe from 'https://esm.sh/stripe@14.21.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
       discounts = [{ promotion_code: voucher!.stripe_promotion_code_id as string }];
     }
 
-    const origin = returnUrl || req.headers.get('origin') || 'https://curatr.pro';
+    const origin = safeReturnOrigin(returnUrl || req.headers.get('origin'));
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,

@@ -59,8 +59,9 @@ serve(async (req) => {
         const url = new URL(story.animated_illustration_url);
         const pathParts = url.pathname.split('/story-illustrations/');
         
-        if (pathParts.length > 1) {
-          const filePath = pathParts[1];
+        // Only this story's own animation files may be removed.
+        if (pathParts.length > 1 && decodeURIComponent(pathParts[1]).startsWith(`animated/${storyId}-`) && !decodeURIComponent(pathParts[1]).includes('..')) {
+          const filePath = decodeURIComponent(pathParts[1]);
           console.log(`🗑️ Deleting animation file: ${filePath}`);
           
           const { error: deleteError } = await supabase.storage

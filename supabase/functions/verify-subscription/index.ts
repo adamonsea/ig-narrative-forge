@@ -1,6 +1,7 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { maskEmail } from '../_shared/maskEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -79,7 +80,7 @@ serve(async (req) => {
       throw new Error('Failed to verify subscription');
     }
 
-    console.log(`✅ Subscription verified for ${signup.email}`);
+    console.log(`✅ Subscription verified for ${maskEmail(signup.email)}`);
 
     // Log the verification
     await supabase

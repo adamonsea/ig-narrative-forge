@@ -81,7 +81,7 @@ serve(async (req) => {
         const { error: insertError } = await supabase
           .from('articles')
           .insert({
-            ...article,
+            ...pickArticleFields(article),
             topic_id: topicId,
             processing_status: 'new',
             import_metadata: {
@@ -145,3 +145,10 @@ serve(async (req) => {
     );
   }
 });
+/** Only known article fields from the request reach the insert; everything else is dropped. */
+const ARTICLE_FIELDS = ['title', 'body', 'source_url', 'canonical_url', 'author', 'published_at', 'image_url', 'summary', 'word_count', 'region', 'image_credit', 'language', 'category', 'keywords', 'tags'] as const;
+function pickArticleFields(a: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of ARTICLE_FIELDS) if (a && a[k] !== undefined) out[k] = a[k];
+  return out;
+}

@@ -89,8 +89,11 @@ serve(async (req) => {
         console.log('🔍 Looking up story by UUID:', identifier);
         const { data, error } = await supabaseClient
           .from('stories')
-          .select('id, topic_articles!inner(topics!inner(slug))')
+          .select('id, topic_articles!inner(topics!inner(slug, is_public, is_active))')
           .eq('id', identifier)
+          .eq('is_published', true)
+          .eq('topic_articles.topics.is_public', true)
+          .eq('topic_articles.topics.is_active', true)
           .single();
         storyData = data;
         storyError = error;
@@ -100,8 +103,11 @@ serve(async (req) => {
         console.log('🔍 Looking up story by slug:', identifier);
         const { data, error } = await supabaseClient
           .from('stories')
-          .select('id, topic_articles!inner(topics!inner(slug))')
+          .select('id, topic_articles!inner(topics!inner(slug, is_public, is_active))')
           .eq('slug', identifier)
+          .eq('is_published', true)
+          .eq('topic_articles.topics.is_public', true)
+          .eq('topic_articles.topics.is_active', true)
           .single();
         storyData = data;
         storyError = error;

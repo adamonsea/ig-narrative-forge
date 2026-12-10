@@ -32,12 +32,25 @@ Deno.serve(async (req) => {
     const validated = requestSchema.parse(body);
     const { topicId, visitorId, metricType, userAgent } = validated;
 
-    console.log('Tracking engagement metric:', { topicId, visitorId, metricType });
+    console.log('Tracking engagement metric:', { topicId, metricType });
 
     const supabase = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
+
+    // Only live public feeds collect reader metrics.
+    const { data: liveTopic } = await supabase
+      .from('topics')
+      .select('id')
+      .eq('id', topicId)
+      .eq('is_public', true)
+      .eq('is_active', true)
+      .eq('is_archived', false)
+      .maybeSingle();
+    if (!liveTopic) {
+      return new Response(JSON.stringify({ error: 'Feed not found' }), { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     // Insert or update the metric (unique constraint will prevent duplicates)
     const { data, error } = await supabase

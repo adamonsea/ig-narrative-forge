@@ -36,8 +36,11 @@ serve(async (req) => {
     const { topicIds, dryRun = false, force = false, maxAgeDays = 7 } = await req.json() as AutomationRequest;
 
     // Scheduled whole-system runs send no feeds; a request naming feeds must come from their owner.
-    if (Array.isArray(topicIds) && topicIds.length > 0 && !isServiceRole(req)) {
+    if (Array.isArray(topicIds) && topicIds.length > 0) {
       for (const _t of topicIds) { const _deny = await requireTopicManager(req, supabase, _t, corsHeaders); if (_deny) return _deny; }
+    } else {
+      // Untargeted runs sweep every feed: scheduled callers or admins only.
+      const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny;
     }
     console.log('Universal Topic Automation - Starting automation check');
 

@@ -161,7 +161,7 @@ serve(async (req) => {
     // Check if already subscribed to this notification type
     const { data: existingSignup } = await supabase
       .from('topic_newsletter_signups')
-      .select('id, email_verified')
+      .select('id, email_verified, verification_token')
       .eq('topic_id', topicId)
       .eq('email', email.trim().toLowerCase())
       .eq('notification_type', notificationType)
@@ -177,15 +177,17 @@ serve(async (req) => {
           { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       } else {
-        // Resend confirmation email
-        const verificationToken = crypto.randomUUID();
-        await supabase
-          .from('topic_newsletter_signups')
-          .update({ 
-            verification_token: verificationToken,
-            verification_sent_at: new Date().toISOString()
-          })
-          .eq('id', existingSignup.id);
+        // Resend the same confirmation link: a repeat request never replaces a pending token,
+        // so nobody can cancel someone else's link by submitting their address.
+        let verificationToken = existingSignup.verification_token as string | null;
+        if (!verificationToken) {
+          verificationToken = crypto.randomUUID();
+          await supabase
+            .from('topic_newsletter_signups')
+            .update({ verification_token: verificationToken })
+            .eq('id', existingSignup.id)
+            .is('verification_token', null);
+        }
 
         // Send confirmation email
         await sendConfirmationEmail(supabaseUrl, supabaseServiceKey, {
@@ -341,7 +343,7 @@ async function handleBoth(
   const { email, name, topic } = ctx;
   const { data: existing, error: readErr } = await supabase
     .from('topic_newsletter_signups')
-    .select('id, notification_type, email_verified')
+    .select('id, notification_type, email_verified, verification_token')
     .eq('topic_id', topic.id).eq('email', email)
     .in('notification_type', ['daily', 'weekly']);
   if (readErr) { console.error('Both read error:', readErr); return json({ error: 'Failed to subscribe' }, 500); }
@@ -350,14 +352,15 @@ async function handleBoth(
   const pendingTypes = (['daily', 'weekly'] as const).filter((t) => !byType.get(t)?.email_verified);
   if (pendingTypes.length === 0) return json({ message: 'Already subscribed to this briefing', alreadySubscribed: true });
 
-  const token = crypto.randomUUID();
+  // Reuse a pending row's existing link so a repeat request never invalidates it.
+  const token: string = pendingTypes.map((t) => byType.get(t)?.verification_token).find(Boolean) ?? crypto.randomUUID();
   const now = new Date().toISOString();
   let firstId: string | null = null;
   for (const type of pendingTypes) {
     const row = byType.get(type);
     if (row) {
       const { error } = await supabase.from('topic_newsletter_signups')
-        .update({ verification_token: token, verification_sent_at: now }).eq('id', row.id);
+        .update({ verification_token: token }).eq('id', row.id).or(`verification_token.is.null,verification_token.eq.${token}`);
       if (error) { console.error('Both update error:', error); return json({ error: 'Failed to subscribe' }, 500); }
       firstId ??= row.id;
     } else {

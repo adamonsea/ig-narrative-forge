@@ -1,3 +1,4 @@
+import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
 // access: owner — verifyTopicOwnership in this file checks the caller manages the named feed.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
@@ -100,6 +101,7 @@ serve(async (req) => {
     const body = await req.json();
     const { topicId, mode, landmark, region, sourceUrl, credit, fileBase64, contentType } = body ?? {};
 
+
     if (!topicId || typeof topicId !== 'string') throw new Error('topicId is required');
 
     const authHeader = req.headers.get('Authorization') || '';
@@ -110,6 +112,9 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+
+    // Server-side fetches only reach public web addresses.
+    if (sourceUrl && !(await isPublicHttpUrl(String(sourceUrl)))) return new Response(JSON.stringify({ error: 'That address is not allowed' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
     if (mode === 'search') {
       if (!landmark || typeof landmark !== 'string') throw new Error('landmark is required');

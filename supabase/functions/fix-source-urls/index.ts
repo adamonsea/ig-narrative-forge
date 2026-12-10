@@ -30,7 +30,7 @@ serve(async (req) => {
     if (sourceId && fixes) {
       const { data, error } = await supabase
         .from('content_sources')
-        .update(fixes)
+        .update(pickSourceFixes(fixes))
         .eq('id', sourceId)
         .select()
         .single();
@@ -114,3 +114,12 @@ serve(async (req) => {
     );
   }
 });
+
+/** Repairs may only change a source's address, name and on/off state. */
+const SOURCE_FIX_FIELDS = ['feed_url', 'canonical_domain', 'source_name', 'is_active', 'scraping_method'] as const;
+function pickSourceFixes(f: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of SOURCE_FIX_FIELDS) if (f && f[k] !== undefined) out[k] = f[k];
+  if (Object.keys(out).length === 0) throw new Error('No allowed fields to update');
+  return out;
+}

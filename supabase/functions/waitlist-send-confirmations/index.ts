@@ -13,6 +13,7 @@ import {
   WAITLIST_REPLY_TO,
   WAITLIST_SUBJECT,
 } from '../_shared/waitlist-email.ts'
+import { maskEmail } from '../_shared/maskEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -116,7 +117,7 @@ Deno.serve(async (req) => {
       })
 
       if (sendError) {
-        console.error('Waitlist send error:', row.email, sendError)
+        console.error('Waitlist send error:', maskEmail(row.email), sendError)
         if (mode === 'send') {
           await supabase
             .from('waitlist')

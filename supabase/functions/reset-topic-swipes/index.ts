@@ -1,4 +1,4 @@
-import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
+import { requireFeedCaller, isSystemCaller, getUser, unauthorized } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 
@@ -33,9 +33,13 @@ serve(async (req) => {
       .delete()
       .eq('topic_id', topicId);
 
-    // If userId provided, only delete that user's swipes
-    if (userId) {
-      query = query.eq('user_id', userId);
+    // Signed-in callers only ever reset their own swipes; system callers may name a reader or the whole feed.
+    if (await isSystemCaller(req, supabase)) {
+      if (userId) query = query.eq('user_id', userId);
+    } else {
+      const caller = await getUser(req);
+      if (!caller) return unauthorized(corsHeaders);
+      query = query.eq('user_id', caller.id);
     }
 
     const { data, error, count } = await query.select();
@@ -53,7 +57,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Error resetting swipes:', error);
     return new Response(
-      JSON.stringify({ error: error.message }),
+      JSON.stringify({ error: 'Could not reset swipes' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

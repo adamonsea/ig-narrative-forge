@@ -3,6 +3,8 @@
 // No auth required. Also records the lead once an email is known.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { llmFetch } from '../_shared/llm-router.ts';
+import { fetchPublicHtml } from '../_shared/safeUrl.ts';
+import { getUser } from '../_shared/auth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -38,12 +40,8 @@ const looksLikeDomain = (value: string) =>
 async function fetchSiteContext(input: string): Promise<string> {
   const url = /^https?:\/\//i.test(input) ? input : `https://${input}`;
   try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CuratrBot/1.0)' },
-      signal: AbortSignal.timeout(6000),
-    });
-    if (!res.ok) return '';
-    const html = (await res.text()).slice(0, 120_000);
+    // Public addresses only, every redirect re-checked.
+    const html = (await fetchPublicHtml(url)).slice(0, 120_000);
     const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '';
     const desc =
       html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)?.[1] ??
@@ -93,7 +91,8 @@ Deno.serve(async (req) => {
         input_value: String(body?.input ?? '').slice(0, 300) || 'unknown',
         input_type: looksLikeDomain(String(body?.input ?? '')) ? 'domain' : 'topic',
         blueprint: body?.blueprint ?? null,
-        user_id: typeof body?.userId === 'string' && body.userId ? body.userId : null,
+        // The account comes from the verified sign-in, never from the request body.
+        user_id: (await getUser(req))?.id ?? null,
       });
       return json({ success: true });
     }

@@ -1,4 +1,4 @@
-import { isSystemCaller } from '../_shared/auth.ts';
+import { requireSystemOrAdmin } from '../_shared/auth.ts';
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { automationGate } from '../_shared/allowance.ts';
@@ -32,21 +32,9 @@ serve(async (req) => {
   }
 
   // Authorize: service_role (cron/internal) or authenticated user (dashboard)
-  const authHeader = req.headers.get('Authorization');
-  const token = authHeader?.replace('Bearer ', '');
-  let jwtRole: string | null = null;
-  try {
-    const payload = token ? JSON.parse(atob(token.split('.')[1])) : null;
-    jwtRole = payload?.role;
-  } catch {}
-  // Scheduled jobs call with the vault job secret; the shared check verifies it.
-  const systemCaller = await isSystemCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!));
-  if (!systemCaller && jwtRole !== 'service_role' && jwtRole !== 'authenticated') {
-    return new Response(
-      JSON.stringify({ error: 'Unauthorized' }),
-      { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
-  }
+  // System-wide job: scheduled callers (vault job secret / service key) or admins only.
+  const _deny = await requireSystemOrAdmin(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders);
+  if (_deny) return _deny;
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');

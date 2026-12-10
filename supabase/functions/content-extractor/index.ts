@@ -1,3 +1,4 @@
+import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 
@@ -31,12 +32,17 @@ serve(async (req) => {
     const dbOps = new DatabaseOperations(supabase);
     const { articleId, articleUrl, forceRefresh = false } = await req.json();
 
+
     if (!isServiceRole(req)) {
       if (articleId) {
         const { data: _a } = await supabase.from('articles').select('topic_id').eq('id', articleId).maybeSingle();
         const _deny = await requireTopicManager(req, supabase, _a?.topic_id, corsHeaders); if (_deny) return _deny;
+
       } else if (!(await getUser(req))) return unauthorized(corsHeaders);
     }
+
+    // Server-side fetches only reach public web addresses.
+    if (articleUrl && !(await isPublicHttpUrl(String(articleUrl)))) return new Response(JSON.stringify({ error: 'That address is not allowed' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     if (!articleId && !articleUrl) {
       throw new Error('Article ID or URL is required');
     }

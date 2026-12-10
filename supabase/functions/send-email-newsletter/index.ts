@@ -14,6 +14,7 @@ import { FEATURES } from '../_shared/parked-features.ts';
 import { pinLeadsEmail } from '../_shared/storyPin.ts';
 import { SITE_URL, senderFor } from "../_shared/brandConfig.ts";
 import { resolveStoryThumbnail } from './storyThumbnail.ts';
+import { maskEmail } from '../_shared/maskEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -395,7 +396,7 @@ serve(async (req) => {
       console.log('👀 Preview mode: no recipients loaded');
     } else if (testEmail) {
       recipients = [{ email: testEmail, name: null, unsubscribe_token: null }];
-      console.log(`🧪 Test mode: sending to ${testEmail}`);
+      console.log(`🧪 Test mode: sending to ${maskEmail(testEmail)}`);
     } else {
       let subQuery = supabase
         .from('topic_newsletter_signups')
@@ -667,15 +668,15 @@ serve(async (req) => {
         });
 
         if (sendError) {
-          console.error(`Failed to send to ${recipient.email}:`, sendError);
+          console.error(`Failed to send to ${maskEmail(recipient.email)}:`, sendError);
           errors.push(`${recipient.email}: ${sendError.message}`);
           failedCount++;
         } else {
           sentCount++;
-          console.log(`✅ Sent to ${recipient.email}`);
+          console.log(`✅ Sent to ${maskEmail(recipient.email)}`);
         }
       } catch (error) {
-        console.error(`Error sending to ${recipient.email}:`, error);
+        console.error(`Error sending to ${maskEmail(recipient.email)}:`, error);
         errors.push(`${recipient.email}: ${error.message}`);
         failedCount++;
       }

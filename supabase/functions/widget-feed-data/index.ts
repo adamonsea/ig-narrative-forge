@@ -107,7 +107,7 @@ serve(async (req) => {
         .select('id, name, slug, region, branding_config, created_by, public_widget_builder_enabled, use_publisher_photos, feed_lead, events_enabled, event_currency')
         .eq('is_public', true)
         .eq('is_archived', false)
-        .or(`slug.eq.${liveSlug},region.ilike.${feedSlug},name.ilike.${feedSlug}`)
+        .or(`slug.eq.${orValue(liveSlug)},region.ilike.${orValue(feedSlug)},name.ilike.${orValue(feedSlug)}`)
         .abortSignal(controller.signal)
         .maybeSingle();
 
@@ -524,3 +524,8 @@ serve(async (req) => {
     );
   }
 });
+
+/** Quote a caller value for a PostgREST or() filter so it can never add or change filter terms. */
+function orValue(v: unknown): string {
+  return `"${String(v ?? '').replace(/[\\"]/g, '').replace(/[*%]/g, '').slice(0, 120)}"`;
+}

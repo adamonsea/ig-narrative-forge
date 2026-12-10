@@ -45,23 +45,19 @@ serve(async (req) => {
       });
     }
 
-    if (phase === 'settle' || phase === 'release') {
-      const rpc = phase === 'settle' ? 'settle_credit_reservation' : 'release_credit_reservation';
-      const { data, error } = await service.rpc(rpc, {
-        p_user_id: user.id,
-        p_idempotency_key: idempotencyKey,
+    // Reels render in the browser, so the server cannot tell a real failure from a skipped charge.
+    // The charge is settled when it is reserved; a later 'release' from the browser is refused.
+    if (phase === 'release') {
+      return new Response(JSON.stringify({ error: 'Already charged' }), {
+        status: 409,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
-      if (error || !data?.success) {
-        return new Response(JSON.stringify({ error: data?.error || error?.message || 'Could not update reservation' }), {
-          status: 400,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
+    }
+    if (phase === 'settle') {
       return new Response(JSON.stringify({ success: true }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-
     const { data, error } = await service.rpc('reserve_user_credits', {
       p_user_id: user.id,
       p_amount: config.credits,
@@ -76,6 +72,8 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+
+    await service.rpc('settle_credit_reservation', { p_user_id: user.id, p_idempotency_key: idempotencyKey });
 
     return new Response(JSON.stringify({ success: true, credits_used: config.credits }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

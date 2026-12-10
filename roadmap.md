@@ -150,3 +150,4 @@ Parked: audio briefings (already parked).
 - [ ] Card pack purchase end-to-end in Stripe test Checkout (Checkout page could not be driven from the sandbox).
 - [ ] Later: self sign-up, auto top-up, volume discounts, VAT (accountant).
 - Motion system Phase 1 (10 Dec): motion.ts, haptics.ts, docs/motion.md, reference BlendScene. Phases 2–5 (feed, workspace, shop window, clean-up) to follow.
+- Security fixes (10 Dec): scheduled jobs system/admin only, public-address checks on server fetches, masked emails in logs, quiz/signup/widget/billing hardening. Reel exports now charge on start (no browser refunds).

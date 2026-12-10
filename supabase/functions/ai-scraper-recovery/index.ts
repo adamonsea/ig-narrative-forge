@@ -1,3 +1,4 @@
+import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
@@ -65,6 +66,10 @@ serve(async (req) => {
 
   try {
     const { feedUrl, sourceId, region, topicId, failureType, originalError }: AIRecoveryRequest = await req.json();
+    // Server-side fetches only reach public web addresses.
+    if (feedUrl && !(await isPublicHttpUrl(String(feedUrl)))) return new Response(JSON.stringify({ error: 'That address is not allowed' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+
+
 
     if (!feedUrl || !sourceId) {
       return new Response(

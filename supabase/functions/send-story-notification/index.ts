@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.55.0";
 import webpush from "npm:web-push@3.6.7";
 import { getUser, userOwnsTopic, isServiceRole, unauthorized, forbidden } from '../_shared/auth.ts';
 import { DEFAULT_VAPID_SUBJECT, SITE_URL } from "../_shared/brandConfig.ts";
+import { maskEmail } from '../_shared/maskEmail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -102,12 +103,14 @@ serve(async (req: Request) => {
       title = `This Week in ${topic.name}`;
       body = `Your weekly roundup is ready`;
       url = `${BASE_URL}/feed/${topic.slug}/weekly/${weekStart}`;
-    } else if (notificationType === 'sentiment' && keywordPhrase) {
+    } else if (notificationType === 'sentiment' && keywordPhrase && isServiceRole(req)) {
+      // Sentiment pushes come only from the system pipeline, with a short plain phrase.
+      const phrase = String(keywordPhrase).replace(/[<>\u0000-\u001f]/g, '').trim().slice(0, 60);
       title = `New sentiment signal in ${topic.name}`;
       const scoreText = typeof sentimentScore === 'number'
         ? ` (${sentimentScore >= 0 ? '+' : ''}${sentimentScore})`
         : '';
-      body = `${keywordPhrase}${scoreText} is trending across local coverage.`;
+      body = `${phrase}${scoreText} is trending across local coverage.`;
       url = `${BASE_URL}/feed/${topic.slug}?tab=insights`;
     } else {
       throw new Error('Invalid notification type or missing required parameters');
@@ -122,7 +125,7 @@ serve(async (req: Request) => {
     // Fetch all active push subscriptions for this topic
     const { data: signups, error: signupsError } = await supabase
       .from('topic_newsletter_signups')
-      .select('push_subscription, email, notification_type, frequency')
+      .select('id, push_subscription, email, notification_type, frequency')
       .eq('topic_id', topicId)
       .eq('is_active', true)
       .not('push_subscription', 'is', null);
@@ -228,9 +231,9 @@ serve(async (req: Request) => {
         
         // Validate subscription format
         if (!subscription.endpoint || !subscription.keys?.p256dh || !subscription.keys?.auth) {
-          console.error(`Invalid subscription format for ${signup.email}`);
+          console.error(`Invalid subscription format for ${maskEmail(signup.email)}`);
           failureCount++;
-          failedSubscriptions.push(signup.email || 'unknown');
+          failedSubscriptions.push(String(signup.id ?? 'unknown'));
           continue;
         }
 
@@ -244,12 +247,12 @@ serve(async (req: Request) => {
         );
 
         successCount++;
-        console.log(`✅ Notification sent successfully to ${signup.email || 'subscriber'}`);
+        console.log(`✅ Notification sent successfully to ${maskEmail(signup.email)}`);
 
       } catch (error: any) {
         failureCount++;
-        const email = signup.email || 'unknown';
-        failedSubscriptions.push(email);
+        const email = maskEmail(signup.email);
+        failedSubscriptions.push(String(signup.id ?? 'unknown'));
         
         console.error(`❌ Failed to send to ${email}:`, error.message, `(status: ${error.statusCode || 'unknown'})`);
         
@@ -285,7 +288,7 @@ serve(async (req: Request) => {
         failure_count: failureCount,
         total_subscriptions: signups.length,
         targeted_subscriptions: matchedSignups.length,
-        failed_emails: failedSubscriptions
+        failed_signups: failedSubscriptions
       },
       function_name: 'send-story-notification'
     });

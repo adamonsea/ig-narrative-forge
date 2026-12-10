@@ -1,6 +1,7 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { maskEmail } from '../_shared/maskEmail.ts';
 
 // Supabase Edge Functions rewrite text/html GET responses to text/plain,
 // so we redirect to the frontend app which renders the confirmation page.
@@ -56,7 +57,7 @@ serve(async (req) => {
       return redirect('error');
     }
 
-    console.log(`✅ Unsubscribed ${signup.email} from ${signup.notification_type} (topic: ${signup.topic_id})`);
+    console.log(`✅ Unsubscribed ${maskEmail(signup.email)} from ${signup.notification_type} (topic: ${signup.topic_id})`);
     return redirect('success');
   } catch (error) {
     console.error('Unsubscribe error:', error);

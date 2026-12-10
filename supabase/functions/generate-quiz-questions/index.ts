@@ -204,10 +204,14 @@ serve(async (req) => {
     }
 
     // Clean up expired quiz questions
-    const { error: cleanupError } = await supabase
+    // Cleanup is scoped to the named feed; only system callers sweep every feed.
+    let cleanupQuery = supabase
       .from('quiz_questions')
       .delete()
       .lt('valid_until', new Date().toISOString());
+    if (targetTopicId) cleanupQuery = cleanupQuery.eq('topic_id', targetTopicId);
+    else if (!(await isSystemCaller(req, supabase))) cleanupQuery = cleanupQuery.eq('topic_id', '00000000-0000-0000-0000-000000000000');
+    const { error: cleanupError } = await cleanupQuery;
 
     if (cleanupError) {
       console.error('Error cleaning up expired quiz questions:', cleanupError);
