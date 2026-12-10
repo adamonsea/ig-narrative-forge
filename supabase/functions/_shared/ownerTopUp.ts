@@ -7,8 +7,8 @@ type Session = { id: string; mode?: string | null; payment_status?: string | nul
 
 /** Credits a paid owner top-up session is worth, or 0. Older sessions without a pack were 500-credit top-ups. */
 export function ownerTopUpCredits(s: Session): number {
-  if (s.mode !== 'payment' || s.payment_status !== 'paid' || s.metadata?.kind !== 'top_up') return 0;
-  const id = s.metadata?.pack_id;
+  if (s.mode !== 'payment' || s.payment_status !== 'paid' || s.metadata?.['kind'] !== 'top_up') return 0;
+  const id = s.metadata?.['pack_id'];
   if (!id) return 500;
   return ownerPack(id)?.credits ?? 0;
 }
@@ -16,7 +16,7 @@ export function ownerTopUpCredits(s: Session): number {
 export const ownerTopUpKey = (sessionId: string) => `checkout:${sessionId}`;
 
 export async function grantOwnerTopUp(service: any, s: Session): Promise<{ credited: number; duplicate: boolean; balance?: number }> {
-  const userId = s.metadata?.user_id;
+  const userId = s.metadata?.['user_id'];
   const credits = ownerTopUpCredits(s);
   if (!userId || !credits) return { credited: 0, duplicate: false };
   const { data, error } = await service.rpc('grant_user_credits', {
@@ -25,7 +25,7 @@ export async function grantOwnerTopUp(service: any, s: Session): Promise<{ credi
     p_grant_type: 'top_up',
     p_source_key: ownerTopUpKey(s.id),
     p_description: `${credits.toLocaleString('en-GB')} credit top-up`,
-    p_metadata: { checkout_session_id: s.id, pack_id: s.metadata?.pack_id ?? null },
+    p_metadata: { checkout_session_id: s.id, pack_id: s.metadata?.['pack_id'] ?? null },
   });
   if (error || !data?.success) throw error || new Error(data?.error || 'Credit grant failed');
   return { credited: data.duplicate ? 0 : credits, duplicate: !!data.duplicate, balance: data.new_balance };
@@ -33,7 +33,7 @@ export async function grantOwnerTopUp(service: any, s: Session): Promise<{ credi
 
 /** Take back unspent credits for a refund (share of the amount) or dispute (all). Once per ref. */
 export async function reverseOwnerTopUp(service: any, s: Session & { amount_total?: number | null }, ref: string, amount: number | null) {
-  const userId = s.metadata?.user_id;
+  const userId = s.metadata?.['user_id'];
   const credits = ownerTopUpCredits(s);
   if (!userId || !credits) return null;
   const share = amount && s.amount_total ? Math.round(credits * (amount / s.amount_total)) : credits;
