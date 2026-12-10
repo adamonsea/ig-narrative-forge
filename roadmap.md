@@ -1,5 +1,5 @@
 ## Security step 2a: cross-feed and paid publishing (10 Dec)
-- Estimate 4–7 credits; actual about 3 so far.
+- Estimate 4–7 credits; actual 9.2 (meter).
 - Done: story categories stay inside the caller's feed; stuck-item reset is admin/system except one owner's own story; story writer checks every id it is given.
 - Waiting on Adam: paid publishing gate (7 public feeds have no paid plan; new feeds are created public for everyone).
 - Waiting on a test account: signed-in "other owner refused" checks for the reset and writer fixes.
@@ -162,9 +162,15 @@ Parked: audio briefings (already parked).
 - Security fixes (10 Dec): scheduled jobs system/admin only, public-address checks on server fetches, masked emails in logs, quiz/signup/widget/billing hardening. Reel exports now charge on start (no browser refunds).
 
 ## Scheduled job health (10 Dec)
-- Estimate 3–6 credits; actual about 3.
+- Estimate 3–6 credits; actual 7.3 (meter).
 - Writing queue: was running every minute but skipping every story with no title as a "duplicate" (Pokémon Junior, since 30 Nov, 71 stories). Fixed; live.
 - Hourly drip-feed scheduler refused 04:00–09:00, letting in since 10:00 with the shared key; checked by hand.
 - Nightly clean-ups (03:15, 03:30) fixed; run by hand.
 - Queue alert now points at this project with the shared key; live.
 - Open: Pokémon Junior's source gives stories with no title (separate fix).
+
+## Security step 2b: paid gate, design guide, redirects (10 Dec)
+- Estimate 8–14 credits; actual: see meter.
+- Paid gate built on the server, inert until billing is switched on (global switch or one test account). Covers publishing, sign-ups, RSS, widget, ChatGPT & Claude from every screen. Existing public feeds untouched. Live.
+- Design guide: admin check now runs before the guide loads. Needs a publish.
+- Article fetches re-check every redirect hop (max 5). Live.

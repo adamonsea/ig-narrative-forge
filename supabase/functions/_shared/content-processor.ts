@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 import { stripFurnitureHtml } from './articleBody.ts';
 import { ContentExtractionResult } from './types.ts';
 
@@ -73,7 +74,7 @@ export async function fetchWithRetry(url: string, maxRetries: number = 3): Promi
         };
       }
       
-      const response = await fetch(url, fetchOptions);
+      const response = await fetchPublic(url, fetchOptions);
 
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -93,6 +94,8 @@ export async function fetchWithRetry(url: string, maxRetries: number = 3): Promi
         console.log(`🔄 HTTP/2 protocol error detected, will retry with different headers`);
       }
       
+      if (errorMessage.includes('not allowed') || errorMessage.includes('too many redirects')) break;
+
       if (attempt < maxRetries) {
         const delay = Math.pow(2, attempt) * 1000; // Exponential backoff
         console.log(`⏳ Retrying in ${delay}ms...`);

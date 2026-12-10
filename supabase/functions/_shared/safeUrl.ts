@@ -55,3 +55,23 @@ export async function fetchPublicHtml(raw: string): Promise<string> {
   }
   throw new Error('too many redirects');
 }
+
+/**
+ * fetch() that follows redirects by hand, checking every hop with isPublicHttpUrl, at most maxHops.
+ * Throws on a blocked address or too many redirects.
+ */
+export async function fetchPublic(raw: string, init: RequestInit = {}, maxHops = 5): Promise<Response> {
+  let current = raw;
+  for (let hop = 0; hop <= maxHops; hop++) {
+    if (!(await isPublicHttpUrl(current))) throw new Error('that address is not allowed');
+    const res = await fetch(current, { ...init, redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+      const loc = res.headers.get('location')!;
+      await res.body?.cancel();
+      current = new URL(loc, current).toString();
+      continue;
+    }
+    return res;
+  }
+  throw new Error('too many redirects');
+}
