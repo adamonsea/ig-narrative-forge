@@ -204,3 +204,4 @@ Parked: audio briefings (already parked).
 - [x] Admin enquiry list and validation/privacy tests: nine tests pass; anonymous direct reads/writes blocked (401), admin-only RLS, inherited grants removed.
 - [x] Checked 1280/390, callback and meeting submission, keyboard/button close, meeting link and unchanged annual pricing; email delivery confirmed to the existing owner inbox, test rows removed. Build OK. Local /cdn-cgi/trace 404 remains; no page errors. Not published.
 - [ ] Signed-in Admin → Agencies visual check waits on Adam: a session cannot be minted for this user-managed Supabase project.
+- [x] Pixel booking hand-off: saved a phone-sized test enquiry, opened Cal.com in the same tab with available times, retained a direct fallback; desktop callback validation/close unchanged. Twelve tests pass; test enquiry removed. No page errors; existing location-check 404 remains. Not published.

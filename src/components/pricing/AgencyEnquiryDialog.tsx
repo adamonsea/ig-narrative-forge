@@ -17,7 +17,13 @@ export function AgencyEnquiryDialog({ open, onOpenChange }: { open: boolean; onO
   const [errors, setErrors] = useState<Partial<Record<keyof AgencyEnquiry, string>>>({});
   const [saved, setSaved] = useState(false);
   const submit = useServerFn(submitAgencyEnquiry);
-  const mutation = useMutation({ mutationFn: (data: AgencyEnquiry) => submit({ data }), onSuccess: () => setSaved(true) });
+  const mutation = useMutation({
+    mutationFn: (data: AgencyEnquiry) => submit({ data }),
+    onSuccess: (_result, data) => {
+      setSaved(true);
+      if (data.contactPreference === 'meeting') window.location.assign(AGENCY_MEETING_URL);
+    },
+  });
   const change = (key: keyof AgencyEnquiry, value: string) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
@@ -51,8 +57,8 @@ export function AgencyEnquiryDialog({ open, onOpenChange }: { open: boolean; onO
       {saved ? <div className="space-y-6" role="status">
         <p>Your enquiry is saved.</p>
         {values.contactPreference === 'meeting' ? <>
-          <p className="text-white/75">Choose a time for a face-to-face conversation.</p>
-          <Button asChild className="w-full rounded-full bg-shop-mint text-shop-ink hover:bg-shop-mint-hover"><a href={AGENCY_MEETING_URL} target="_blank" rel="noopener noreferrer">Book a meeting</a></Button>
+          <p className="text-white/75">Opening the calendar. You can also choose a time below.</p>
+          <Button asChild className="w-full rounded-full bg-shop-mint text-shop-ink hover:bg-shop-mint-hover"><a href={AGENCY_MEETING_URL}>Choose a time</a></Button>
         </> : <p className="text-white/75">You’ve asked us to call you.</p>}
         <Button variant="outline" className="w-full rounded-full border-white/20 bg-transparent text-white hover:bg-white/10" onClick={() => onOpenChange(false)}>Close</Button>
       </div> : <form onSubmit={send} noValidate className="space-y-4">
@@ -67,7 +73,7 @@ export function AgencyEnquiryDialog({ open, onOpenChange }: { open: boolean; onO
             <legend className="mb-2">How shall we talk?</legend>
             <div className="flex flex-wrap gap-x-6 gap-y-2">
               <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="agency-contact" value="callback" checked={values.contactPreference === 'callback'} onChange={() => change('contactPreference', 'callback')} className="accent-shop-mint" />Request a callback</label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="agency-contact" value="meeting" checked={values.contactPreference === 'meeting'} onChange={() => change('contactPreference', 'meeting')} className="accent-shop-mint" />Book a meeting</label>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="agency-contact" value="meeting" checked={values.contactPreference === 'meeting'} onChange={() => change('contactPreference', 'meeting')} className="accent-shop-mint" />Face-to-face meeting</label>
             </div>
           </fieldset>
           {values.contactPreference === 'callback' && <div className="space-y-2"><label htmlFor="agency-phone">Phone</label><Input id="agency-phone" type="tel" autoComplete="tel" maxLength={40} value={values.phone} onChange={(e) => change('phone', e.target.value)} className={control} {...invalid('phone')} />{error('phone')}</div>}
