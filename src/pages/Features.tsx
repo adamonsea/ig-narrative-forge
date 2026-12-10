@@ -17,7 +17,7 @@ const CHAPTERS: { id: FeatureSceneName | 'pin'; kicker: string; title: string; b
   { id: 'brief', kicker: 'Brief', title: 'Long reads, made quick', body: 'Each story becomes a few swipeable slides in your tone of voice, credited to the original reporter.' },
   { id: 'illustrate', kicker: 'Illustrate', title: 'Art for every story', body: 'Original artwork or photography aligned to your brand, for the stories you select.' },
   { id: 'publish', kicker: 'Publish', title: 'Approve once, appear everywhere', body: 'Your feed, email briefings, website widgets and social reels, all from one tap, maximising reach and efficiency.' },
-  { id: 'pin', kicker: 'Pinning', title: 'Pin what matters, for as long as it matters', body: 'Keep one story at the top of your feed and lead the next email. Choose how long it stays. When the pin ends, it returns to its place.' },
+  { id: 'pin', kicker: 'Pinning', title: 'Pin what matters, for as long as it matters', body: 'Choose what appears first, and set how long each featured story remains on the front page.' },
   { id: 'grow', kicker: 'Grow', title: 'Readers become subscribers', body: 'Sign up in the feed. Readers become a valuable community.' },
   { id: 'readers', kicker: 'Learn', title: 'See what lands', body: 'Key insights and where readers drop off.' },
   { id: 'ask', kicker: 'Ask', title: 'Read in ChatGPT & Claude', body: 'Connect ChatGPT or Claude to a feed. Answers come from your stories, with original sources.' },
