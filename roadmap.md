@@ -185,3 +185,4 @@ Parked: audio briefings (already parked).
 - Owner top-up sheet + Stripe webhook: one pack list, signed webhook, £ prices (10 Dec). Estimate 9–14, actual see meter.
 
 - Motion Phase 4, homepage scenes: estimate 3–5 credits, actual: see meter.
+- Scene colour match: estimate 1 credit, actual: see meter.
