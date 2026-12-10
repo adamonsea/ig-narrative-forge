@@ -179,3 +179,5 @@ Parked: audio briefings (already parked).
 - Estimate 3–6 credits; actual: see meter.
 - Cause: 13 scheduled calls had no wait set, so the database stopped waiting after 5 seconds (the work still finished). All now wait 60 seconds like the rest. Live.
 - Real address-lookup failures: about 1 an hour, platform side; next run picks up.
+
+- Stripe: own Curatr test account (Lindon East LLP) reconnected; Pro monthly/annual and 500-credit top-up recreated in test mode (10 Dec). Estimate 2–4, actual see meter.
