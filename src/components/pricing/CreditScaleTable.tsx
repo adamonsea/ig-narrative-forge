@@ -13,7 +13,7 @@ export function CreditScaleTable() {
   return (
     <section aria-labelledby="credit-scale-heading" className="mx-auto mt-12 max-w-4xl rounded-3xl border border-white/10 bg-white/[0.035] p-6 md:p-8">
       <h2 id="credit-scale-heading" className="font-display text-2xl tracking-tight md:text-3xl">What do {fmt(PRO_MONTHLY_CREDITS)} credits get you?</h2>
-      <p className="mt-3 text-white/65">Unlimited stories curated and published. Credits are only for pictures and extras.</p>
+      <p className="mt-3 text-white/65">Up to 1,500 stories a month, curated and published. Credits are only for pictures and extras.</p>
 
       <div className="mt-6 overflow-x-auto">
         <table className="w-full text-left text-sm">
