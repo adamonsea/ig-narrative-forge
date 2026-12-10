@@ -123,7 +123,7 @@ const Features = () => {
           </div>
           <div>
             <div className="font-display text-7xl" style={{ color: VIOLET }}>Embedded</div>
-            <p className="mt-2 text-xl text-white/75">Curatr widgets already run on a partner’s website</p>
+            <p className="mt-2 text-xl text-white/75">Curatr widgets live on your site or your partners'</p>
           </div>
         </motion.section>
 
