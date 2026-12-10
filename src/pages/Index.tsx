@@ -393,17 +393,25 @@ const Index = () => {
               center
               lead="Try it"
               emphasis="live."
-              line="This local news feed runs entirely on Curatr.pro"
+              line="These feeds run entirely on Curatr.pro"
             >
-              <motion.div {...hoverLift} className="mt-10 inline-block md:mt-12">
-                <Link
-                  to="/feed/eastbourne"
-                  className="group inline-flex items-center gap-3 rounded-full border border-white/20 bg-white/5 px-8 py-4 text-lg font-medium text-white transition-colors hover:border-shop-mint/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-shop-mint"
-                >
-                  See the Eastbourne feed
-                  <ArrowRight className="h-5 w-5 text-shop-mint transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                </Link>
-              </motion.div>
+              <div className="mt-10 flex flex-wrap justify-center gap-3 md:mt-12">
+                {[
+                  { label: 'Brighton', to: '/feed/brighton-list' },
+                  { label: 'Original Gravity', to: '/feed/originalgravity' },
+                  { label: 'Eastbourne', to: '/feed/eastbourne' },
+                ].map((f) => (
+                  <motion.div key={f.to} {...hoverLift} className="inline-block">
+                    <Link
+                      to={f.to}
+                      className="group inline-flex items-center gap-3 rounded-full border border-white/20 bg-white/5 px-8 py-4 text-lg font-medium text-white transition-colors hover:border-shop-mint/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-shop-mint"
+                    >
+                      {f.label}
+                      <ArrowRight className="h-5 w-5 text-shop-mint transition-transform group-hover:translate-x-1" aria-hidden="true" />
+                    </Link>
+                  </motion.div>
+                ))}
+              </div>
             </SectionCopy>
           </section>
 
