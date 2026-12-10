@@ -17,6 +17,7 @@ type Ctx = {
   lines: (card: Element, delay: number) => void;
   light: (ic: Element | null, at: number) => void;
   dock: (el: Element, at: number) => Animation;
+  then: (el: Element, frames: Keyframe[], ms: number, delay?: number, easing?: string) => Animation; // holds only after it starts (for second moves)
   ring: (pack: HTMLElement, at: number, h?: number) => void; // reflection ending (name kept)
 };
 type Run = ((c: Ctx, b: number) => void) & { final?: (c: Ctx) => void };
@@ -43,6 +44,11 @@ function Scene({ html, label, run, mini }: { html: string; label: string; run: R
       q,
       a(el, frames, ms, delay = 0, easing = EASE_OUT) {
         const an = el.animate(frames, { duration: ms, delay, easing, fill: 'both' });
+        anims.push(an);
+        return an;
+      },
+      then(el, frames, ms, delay = 0, easing = EASE_OUT) {
+        const an = el.animate(frames, { duration: ms, delay, easing, fill: 'forwards' });
         anims.push(an);
         return an;
       },
@@ -118,98 +124,147 @@ function Scene({ html, label, run, mini }: { html: string; label: string; run: R
   );
 }
 
-// ---- SourcesScene ----
-const html_sources = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"card counter\" data-k=\"head\"><span class=\"tag\">Found today</span><span class=\"num\" data-k=\"num\">0</span></div><div class=\"srcs\"><div class=\"src\" data-k=\"s0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg></div><div class=\"src\" data-k=\"s1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"5\" cy=\"19\" r=\"2.2\" stroke=\"none\"/><path class=\"arc\" d=\"M4 11a9 9 0 0 1 9 9\"/><path class=\"arc\" d=\"M4 4a16 16 0 0 1 16 16\"/></svg></div><div class=\"src\" data-k=\"s2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg></div><div class=\"src\" data-k=\"s3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"8.5\" y=\"2\" width=\"7\" height=\"12\" rx=\"3.5\"/><path class=\"arc\" d=\"M5 11a7 7 0 0 0 14 0M12 18v4\"/></svg></div><div class=\"src\" data-k=\"s4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg></div></div><div class=\"inbox\" data-k=\"inbox\"><div class=\"card row inc\" data-k=\"c0\" data-src=\"0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:54%\"></i></div></div><div class=\"card row inc\" data-k=\"c1\" data-src=\"2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:68%\"></i></div></div><div class=\"card row inc\" data-k=\"c2\" data-src=\"4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:47%\"></i></div></div><div class=\"card row inc\" data-k=\"c3\" data-src=\"1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"5\" cy=\"19\" r=\"2.2\" stroke=\"none\"/><path class=\"arc\" d=\"M4 11a9 9 0 0 1 9 9\"/><path class=\"arc\" d=\"M4 4a16 16 0 0 1 16 16\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:61%\"></i></div></div><div class=\"card row inc\" data-k=\"c4\" data-src=\"3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"8.5\" y=\"2\" width=\"7\" height=\"12\" rx=\"3.5\"/><path class=\"arc\" d=\"M5 11a7 7 0 0 0 14 0M12 18v4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:72%\"></i></div></div><div class=\"card row inc\" data-k=\"c5\" data-src=\"0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:50%\"></i></div></div><div class=\"card row inc\" data-k=\"c6\" data-src=\"2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:58%\"></i></div></div></div></div></div>";
+// ---- Shared pieces for the story scenes below (fixed, trusted markup) ----
+const I_DOC='<svg class="ic" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path class="cut" d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>';
+const I_RSS='<svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="19" r="2.2" stroke="none"/><path class="arc" d="M4 11a9 9 0 0 1 9 9"/><path class="arc" d="M4 4a16 16 0 0 1 16 16"/></svg>';
+const I_CAL='<svg class="ic" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path class="cut" d="M3 10h18"/></svg>';
+const I_MIC='<svg class="ic" viewBox="0 0 24 24"><rect x="8.5" y="2" width="7" height="12" rx="3.5"/><path class="arc" d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+const I_MSG='<svg class="ic" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>';
+const I_OK=(k:string,cls='')=>`<svg class="ic ok ${cls}" data-k="${k}" viewBox="0 0 24 24" style="opacity:0"><circle cx="12" cy="12" r="10"/><path class="cut" d="m8 12 3 3 5-6"/></svg>`;
+const LN=(...w:number[])=>'<div class="lines">'+w.map(x=>x?`<i style="width:${x}%"></i>`:'<i></i>').join('')+'</div>';
+const RISE=(c:Ctx,el:Element,at:number,ms=400)=>c.a(el,[{transform:`translateY(${M.rise}px)`,opacity:0},{transform:'none',opacity:1}],ms,at);
+const EXIT_MS=()=>Math.round(460*M.exitScale);
+
+// ---- SourcesScene ("...without hiring one") ----
+// Story: night. The clock reads 02:14 and the newsroom is asleep. One source at a time lights and hands one
+// story down to the shelf while the clock moves on. At 07:00 the moon gives way to a mint sun and the count
+// of stories gathered overnight lights up. One thing moves at a time; the eye follows each story down.
+const html_sources = `<div class="col"><div class="pack" data-k="pack"><div class="card sv-head" data-k="head"><span class="ed-ic sv-sky"><svg class="ic" data-k="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="ic" data-k="sun" viewBox="0 0 24 24" style="opacity:0"><circle cx="12" cy="12" r="4.5"/><path class="ray" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span><span class="sv-time" data-k="time">02:14</span><span class="sv-n"><span class="num" data-k="num">0</span></span></div><div class="srcs">${[I_DOC,I_RSS,I_CAL,I_MIC,I_MSG].map((ic,i)=>`<div class="src" data-k="s${i}">${ic}</div>`).join('')}</div><div class="sv-shelf"><div class="card row" data-k="c0">${I_DOC}${LN(0,0,56)}</div><div class="card row" data-k="c1">${I_CAL}${LN(0,0,68)}</div><div class="card row" data-k="c2">${I_MSG}${LN(0,0,47)}</div></div></div></div>`;
 // eslint-disable-next-line
 const run_sources: Run = (c, b) => {
-  const { q, a } = c, num=q('num'), pack=q('pack'), inbox=q('inbox'), H=96, G=14;
-  const cards=[...inbox.querySelectorAll<HTMLElement>('.inc')], tiles=[0,1,2,3,4].map(i=>q('s'+i));
-  const T=[850,1300,1700,2050,2350,2600,2820];          // deliveries gather pace
-  const V=[0,6,15,23,34,41,52,67];                       // each delivery brings several stories
-  num.textContent='0';
-  a(q('head'),[{transform:`translateY(${M.rise}px)`,opacity:0},{transform:'none',opacity:1}],400,b);
-  tiles.forEach((t,i)=>a(t,[{transform:`translateY(${M.rise}px)`,opacity:0},{transform:'none',opacity:1}],400,b+150+i*M.stagger*1000));
-  const ib=inbox.getBoundingClientRect(), slotY=n=>n*(H+G);
-  const pos=cards.map(()=>-1);                            // current slot of each card
+  const { q, a } = c, pack=q('pack'), num=q('num'), time=q('time');
+  const tiles=[0,1,2,3,4].map(i=>q('s'+i)), cards=[0,1,2].map(i=>q('c'+i));
+  const D=[1200,2250,3150], SRC=[0,2,4], CLOCK=['02:14','03:52','05:31'], V=[0,14,27,42];
+  time.textContent='02:14'; num.textContent='0';
+  RISE(c,q('head'),b);
+  tiles.forEach((t,i)=>RISE(c,t,b+150+i*M.stagger*1000));
   cards.forEach((card,n)=>{
-    const at=T[n], src=+card.dataset.src, tr=tiles[src].getBoundingClientRect();
-    const dx=(tr.left+tr.width/2)-(ib.left+ib.width/2), dy=(tr.top+tr.height/2)-(ib.top+H/2);
-    // the source lights as it delivers
-    c.light(tiles[src].querySelector('.ic'),at-120);
-    // the story drops out of its source into the top slot
-    a(card,[{transform:`translate(${dx}px,${dy}px) scale(.3)`,opacity:0,offset:0},{opacity:1,offset:.35},{transform:'translate(0,0) scale(1)',opacity:1}],S.dock.ms,at,S.dock.easing);
-    c.lines(card,at+200);
-    // everything already in the list moves down one; the fourth leaves the bottom
-    for(let j=0;j<n;j++){
-      const from=pos[j], to=from+1; if(from<0||from>2)continue;
-      const leave=to>2;
-      a(cards[j],[{transform:`translateY(${slotY(from)}px)`,opacity:1},{transform:`translateY(${slotY(to)+(leave?12:0)}px)`,opacity:leave?0:1}],leave?Math.round(460*M.exitScale):S.glide.ms,at,leave?EASE_OUT:S.glide.easing);
-      pos[j]=to;
-    }
-    pos[n]=0;
-    const from=V[n],to=V[n+1];for(let k=1;k<=6;k++)c.later(()=>{num.textContent=Math.round(from+(to-from)*k/6)},at+100+k*40);
+    const at=D[n], t=tiles[SRC[n]], tr=t.getBoundingClientRect(), cr=card.getBoundingClientRect();
+    const dx=(tr.left+tr.width/2)-(cr.left+cr.width/2), dy=(tr.top+tr.height/2)-(cr.top+cr.height/2);
+    if(n) c.later(()=>{time.textContent=CLOCK[n]},at-450);
+    c.light(t.querySelector('.ic'),at-180);                       // the source wakes...
+    a(card,[{transform:`translate(${dx}px,${dy}px) scale(.22)`,opacity:0,offset:0},{opacity:1,offset:.3},{transform:'none',opacity:1}],S.dock.ms+180,at,S.dock.easing); // ...and hands one story down
+    c.lines(card,at+260);
+    for(let k=1;k<=6;k++)c.later(()=>{num.textContent=String(Math.round(V[n]+(V[n+1]-V[n])*k/6))},at+320+k*45);
   });
-  c.ring(pack,T[6]+S.dock.ms*.6+M.hold*1000);
+  // morning: the moon goes, a mint sun rises, the overnight count lights
+  const m=4100, sun=q('sun'); sun.style.transformBox='fill-box'; sun.style.transformOrigin='center';
+  c.later(()=>{time.textContent='07:00'},m);
+  a(q('moon'),[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(8px)'}],300,m);
+  a(sun,[{opacity:0,transform:'translateY(10px) scale(.5)'},{opacity:1,transform:'none'}],S.pop.ms,m+140,S.pop.easing);
+  a(sun,[{fill:ICON,stroke:ICON},{fill:MINT,stroke:MINT}],300,m+140);
+  a(time,[{color:SOFT},{color:'#fff'}],400,m+140);
+  a(num,[{color:SOFT},{color:MINT}],400,m+220);
+  c.ring(pack,m+220+400+M.hold*1000);
 };
-run_sources.final = (c) => { c.q('num').textContent = '67'; };
-export const SourcesScene = () => <Scene html={html_sources} label="Five kinds of source, a news site, a feed, an events page, a podcast and a leading voice, each light up as they deliver stories into an incoming list, while the count of stories found today climbs." run={run_sources} />;
+run_sources.final = (c) => { c.q('num').textContent='42'; c.q('time').textContent='07:00'; };
+export const SourcesScene = () => <Scene html={html_sources} label="Overnight, while the clock runs from 2am to 7am, a news site, an events page and a leading voice each hand a story down. At 7am a sun rises and the count shows 42 stories gathered overnight." run={run_sources} />;
 
-// ---- FilterScene ----
-const html_filter = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"card row\" data-k=\"f0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:61%\"></i></div></div><div class=\"card row\" data-k=\"f1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:44%\"></i></div></div><div class=\"card row\" data-k=\"f2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:73%\"></i></div></div><div class=\"card row\" data-k=\"f3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:56%\"></i></div></div><div class=\"card row\" data-k=\"f4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:49%\"></i></div></div></div></div>";
+// ---- FilterScene ("Only what matters") ----
+// Story: five stories arrive. A mint line reads down the stack. Each one that belongs gets a mint tick as it
+// passes; the two that don't are marked (Off topic, Duplicate) and dim. Then they leave, and the three close up.
+const F_ROWS=[[I_DOC,62,'k'],[I_CAL,48,'Off topic'],[I_RSS,70,'k'],[I_DOC,55,'Duplicate'],[I_MSG,66,'k']] as const;
+const html_filter = `<div class="col"><div class="pack fv" data-k="pack"><span class="fv-beam" data-k="beam"></span>${F_ROWS.map(([ic,w,v],i)=>`<div class="card row" data-k="f${i}"><span class="fv-dim">${ic}</span>${LN(0,0,w)}<span class="fv-end">${v==='k'?I_OK('m'+i):`<span class="fv-flag" data-k="m${i}">${v}</span>`}</span></div>`).join('')}</div></div>`;
 // eslint-disable-next-line
 const run_filter: Run = (c, b) => {
-  const { q, a } = c, r=[0,1,2,3,4].map(i=>q('f'+i)), gap=12;
-  r.forEach((x,i)=>{c.dock(x,b+i*M.stagger*1000);c.lines(x,b+250+i*M.stagger*1000)});
-  const exit=Math.round(460*M.exitScale);
-  [[1,1350],[3,1750]].forEach(([i,at])=>a(r[i],[{transform:'none',opacity:1},{transform:'translateY(18px) scale(.96)',opacity:0}],exit,at));
-  const h1=r[1].offsetHeight+gap,h3=r[3].offsetHeight+gap, t=2150;
-  a(r[2],[{transform:'none'},{transform:`translateY(${-h1}px)`}],S.glide.ms,t,S.glide.easing);
-  a(r[4],[{transform:'none'},{transform:`translateY(${-(h1+h3)}px)`}],S.glide.ms,t+90,S.glide.easing);
-  [0,2,4].forEach((i,n)=>c.light(r[i].querySelector('.ic'),t+450+n*140));
-  c.ring(q('pack'),t+450+280+M.hold*1000+300,q('pack').offsetHeight-h1-h3);
+  const { q, a, then } = c, pack=q('pack'), beam=q('beam'), r=[0,1,2,3,4].map(i=>q('f'+i));
+  r.forEach((x,i)=>{c.dock(x,b+i*M.stagger*2000);c.lines(x,b+250+i*M.stagger*2000)});
+  const H=pack.offsetHeight, T0=1500, DUR=2200;
+  a(beam,[{transform:'translateY(-6px)',opacity:0},{opacity:1,offset:.05},{opacity:1,offset:.93},{transform:`translateY(${H}px)`,opacity:0}],DUR,T0,'linear');
+  r.forEach((x,i)=>{
+    const at=T0+DUR*((x.offsetTop+x.offsetHeight/2)/H), mk=q('m'+i);
+    if(F_ROWS[i][2]==='k'){ mk.style.transformOrigin='center'; a(mk,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,at,S.pop.easing); }
+    else {
+      a(mk,[{opacity:0,transform:'translateX(10px)'},{opacity:1,transform:'none'}],260,at);
+      x.querySelectorAll('.fv-dim,.lines').forEach(el=>then(el,[{opacity:1},{opacity:.35}],300,at));
+    }
+  });
+  // the noise leaves, one then the other, and what matters closes up
+  const out=T0+DUR+350;
+  [[1,out],[3,out+260]].forEach(([i,at])=>then(r[i],[{transform:'none',opacity:1},{transform:`translateX(${-M.arrive*1.5}px)`,opacity:0}],EXIT_MS(),at));
+  const close=out+260+EXIT_MS()+80, d2=r[1].offsetTop-r[2].offsetTop, d4=r[2].offsetTop-r[4].offsetTop;
+  then(r[2],[{transform:'none'},{transform:`translateY(${d2}px)`}],S.glide.ms,close,S.glide.easing);
+  then(r[4],[{transform:'none'},{transform:`translateY(${d4}px)`}],S.glide.ms,close+90,S.glide.easing);
+  c.ring(pack,close+90+S.glide.ms*.6+M.hold*1000);
 };
-export const FilterScene = () => <Scene html={html_filter} label="Five stories arrive, two irrelevant ones fall away, and the three that matter close up." run={run_filter} />;
+export const FilterScene = () => <Scene html={html_filter} label="Five stories arrive. A line reads down them: three that belong get a tick, one off topic and one duplicate are marked and leave, and the three close up." run={run_filter} />;
 
-// ---- WrittenScene ----
-const html_written = "<div class=\"col\"><div class=\"pack stack\" data-k=\"pack\"><div class=\"card raw\" data-k=\"raw\"><div class=\"lines\"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i style=\"width:62%\"></i><i></i><i></i><i></i><i style=\"width:38%\"></i><i></i></div></div><div class=\"card\" data-k=\"clean\"><div class=\"art w-art\" data-k=\"art\"><svg viewBox=\"0 0 340 120\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><circle class=\"sun\" data-k=\"sun\" cx=\"252\" cy=\"46\" r=\"20\"/><path class=\"hill\" data-k=\"h1\" d=\"M0 120V78c46-26 96-34 150-14s104 22 190-8v64Z\"/><path class=\"hill2\" data-k=\"h2\" d=\"M0 120V98c70-18 140-20 210-4s92 10 130 2v24Z\"/></svg></div><div class=\"w-body\"><span class=\"tag w-tag\" data-k=\"tag\"><svg viewBox=\"0 0 24 24\"><path d=\"M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7\"/><path d=\"M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7\"/></svg>Linked to source</span><div class=\"lines\" data-k=\"cl\"><i></i><i></i><i style=\"width:58%\"></i></div></div></div></div></div>";
+// ---- WrittenScene ("Simplified. Illustrated.") ----
+// Story: a cluttered original arrives (banner, sidebar, a wall of text). The clutter goes, the text reduces to
+// the key points, and a tall picture builds like a print, layer by layer: far hills, a mint sun rising behind
+// them, the town, the near ground. The key points draw in and the source link lights.
+const W_TOWN=[[38,54],[78,86],[112,64],[150,112],[194,72],[230,96],[268,58],[302,82],[338,66]];
+const html_written = `<div class="col"><div class="pack" data-k="pack"><div class="stack"><div class="card raw wv-raw" data-k="raw"><div class="wv-ad" data-k="ad"></div><div class="wv-cols"><div class="lines" data-k="txt">${LN(0,92,0,86,0,95,0,78,0,88,0,64).slice(19,-6)}</div><div class="wv-side" data-k="side"><i></i><i></i><i></i></div></div></div><div class="card" data-k="clean"><div class="art wv-art"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle class="sun" data-k="sun" cx="292" cy="128" r="36"/><path class="hill" data-k="far" d="M0 300V186c62-42 132-52 204-26s128 30 196-6v146Z"/><g class="wv-town" data-k="town">${W_TOWN.map(([x,h])=>`<rect data-b x="${x}" y="${262-h}" width="${26}" height="${h+40}" rx="3"/>`).join('')}</g><path class="wv-near" data-k="near" d="M0 300V250c82-26 172-30 252-12s108 14 148 4v58Z"/></svg></div><div class="w-body"><div class="lines" data-k="key"><i></i><i></i><i style="width:58%"></i></div><span class="w-tag" data-k="tag"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span class="tag">Linked to source</span></span></div></div></div></div></div>`;
 // eslint-disable-next-line
 const run_written: Run = (c, b) => {
-  const { q, a } = c, raw=q('raw'), ls=[...raw.querySelectorAll<HTMLElement>('.lines i')];
-  a(q('clean'),[{opacity:0},{opacity:0}],1,0);
-  a(raw,[{transform:`translateY(${M.rise}px)`,opacity:0},{transform:'none',opacity:1}],400,b);
-  ls.forEach((l,i)=>a(l,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],260,b+120+i*30));
-  // condense: lines shorten from the right, one quick pass
-  const t1=1300; ls.forEach((l,i)=>a(l,[{transform:'scaleX(1)',opacity:1},{transform:'scaleX(.15)',opacity:0}],300,t1+i*35,EASE_OUT));
-  a(raw,[{transform:'none',opacity:1},{transform:'translateY(18px) scale(.96)',opacity:0}],Math.round(460*M.exitScale),t1+520);
-  const t2=t1+700;
-  a(q('clean'),[{transform:'translateY(28px) scale(.96)',opacity:0},{transform:'none',opacity:1}],S.glide.ms,t2,S.glide.easing);
-  a(q('h1'),[{transform:'translateY(40px)'},{transform:'none'}],S.glide.ms,t2+200,S.glide.easing);
-  a(q('h2'),[{transform:'translateY(30px)'},{transform:'none'}],S.glide.ms,t2+300,S.glide.easing);
-  const sun=q('sun');sun.style.transformBox='fill-box';sun.style.transformOrigin='center';
-  a(sun,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,t2+560,S.pop.easing);
-  c.lines(q('clean'),t2+420);
-  a(q('tag'),[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],240,t2+760);
-  c.ring(q('pack'),t2+760+240+M.hold*1000);
+  const { q, a, then } = c, raw=q('raw'), clean=q('clean'), txt=[...q('txt').querySelectorAll<HTMLElement>('i')];
+  a(clean,[{opacity:0},{opacity:0}],1,0);
+  RISE(c,raw,b);
+  txt.forEach((l,i)=>a(l,[{transform:'scaleX(0)'},{transform:'scaleX(1)'}],240,b+150+i*28));
+  // the clutter goes: banner, then sidebar
+  then(q('ad'),[{opacity:1,transform:'none'},{opacity:0,transform:`translateY(${-M.rise}px)`}],380,1500);
+  then(q('side'),[{opacity:1,transform:'none'},{opacity:0,transform:`translateX(${M.arrive/2}px)`}],380,1800);
+  // the wall of text reduces to the key points
+  txt.forEach((l,i)=>{ if(i>2) then(l,[{opacity:1},{opacity:0}],240,2150+(i-3)*30); });
+  then(raw,[{transform:'none',opacity:1},{transform:'translateY(18px) scale(.96)',opacity:0}],EXIT_MS(),2700);
+  // the picture builds like a print, one layer at a time
+  const t=2850;
+  a(clean,[{transform:'translateY(28px) scale(.97)',opacity:0},{transform:'none',opacity:1}],S.glide.ms,t,S.glide.easing);
+  a(q('far'),[{transform:'translateY(70px)'},{transform:'none'}],S.glide.ms,t+250,S.glide.easing);
+  a(q('sun'),[{transform:'translateY(110px)',opacity:0},{transform:'none',opacity:1}],900,t+550,EASE_OUT);
+  q('town').querySelectorAll('[data-b]').forEach((r,i)=>a(r,[{transform:'translateY(130px)'},{transform:'none'}],S.glide.ms,t+950+i*55,S.glide.easing));
+  a(q('near'),[{transform:'translateY(60px)'},{transform:'none'}],S.glide.ms,t+1550,S.glide.easing);
+  c.lines(q('key'),t+1850);
+  a(q('tag'),[{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],260,t+2150);
+  c.ring(q('pack'),t+2150+260+M.hold*1000);
 };
-export const WrittenScene = () => <Scene html={html_written} label="A dense original story condenses and is replaced by a clean illustrated story linked to its source." run={run_written} />;
+export const WrittenScene = () => <Scene html={html_written} label="A cluttered original story loses its banner, sidebar and wall of text, and becomes a clean story with a tall picture that builds layer by layer, linked to its source." run={run_written} />;
 
-// ---- EditorScene ----
-const html_editor = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"card row\" data-k=\"e1\"><span class=\"ed-ic\"><svg class=\"ic\" data-k=\"pend\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg><svg class=\"ic ok\" data-k=\"ok\" viewBox=\"0 0 24 24\" style=\"opacity:0\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path class=\"cut\" d=\"m8 12 3 3 5-6\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:64%\"></i></div></div><div class=\"card row\" data-k=\"e2\"><span class=\"ed-ic\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:41%\"></i></div></div><div class=\"card row\" data-k=\"e3\"><span class=\"ed-ic\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:57%\"></i></div></div><div class=\"card row back\" data-k=\"e4\"><span class=\"ed-ic\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:69%\"></i></div></div></div></div>";
+// ---- EditorScene ("You're still the editor") ----
+// Story: the Desk. Live now holds one story; the Story pool holds three. A finger taps Publish on the first:
+// it lights mint and the story rises into Live now. The finger taps Skip on the last: it leaves. The one left
+// gets its release time: the backlog drips out on its own.
+const html_editor = `<div class="col"><div class="pack ev" data-k="pack"><span class="ev-label live" data-k="lt"><span class="ev-dot"></span>Live now</span><div class="card row" data-k="L">${I_DOC}${LN(0,0,52)}</div><span class="ev-label" data-k="pt">Story pool</span><div class="card row" data-k="A">${I_DOC}${LN(0,0,64)}<span class="ev-btn" data-k="pub">Publish</span></div><div class="card row" data-k="B">${I_CAL}${LN(0,0,44)}<span class="ev-pill" data-k="drip"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>2pm</span></div><div class="card row" data-k="C">${I_RSS}${LN(0,0,57)}<span class="ev-btn ghost" data-k="skip">Skip</span></div><span class="ev-tap" data-k="tap"></span></div></div>`;
 // eslint-disable-next-line
 const run_editor: Run = (c, b) => {
-  const { q, a } = c, e=[1,2,3,4].map(i=>q('e'+i)), gap=12;
-  e[3].style.top=e[2].offsetTop+'px';
-  [0,1,2].forEach(i=>{a(e[i],[{transform:`translateY(${M.rise}px)`,opacity:0},{transform:'none',opacity:1}],400,b+i*M.stagger*1000);c.lines(e[i],b+150+i*M.stagger*1000)});
-  a(e[3],[{opacity:0},{opacity:0}],1,0);
-  a(q('pend'),[{opacity:1},{opacity:0}],160,950);
-  q('ok').style.transformOrigin='center';a(q('ok'),[{transform:'scale(.5)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,950,S.pop.easing);
-  a(e[1],[{transform:'none',opacity:1},{transform:`translateX(${-M.arrive}px)`,opacity:0}],Math.round(460*M.exitScale),1650);
-  const up=e[2].offsetTop-e[1].offsetTop;
-  a(e[2],[{transform:'none'},{transform:`translateY(${-up}px)`}],S.glide.ms,2050,S.glide.easing);
-  c.dock(e[3],2550);c.lines(e[3],2800);
-  c.ring(q('pack'),2550+S.dock.ms*.6+M.hold*1000);
+  const { q, a, then } = c, pack=q('pack'), tap=q('tap'), A=q('A'), L=q('L'), B=q('B'), C=q('C'), pub=q('pub'), skip=q('skip');
+  [q('lt'),L,q('pt'),A,B,C].forEach((el,i)=>{RISE(c,el,b+i*M.stagger*1500); if(el.classList.contains('card')) c.lines(el,b+150+i*M.stagger*1500);});
+  const pr=pack.getBoundingClientRect(), at=(el:Element)=>{const r=el.getBoundingClientRect();return [r.left-pr.left+r.width/2-24, r.top-pr.top+r.height/2-24];};
+  const [x1,y1]=at(pub), [x2,y2]=at(skip), T=(x:number,y:number,s=1)=>`translate(${x}px,${y}px) scale(${s})`;
+  const press=(when:number,x:number,y:number)=>then(tap,[{transform:T(x,y)},{transform:T(x,y,.78),offset:.4},{transform:T(x,y)}],320,when);
+  // 1. the finger arrives and taps Publish
+  a(tap,[{opacity:0,transform:T(x1+30,y1+40,1.15)},{opacity:1,transform:T(x1,y1)}],600,1500,EASE_OUT);
+  press(2200,x1,y1);
+  then(pub,[{backgroundColor:'rgba(255,255,255,.06)',color:SOFT},{backgroundColor:MINT,color:'#0B1522'}],200,2300);
+  // 2. it rises into Live now; Live now and the pool label make room
+  const G=parseFloat(getComputedStyle(pack).rowGap)||16, dA=L.offsetTop-A.offsetTop, room=A.offsetHeight+G, mv=2750;
+  then(A,[{transform:'none'},{transform:`translateY(${dA}px)`}],S.glide.ms,mv,S.glide.easing);
+  then(L,[{transform:'none'},{transform:`translateY(${room}px)`}],S.glide.ms,mv+60,S.glide.easing);
+  then(q('pt'),[{transform:'none'},{transform:`translateY(${room}px)`}],S.glide.ms,mv+60,S.glide.easing);
+  then(pub,[{opacity:1},{opacity:0}],260,mv+250);
+  then(A,[{boxShadow:'0 0 0 1px rgba(255,255,255,.12)'},{boxShadow:`0 0 0 2px ${MINT}, 0 0 40px ${MINT.replace(')',' / .35)')}`,offset:.35},{boxShadow:'0 0 0 1px rgba(255,255,255,.12), 0 18px 45px -12px rgba(6,4,20,.6)'}],1300,mv+350);
+  // 3. the finger moves to Skip on the last story; it leaves
+  then(tap,[{transform:T(x1,y1)},{transform:T(x2,y2)}],650,3700,EASE_IO);
+  press(4450,x2,y2);
+  then(skip,[{backgroundColor:'rgba(255,255,255,0)'},{backgroundColor:'rgba(255,255,255,.16)'}],160,4550);
+  then(C,[{transform:'none',opacity:1},{transform:`translateX(${-M.arrive*1.5}px)`,opacity:0}],EXIT_MS(),4750);
+  then(tap,[{opacity:1},{opacity:0}],300,4800);
+  // 4. the one left gets its release time: the backlog drips out on its own
+  const dr=5300;
+  a(q('drip'),[{opacity:0,transform:'translateX(10px)'},{opacity:1,transform:'none'}],300,dr);
+  c.ring(pack,dr+300+M.hold*1000);
 };
-export const EditorScene = () => <Scene html={html_editor} label="One story is approved, another is spiked, the next moves up and a backlog story drips in." run={run_editor} />;
+export const EditorScene = () => <Scene html={html_editor} label="On the Desk, a finger taps Publish and the story rises into Live now, taps Skip and another leaves, and the last story gets its 2pm release time." run={run_editor} />;
 
 // ---- PublishScene ----
 const html_publish = "<div class=\"col wide\"><div class=\"pack\" data-k=\"pack\" style=\"gap:0\"><svg class=\"links\" data-k=\"links\" aria-hidden=\"true\"></svg><div class=\"card story\" data-k=\"story\"><div class=\"art p-art\"><svg viewBox=\"0 0 240 64\" preserveAspectRatio=\"xMidYMax slice\" aria-hidden=\"true\"><path class=\"hill\" d=\"M0 64V40c34-18 72-22 112-8s78 14 128-6v38Z\"/><path class=\"hill2\" d=\"M0 64V54c50-10 100-12 150-2s62 6 90 0v12Z\"/></svg></div><div class=\"p-body\"><div class=\"lines\"><i></i><i></i><i style=\"width:52%\"></i></div></div></div><div class=\"tiles\"><div class=\"tile\" data-k=\"t0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"5\" y=\"2\" width=\"14\" height=\"20\" rx=\"2.5\"/><path class=\"cut\" d=\"M10 18h4\"/></svg></div><div class=\"tile\" data-k=\"t1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path class=\"cut\" d=\"m22 7-10 6L2 7\"/></svg></div><div class=\"tile\" data-k=\"t2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"M3 9h18M9 21V9\"/></svg></div><div class=\"tile\" data-k=\"t3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path class=\"cut\" d=\"m21 15-4.5-4.5L6 21\"/><circle class=\"cut\" cx=\"9\" cy=\"9\" r=\"1.6\"/></svg></div><div class=\"tile\" data-k=\"t4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M12 2.5l2.3 6.4 6.7 2.3-6.7 2.4L12 20l-2.3-6.4L3 11.2l6.7-2.3Z\"/></svg></div></div></div></div>";
