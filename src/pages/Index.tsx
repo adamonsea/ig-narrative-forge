@@ -403,7 +403,7 @@ const Index = () => {
             >
               <div className="mt-10 flex flex-wrap justify-center gap-3 md:mt-12">
                 {[
-                  { label: 'Brighton', to: '/feed/brighton-list' },
+                  { label: 'City listings', to: '/feed/brighton-list' },
                   { label: 'Original Gravity', to: '/feed/originalgravity' },
                   { label: 'Eastbourne', to: '/feed/eastbourne' },
                 ].map((f) => (
