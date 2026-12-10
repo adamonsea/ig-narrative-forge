@@ -341,7 +341,7 @@ const Index = () => {
               center
               lead="From everywhere"
               emphasis="to everyone."
-              line="You own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
+              line="You own the channel. Curatr publishes to feeds, newsletters, widgets on your sites, social carousel assets, APIs, webhooks and MCP servers."
             />
             <div className="mx-auto mt-14 w-full max-w-7xl md:mt-20">
               <PublishScene />
