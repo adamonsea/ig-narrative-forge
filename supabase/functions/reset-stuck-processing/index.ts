@@ -39,19 +39,14 @@ serve(async (req) => {
     
     console.log(`🔄 Reset action: ${action}`, { jobId, storyId });
 
-    // Targeted resets need the feed's owner; listing everyone's stuck items is admin/system only;
-    // untargeted resets and clean-ups are admin/system only.
+    // Only reset_story_to_pipeline acts on one story, so only it may be run by that story's feed manager.
+    // Every other action reads or changes stuck items across all feeds: system or admin only,
+    // whatever storyId or jobId the caller sends.
     if (!isServiceRole(req)) {
-      if (storyId) {
+      if (action === 'reset_story_to_pipeline') {
+        if (!storyId) return new Response(JSON.stringify({ success: false, error: 'Story ID required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         const _deny = await requireTopicManager(req, supabase, await topicIdForStory(supabase, storyId), corsHeaders); if (_deny) return _deny;
-      } else if (jobId) {
-        const { data: _q } = await supabase.from('content_generation_queue').select('topic_article_id').eq('id', jobId).maybeSingle();
-        const { data: _ta } = _q?.topic_article_id ? await supabase.from('topic_articles').select('topic_id').eq('id', _q.topic_article_id).maybeSingle() : { data: null };
-        const _deny = await requireTopicManager(req, supabase, _ta?.topic_id, corsHeaders); if (_deny) return _deny;
-      } else if (action === 'get_stuck_items') {
-        const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny;
       } else {
-        // Untargeted resets and clean-ups touch every feed: system or admin only.
         const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny;
       }
     }

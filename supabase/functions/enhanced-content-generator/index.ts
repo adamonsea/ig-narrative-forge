@@ -1142,7 +1142,14 @@ Return in JSON format:
       audienceExpertise,
       generateIllustration = true
     } = await req.json();
-{ const _deny = await requireFeedCaller(req, createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), corsHeaders, { articleId: topicArticleId || articleId }); if (_deny) return _deny; }
+// Every id the caller names must belong to a feed they manage: checking only one let an owned
+    // topicArticleId carry someone else's articleId through to their story.
+    {
+      const _svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const _targets = [topicArticleId, articleId].filter((v) => typeof v === 'string' && v);
+      if (_targets.length === 0) { const _deny = await requireFeedCaller(req, _svc, corsHeaders, {}); if (_deny) return _deny; }
+      for (const _id of _targets) { const _deny = await requireFeedCaller(req, _svc, corsHeaders, { articleId: _id }); if (_deny) return _deny; }
+    }
     if (topicArticleId) {
       const _svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
       const { data: _ta } = await _svc.from('topic_articles').select('topic_id').eq('id', topicArticleId).maybeSingle();

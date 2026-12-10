@@ -1,3 +1,9 @@
+## Security step 2a: cross-feed and paid publishing (10 Dec)
+- Estimate 4–7 credits; actual about 3 so far.
+- Done: story categories stay inside the caller's feed; stuck-item reset is admin/system except one owner's own story; story writer checks every id it is given.
+- Waiting on Adam: paid publishing gate (7 public feeds have no paid plan; new feeds are created public for everyone).
+- Waiting on a test account: signed-in "other owner refused" checks for the reset and writer fixes.
+
 ## Security: widget content escaping (10 Dec)
 - Done. Estimate 3–5 credits; actual about 3. Service fix live; widget script change waits for a publish.
 

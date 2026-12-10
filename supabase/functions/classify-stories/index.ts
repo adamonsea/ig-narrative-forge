@@ -130,10 +130,12 @@ Deno.serve(async (req) => {
         (assigned ?? []).filter((r: any) => validCategoryIds.has(r.category_id)).map((r: any) => r.story_id)
       );
 
+      // Only stories that belong to this feed: a feed owner can never classify another feed's stories.
       const { data: stories } = await service
         .from('stories')
-        .select('id, title')
-        .in('id', explicitIds);
+        .select('id, title, topic_articles!inner(topic_id)')
+        .in('id', explicitIds)
+        .eq('topic_articles.topic_id', topicId);
 
       for (const s of stories ?? []) {
         if (assignedIds.has(s.id)) continue;
