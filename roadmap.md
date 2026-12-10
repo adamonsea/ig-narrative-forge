@@ -160,3 +160,11 @@ Parked: audio briefings (already parked).
 - [ ] Later: self sign-up, auto top-up, volume discounts, VAT (accountant).
 - Motion system Phase 1 (10 Dec): motion.ts, haptics.ts, docs/motion.md, reference BlendScene. Phases 2–5 (feed, workspace, shop window, clean-up) to follow.
 - Security fixes (10 Dec): scheduled jobs system/admin only, public-address checks on server fetches, masked emails in logs, quiz/signup/widget/billing hardening. Reel exports now charge on start (no browser refunds).
+
+## Scheduled job health (10 Dec)
+- Estimate 3–6 credits; actual about 3.
+- Writing queue: was running every minute but skipping every story with no title as a "duplicate" (Pokémon Junior, since 30 Nov, 71 stories). Fixed; live.
+- Hourly drip-feed scheduler refused 04:00–09:00, letting in since 10:00 with the shared key; checked by hand.
+- Nightly clean-ups (03:15, 03:30) fixed; run by hand.
+- Queue alert now points at this project with the shared key; live.
+- Open: Pokémon Junior's source gives stories with no title (separate fix).

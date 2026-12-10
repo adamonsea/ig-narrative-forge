@@ -245,7 +245,9 @@ serve(async (req) => {
           articleTopicId = a?.topic_id || null;
         }
 
-        if (articleTitle && articleTopicId) {
+        // A missing title (stored as a placeholder like "Untitled") says nothing about the story, so never treat it as a duplicate.
+        const isPlaceholderTitle = /^\s*(untitled|no title|null|undefined)?\s*$/i.test(articleTitle);
+        if (articleTitle && !isPlaceholderTitle && articleTopicId) {
           const cutoff48h = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
           // Fetch recent stories scoped to the SAME topic via topic_articles join
           const { data: recentStories } = await supabase
