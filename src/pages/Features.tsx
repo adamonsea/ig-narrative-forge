@@ -17,7 +17,7 @@ const CHAPTERS: { id: FeatureSceneName; kicker: string; title: string; body: str
   { id: 'illustrate', kicker: 'Illustrate', title: 'Art for every story', body: 'Original artwork or photography aligned to your brand, for the stories you select.' },
   { id: 'publish', kicker: 'Publish', title: 'Approve once, appear everywhere', body: 'Your feed, email briefings, website widgets and social reels, all from one tap, maximising reach and efficiency.' },
   { id: 'grow', kicker: 'Grow', title: 'Readers become subscribers', body: 'Sign up in the feed. Readers become a valuable community.' },
-  { id: 'readers', kicker: 'Learn', title: 'See what lands', body: 'Reads, the headline that stops the scroll, and where readers drop off.' },
+  { id: 'readers', kicker: 'Learn', title: 'See what lands', body: 'Key insights and where readers drop off.' },
   { id: 'ask', kicker: 'Ask', title: 'Read in ChatGPT & Claude', body: 'Connect ChatGPT or Claude to a channel and ask what’s new. Answers come from your stories, with sources.' },
 ];
 
