@@ -183,3 +183,5 @@ Parked: audio briefings (already parked).
 - Stripe: own Curatr test account (Lindon East LLP) reconnected; Pro monthly/annual and 500-credit top-up recreated in test mode (10 Dec). Estimate 2–4, actual see meter.
 - Stripe test prices switched to GBP: Pro £15/month, £150/year, top-up £8 (10 Dec). Estimate 1–2, actual see meter.
 - Owner top-up sheet + Stripe webhook: one pack list, signed webhook, £ prices (10 Dec). Estimate 9–14, actual see meter.
+
+- Motion Phase 4, homepage scenes: estimate 3–5 credits, actual: see meter.

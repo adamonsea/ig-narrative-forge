@@ -7,11 +7,10 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePageFavicon } from '@/hooks/usePageFavicon';
 import { CookieConsent } from '@/components/CookieConsent';
 import { ExplainerOverlay } from '@/components/explainer/ExplainerOverlay';
-import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { motion, useReducedMotion, type Variants } from 'framer-motion';
 import { MaskRevealHeading } from '@/components/MaskRevealHeading';
 import { Play, ArrowRight, ChevronDown } from 'lucide-react';
-import { FeatureLoop } from '@/components/home/FeatureLoops';
 import { Menu } from 'lucide-react';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { FeedIdeaGenerator } from '@/components/home/FeedIdeaGenerator';
@@ -19,23 +18,11 @@ import { CuratrLogo } from '@/components/brand/CuratrLogo';
 import { HomeHeroMedia } from '@/components/home/HomeHeroMedia';
 import { NewsroomBand } from '@/components/home/NewsroomBand';
 import { DemoFeedSplitButton } from '@/components/home/DemoFeedSplitButton';
-import type { HomeSceneId } from '@/components/home/HomeSceneLoop';
+import { SourcesScene, FilterScene, WrittenScene, EditorScene, PublishScene, IllustratedScene, PlayModeScene, QuizScene } from '@/components/home/HomeScenes';
 import { BlendScene } from '@/components/home/BlendScene';
-
-const HomeSceneLoop = lazy(() => import('@/components/home/HomeSceneLoop'));
 
 const HEADING = 'font-display tracking-tight leading-[1.05] text-white text-[clamp(2.75rem,6vw,5.5rem)]';
 const BODY = 'text-[1.25rem] md:text-[1.5rem] leading-relaxed text-white/80 [text-wrap:pretty]';
-
-const SceneFallback = () => (
-  <div className="aspect-video w-full rounded-[2rem] border border-white/10 bg-shop-ink-deep" />
-);
-
-const Scene = ({ id, label }: { id: HomeSceneId; label: string }) => (
-  <Suspense fallback={<SceneFallback />}>
-    <HomeSceneLoop sceneId={id} label={label} />
-  </Suspense>
-);
 
 const HERO_LINE_1 = 'Run your own';
 const HERO_LINE_2 = 'news desks...';
@@ -137,7 +124,7 @@ const SplitSection = ({
 }: {
   flip?: boolean | undefined;
   copy: SectionCopyProps;
-  scene: { id: HomeSceneId; label: string } | ReactNode;
+  scene: ReactNode;
 }) => (
   <section className="mx-auto flex min-h-[90svh] max-w-7xl items-center py-20 md:py-28">
     <div className="grid w-full items-center gap-12 md:grid-cols-12 md:gap-16">
@@ -145,7 +132,7 @@ const SplitSection = ({
         <SectionCopy {...copy} />
       </div>
       <div className={`md:col-span-7 ${flip ? 'md:order-1' : ''}`}>
-        {scene && typeof scene === 'object' && 'id' in scene ? <Scene {...(scene as { id: HomeSceneId; label: string })} /> : scene}
+        {scene}
       </div>
     </div>
   </section>
@@ -319,7 +306,7 @@ const Index = () => {
           <div id="runs-itself" className="scroll-mt-8">
             <SplitSection
               copy={{ lead: '...Without', emphasis: 'hiring one', line: 'Curatr finds the stories that matter, every minute of every day, in the background.' }}
-              scene={{ id: 'sources', label: 'Sources light up one by one as the day’s article count climbs.' }}
+              scene={<SourcesScene />}
             />
           </div>
 
@@ -327,13 +314,13 @@ const Index = () => {
           <SplitSection
             flip
             copy={{ lead: 'Only what', emphasis: 'matters.', line: 'Everything irrelevant is filtered out before you, let alone your readers, see it.' }}
-            scene={{ id: 'filter', label: 'Irrelevant stories fall away while the relevant ones drop into place.' }}
+            scene={<FilterScene />}
           />
 
           {/* 4. Written */}
           <SplitSection
             copy={{ lead: 'Simplified. Illustrated.', emphasis: 'Curated.', line: 'Clean, readable briefings. Unified tone and pictures. Linked to source.' }}
-            scene={{ id: 'written', label: 'A story card is illustrated and its headline types itself out.' }}
+            scene={<WrittenScene />}
           />
 
           {/* Archive blend */}
@@ -346,7 +333,7 @@ const Index = () => {
           {/* 5. Editor */}
           <SplitSection
             copy={{ lead: 'You’re still the', emphasis: 'editor.', line: 'Approve, edit prioritise or spike anything in seconds. Drip feed your backlog.' }}
-            scene={{ id: 'editor', label: 'One story is approved and published while another is spiked.' }}
+            scene={<EditorScene />}
           />
 
           {/* 6. Made to be read */}
@@ -359,9 +346,9 @@ const Index = () => {
             />
             <div className="mx-auto mt-14 grid w-full max-w-6xl gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
               {[
-                { name: 'illustrations' as const, title: 'Illustrated' },
-                { name: 'play' as const, title: 'Play Mode' },
-                { name: 'quiz' as const, title: 'Quizzes' },
+                { name: 'illustrations', title: 'Illustrated', Comp: IllustratedScene },
+                { name: 'play', title: 'Play Mode', Comp: PlayModeScene },
+                { name: 'quiz', title: 'Quizzes', Comp: QuizScene },
               ].map((loop) => (
                 <motion.figure
                   key={loop.name}
@@ -371,9 +358,7 @@ const Index = () => {
                   transition={{ duration: 0.6, ease }}
                   className="text-center"
                 >
-                  <div className="[zoom:1.6] md:[zoom:1.3] lg:[zoom:1.6]">
-                    <FeatureLoop name={loop.name} />
-                  </div>
+                  <loop.Comp />
                   <figcaption className="mt-2 font-display text-2xl italic text-white md:text-3xl">{loop.title}</figcaption>
                 </motion.figure>
               ))}
@@ -389,7 +374,7 @@ const Index = () => {
               line="You own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
             />
             <div className="mx-auto mt-14 w-full max-w-5xl md:mt-20">
-              <Scene id="publish" label="One story fans out to a feed, a newsletter, a site widget, social carousels, ChatGPT and Claude." />
+              <PublishScene />
             </div>
           </section>
 
