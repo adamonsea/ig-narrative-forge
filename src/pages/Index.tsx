@@ -375,6 +375,16 @@ const Index = () => {
                 </motion.figure>
               ))}
             </div>
+            <motion.div {...hoverLift} className="mx-auto mt-12 inline-block md:mt-16">
+              <Link
+                to="/features"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'auto' })}
+                className="group inline-flex items-center gap-3 rounded-full border border-white/20 bg-white/5 px-8 py-4 text-lg font-medium text-white transition-colors hover:border-shop-mint/60 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-shop-mint"
+              >
+                See every feature
+                <ArrowRight className="h-5 w-5 text-shop-mint transition-transform group-hover:translate-x-1" aria-hidden="true" />
+              </Link>
+            </motion.div>
           </section>
 
           {/* 8. It's live */}
