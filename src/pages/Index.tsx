@@ -346,8 +346,8 @@ const Index = () => {
             <div className="mx-auto mt-14 grid w-full max-w-7xl items-start gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
               {[
                 { name: 'illustrations', title: 'Illustrated', Comp: IllustratedScene },
-                { name: 'play', title: 'Play Mode', Comp: PlayModeScene },
-                { name: 'quiz', title: 'Quizzes', Comp: QuizScene },
+                { name: 'play', title: 'Play Mode', Comp: PlayModeScene, scale: 0.7 },
+                { name: 'quiz', title: 'Quizzes', Comp: QuizScene, scale: 0.7 },
               ].map((loop) => (
                 <motion.figure
                   key={loop.name}
@@ -357,7 +357,7 @@ const Index = () => {
                   transition={{ duration: 0.6, ease }}
                   className="text-center"
                 >
-                  <loop.Comp />
+                  <div style={loop.scale ? { transform: `scale(${loop.scale})` } : undefined}><loop.Comp /></div>
                   <figcaption className="mt-2 font-display text-2xl italic text-white md:text-3xl">{loop.title}</figcaption>
                 </motion.figure>
               ))}
