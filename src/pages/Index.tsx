@@ -309,6 +309,13 @@ const Index = () => {
             />
           </div>
 
+          {/* Archive blend */}
+          <SplitSection
+            flip
+            copy={{ lead: 'Your archive,', emphasis: 'back in play.', line: 'Your stories, past and present, surface beside the complementary news, leading voices and events that make elevate their relevance.' }}
+            scene={<ArchiveScene />}
+          />
+
           {/* 3. Filter */}
           <SplitSection
             flip
@@ -320,13 +327,6 @@ const Index = () => {
           <SplitSection
             copy={{ lead: 'Simplified. Illustrated.', emphasis: 'Curated.', line: 'Clean, readable briefings. Unified tone and pictures. Linked to source.' }}
             scene={<WrittenScene />}
-          />
-
-          {/* Archive blend */}
-          <SplitSection
-            flip
-            copy={{ lead: 'Your archive,', emphasis: 'back in play.', line: 'Your stories, past and present, surface beside the complementary news, leading voices and events that make elevate their relevance.' }}
-            scene={<ArchiveScene />}
           />
 
           {/* 5. Editor */}
