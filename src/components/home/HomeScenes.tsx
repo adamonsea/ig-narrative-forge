@@ -301,21 +301,25 @@ const run_quiz: Run = (c, b) => {
 export const QuizScene = () => <Scene html={html_quiz} label="A quiz question appears with three answers, and the right one is picked." run={run_quiz} mini />;
 
 // ---- ArchiveScene ("Your best work, back in play") ----
-const html_archive = "<div class=\"col\"><div class=\"pack arc\" data-k=\"pack\"><svg class=\"arc-link\" data-k=\"link\" aria-hidden=\"true\"><path data-k=\"lp\" pathLength=\"1000\"/></svg><div class=\"card ghost arc-abs\" data-k=\"g2\"></div><div class=\"card ghost arc-abs\" data-k=\"g1\"></div><div class=\"card arc-abs\" data-k=\"own\"><div class=\"art w-art\"><svg viewBox=\"0 0 340 150\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><circle class=\"sun\" data-sun cx=\"250\" cy=\"62\" r=\"20\"/><path class=\"hill\" data-h1 d=\"M0 150V96c46-30 96-40 150-18s104 26 190-10v82Z\"/><path class=\"hill2\" data-h2 d=\"M0 150V120c70-22 140-24 210-6s92 12 130 2v34Z\"/></svg></div><div class=\"w-body\"><span class=\"tag\" data-k=\"tag\">From the archive</span><div class=\"lines\"><i></i><i></i><i style=\"width:58%\"></i></div></div></div><div class=\"card row arc-abs\" data-k=\"news\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:46%\"></i></div></div><div class=\"card row arc-abs\" data-k=\"event\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:52%\"></i></div><span class=\"date\" data-k=\"date\">Sat 14</span></div></div></div>";
+const html_archive = "<div class=\"col\"><div class=\"pack arc\" data-k=\"pack\"><svg class=\"arc-link\" data-k=\"link\" aria-hidden=\"true\"><path data-k=\"lp\" pathLength=\"1000\"/></svg><div class=\"arc-reel\" data-k=\"reel\"><div class=\"arc-strip\" data-k=\"strip\"><div class=\"card arc-row\"><span class=\"yr\">2019</span><div class=\"lines\"><i></i><i style=\"width:50%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2023</span><div class=\"lines\"><i></i><i style=\"width:67%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2016</span><div class=\"lines\"><i></i><i style=\"width:84%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2021</span><div class=\"lines\"><i></i><i style=\"width:61%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2024</span><div class=\"lines\"><i></i><i style=\"width:78%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2018</span><div class=\"lines\"><i></i><i style=\"width:55%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2022</span><div class=\"lines\"><i></i><i style=\"width:72%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2017</span><div class=\"lines\"><i></i><i style=\"width:89%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2020</span><div class=\"lines\"><i></i><i style=\"width:66%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2015</span><div class=\"lines\"><i></i><i style=\"width:83%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2023</span><div class=\"lines\"><i></i><i style=\"width:60%\"></i></div></div><div class=\"card arc-row\" data-k=\"hit\"><span class=\"yr\">2021</span><div class=\"lines\"><i></i><i style=\"width:77%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2019</span><div class=\"lines\"><i></i><i style=\"width:54%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2024</span><div class=\"lines\"><i></i><i style=\"width:71%\"></i></div></div><div class=\"card arc-row\"><span class=\"yr\">2018</span><div class=\"lines\"><i></i><i style=\"width:88%\"></i></div></div></div></div><div class=\"card arc-abs\" data-k=\"own\"><div class=\"art w-art\"><svg viewBox=\"0 0 340 150\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><circle class=\"sun\" data-sun cx=\"250\" cy=\"62\" r=\"20\"/><path class=\"hill\" data-h1 d=\"M0 150V96c46-30 96-40 150-18s104 26 190-10v82Z\"/><path class=\"hill2\" data-h2 d=\"M0 150V120c70-22 140-24 210-6s92 12 130 2v34Z\"/></svg></div><div class=\"w-body\"><span class=\"tag\" data-k=\"tag\">From the archive</span><div class=\"lines\"><i></i><i></i><i style=\"width:58%\"></i></div></div></div><div class=\"card row arc-abs\" data-k=\"news\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:46%\"></i></div></div><div class=\"card row arc-abs\" data-k=\"event\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:52%\"></i></div><span class=\"date\" data-k=\"date\">Sat 14</span></div></div></div>";
 const run_archive: Run = (c, b) => {
-  // A story in five beats: news arrives; an event arrives with a date; the date lights and a line runs down
-  // to the archive; the right archive piece rises and slots in between, the event making room; it's
-  // highlighted, its picture settles, "From the archive" lights. Then a held beat and the reflection.
+  // Six beats: news arrives; an event arrives with its date; the date lights and a line runs down to a deep
+  // archive reel; the reel spins through years of stories and locks on one; that piece is plucked out and
+  // rises into the feed, the event making room; it's highlighted and "From the archive" lights. Then the reflection.
   const { q, a } = c, G=16;
-  const pack=q('pack'), news=q('news'), ev=q('event'), own=q('own'), g1=q('g1'), g2=q('g2'), date=q('date');
+  const pack=q('pack'), news=q('news'), ev=q('event'), own=q('own'), reel=q('reel'), strip=q('strip'), hit=q('hit'), date=q('date');
   const hN=news.offsetHeight, hE=ev.offsetHeight, hA=own.offsetHeight;
+  const rows=[...strip.children] as HTMLElement[], rH=rows[0].offsetHeight, rStep=rows[1].offsetTop-rows[0].offsetTop;
+  const reelH=rH*3+(rStep-rH)*2;
   const evTop=hN+G, stackTop=evTop+hE+72, archTop=hN+G, evFinal=archTop+hA+G;
-  news.style.top='0px'; ev.style.top=evTop+'px'; [own,g1,g2].forEach(x=>{x.style.top=stackTop+'px'}); [g1,g2].forEach(x=>{x.style.height=hA+'px'});
-  pack.style.height=Math.max(stackTop+hA+40, evFinal+hE)+'px';
-  // the archive waits below, quiet
-  a(g2,[{transform:'translateY(36px) scale(.9)',opacity:0},{transform:'translateY(28px) scale(.9)',opacity:.55}],500,b+150);
-  a(g1,[{transform:'translateY(22px) scale(.95)',opacity:0},{transform:'translateY(14px) scale(.95)',opacity:.75}],500,b+200);
-  a(own,[{transform:'translateY(8px)',opacity:0},{transform:'none',opacity:.7}],500,b+250);
+  news.style.top='0px'; ev.style.top=evTop+'px'; own.style.top=archTop+'px';
+  reel.style.top=stackTop+'px'; reel.style.height=reelH+'px';
+  pack.style.height=Math.max(stackTop+reelH+40, evFinal+hE)+'px';
+  const hitIdx=rows.indexOf(hit), land=-(hitIdx-1)*rStep, startY=-1*rStep;
+  const fromY=stackTop+reelH/2-hA/2-archTop;
+  // the archive waits below: many stories, quiet
+  a(reel,[{opacity:0,transform:'translateY(10px)'},{opacity:.85,transform:'none'}],500,b+200);
+  a(strip,[{transform:`translateY(${startY}px)`},{transform:`translateY(${startY}px)`}],10,0);
   // 1. news, 2. an event with its date
   c.dock(news,450); c.lines(news,700);
   c.dock(ev,1150); c.lines(ev,1400);
@@ -324,24 +328,27 @@ const run_archive: Run = (c, b) => {
   const lp=q('lp'), cx=pack.offsetWidth/2, svg=q('link');
   svg.setAttribute('viewBox',`0 0 ${pack.offsetWidth} ${pack.offsetHeight}`);
   lp.setAttribute('d',`M${cx},${evTop+hE} V${stackTop}`);
-  a(lp,[{strokeDasharray:'1000 1000',strokeDashoffset:1000,opacity:1},{strokeDasharray:'1000 1000',strokeDashoffset:0,opacity:1}],520,2250,EASE_IO);
-  // 4. the archive piece rises and slots in; the event makes room; the rest of the stack settles away
-  const up=archTop-stackTop;
-  a(ev,[{transform:'none'},{transform:`translateY(${evFinal-evTop}px)`}],S.glide.ms,2850,S.glide.easing);
-  a(own,[{transform:'none',opacity:.7},{transform:`translateY(${up}px)`,opacity:1}],S.glide.ms,2900,S.glide.easing);
-  a(lp,[{opacity:1},{opacity:0}],400,3150);
-  a(g1,[{transform:'translateY(14px) scale(.95)',opacity:.75},{transform:'translateY(40px) scale(.95)',opacity:0}],420,2950);
-  a(g2,[{transform:'translateY(28px) scale(.9)',opacity:.55},{transform:'translateY(54px) scale(.9)',opacity:0}],420,3000);
+  a(lp,[{strokeDasharray:'1000 1000',strokeDashoffset:1000,opacity:1},{strokeDasharray:'1000 1000',strokeDashoffset:0,opacity:1}],420,2250,EASE_IO);
+  // 4. the reel spins through the years and slows to a stop on the right piece
+  a(reel,[{opacity:.85},{opacity:1}],200,2550);
+  a(strip,[{transform:`translateY(${startY}px)`},{transform:`translateY(${land}px)`}],1300,2600,'cubic-bezier(.3,0,.12,1)');
+  a(hit,[{boxShadow:'0 0 0 0 transparent'},{boxShadow:`0 0 0 2px ${MINT}, 0 0 28px ${MINT.replace(')',' / .45)')}`}],220,3900,EASE_OUT);
+  // 5. plucked: it lifts out of the reel and rises into the feed; the event makes room; the reel rests
+  a(own,[{transform:`translateY(${fromY}px) scale(.82)`,opacity:0},{transform:`translateY(${fromY}px) scale(.9)`,opacity:1}],260,4150,EASE_OUT);
+  a(own,[{transform:`translateY(${fromY}px) scale(.9)`},{transform:'none'}],S.glide.ms,4400,S.glide.easing);
+  a(ev,[{transform:'none'},{transform:`translateY(${evFinal-evTop}px)`}],S.glide.ms,4350,S.glide.easing);
+  a(lp,[{opacity:1},{opacity:0}],300,4150);
+  a(reel,[{opacity:1,transform:'none'},{opacity:0,transform:'translateY(24px)'}],420,4450);
   // highlighted as it lands: a mint edge glows and fades, the picture settles, the tag lights
-  a(own,[{boxShadow:'0 0 0 1px rgba(255,255,255,.12), 0 18px 45px -12px rgba(6,4,20,.6)'},{boxShadow:`0 0 0 2px ${MINT}, 0 0 56px ${MINT.replace(')',' / .4)')}`,offset:.35},{boxShadow:'0 0 0 1px rgba(255,255,255,.12), 0 18px 45px -12px rgba(6,4,20,.6)'}],1600,3450);
-  a(own.querySelector('[data-h1]')!,[{transform:'translateY(50px)'},{transform:'none'}],S.glide.ms,3300,S.glide.easing);
-  a(own.querySelector('[data-h2]')!,[{transform:'translateY(40px)'},{transform:'none'}],S.glide.ms,3380,S.glide.easing);
+  a(own,[{boxShadow:'0 0 0 1px rgba(255,255,255,.12), 0 18px 45px -12px rgba(6,4,20,.6)'},{boxShadow:`0 0 0 2px ${MINT}, 0 0 56px ${MINT.replace(')',' / .4)')}`,offset:.35},{boxShadow:'0 0 0 1px rgba(255,255,255,.12), 0 18px 45px -12px rgba(6,4,20,.6)'}],1400,4800);
+  a(own.querySelector('[data-h1]')!,[{transform:'translateY(50px)'},{transform:'none'}],S.glide.ms,4650,S.glide.easing);
+  a(own.querySelector('[data-h2]')!,[{transform:'translateY(40px)'},{transform:'none'}],S.glide.ms,4730,S.glide.easing);
   const sun=own.querySelector<SVGElement>('[data-sun]')!;sun.style.transformBox='fill-box';sun.style.transformOrigin='center';
-  a(sun,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,3650,S.pop.easing);
-  a(q('tag'),[{opacity:.35},{opacity:1}],300,3500);
-  c.lines(own,3550);
-  // 5. a held beat, then the reflection
-  c.ring(pack,3650+500+M.hold*1000);
+  a(sun,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,4950,S.pop.easing);
+  a(q('tag'),[{opacity:.35},{opacity:1}],300,4850);
+  c.lines(own,4900);
+  // 6. a held beat, then the reflection
+  c.ring(pack,4950+500+M.hold*1000);
 };
 run_archive.final = (c) => { const d=c.q('date'); d.style.color='#0B1522'; d.style.backgroundColor=MINT; };
-export const ArchiveScene = () => <Scene html={html_archive} label="News arrives, then an event. The event's date lights up and calls up a story from the archive, which rises and slots in between them, highlighted." run={run_archive} />;
+export const ArchiveScene = () => <Scene html={html_archive} label="News arrives, then an event. Its date lights up and sets a deep archive of past stories spinning. It stops on one, which is plucked out and slots into the feed between them, highlighted." run={run_archive} />;
