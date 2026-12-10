@@ -174,3 +174,8 @@ Parked: audio briefings (already parked).
 - Paid gate built on the server, inert until billing is switched on (global switch or one test account). Covers publishing, sign-ups, RSS, widget, ChatGPT & Claude from every screen. Existing public feeds untouched. Live.
 - Design guide: admin check now runs before the guide loads. Needs a publish.
 - Article fetches re-check every redirect hop (max 5). Live.
+
+## Scheduled call timeouts (10 Dec)
+- Estimate 3–6 credits; actual: see meter.
+- Cause: 13 scheduled calls had no wait set, so the database stopped waiting after 5 seconds (the work still finished). All now wait 60 seconds like the rest. Live.
+- Real address-lookup failures: about 1 an hour, platform side; next run picks up.
