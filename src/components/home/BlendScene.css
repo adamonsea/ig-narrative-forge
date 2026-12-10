@@ -1,5 +1,5 @@
 /* Homepage blend scene. Scene tokens live in styles.css (--scene-*). Flat fills only. */
-.bs-stage{position:relative;aspect-ratio:7/6;border-radius:28px;background:hsl(var(--scene-deep));overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bs-stage{position:relative;aspect-ratio:7/6;overflow:visible;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .bs-col{position:absolute;left:50%;top:48%;width:min(56%,340px);transform:translate(-50%,-50%)}
 .bs-pre .bs-col{visibility:hidden}
 .bs-pack{position:relative;display:grid;gap:8px}
