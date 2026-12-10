@@ -319,7 +319,7 @@ const Index = () => {
           {/* 3. Filter */}
           <SplitSection
             flip
-            copy={{ lead: 'Only what', emphasis: 'matters.', line: 'Low value content or events are filtered out before you, let alone your readers, see them.' }}
+            copy={{ lead: 'Only what', emphasis: 'matters.', line: 'Low value sector content or minor events are filtered out before you, let alone your readers, see them.' }}
             scene={<FilterScene />}
           />
 
