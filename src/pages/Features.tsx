@@ -14,7 +14,7 @@ const CHAPTERS: { id: FeatureSceneName; kicker: string; title: string; body: str
   { id: 'gather', kicker: 'Gather', title: 'Select sources, set and forget', body: 'Add almost any news site.' },
   { id: 'filter', kicker: 'Filter', title: 'Only what belongs', body: 'Your topics and keywords decide what stays and what goes.' },
   { id: 'brief', kicker: 'Brief', title: 'Long reads, made quick', body: 'Each story becomes a few swipeable slides in your tone of voice, credited to the original reporter.' },
-  { id: 'illustrate', kicker: 'Illustrate', title: 'Art for every story', body: 'Original artwork or photography aligned to your brand, for the stories you select. Image style library extended frequently.' },
+  { id: 'illustrate', kicker: 'Illustrate', title: 'Art for every story', body: 'Original artwork or photography aligned to your brand, for the stories you select.' },
   { id: 'publish', kicker: 'Publish', title: 'Approve once, appear everywhere', body: 'Your feed, email briefings, website widgets and social reels, all from one tap, maximising reach and efficiency.' },
   { id: 'grow', kicker: 'Grow', title: 'Readers become subscribers', body: 'A sign-up CTAs sit in the feed. Readers become lists and your audience becomes a community' },
   { id: 'readers', kicker: 'Learn', title: 'See what lands', body: 'Reads, the headline that stops the scroll, and where readers drop off.' },
