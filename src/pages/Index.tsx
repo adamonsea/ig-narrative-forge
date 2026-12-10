@@ -304,7 +304,7 @@ const Index = () => {
           {/* 2. Sources */}
           <div id="runs-itself" className="scroll-mt-8">
             <SplitSection
-              copy={{ lead: '...Without', emphasis: 'hiring one', line: 'Curatr finds the stories that matter, every minute of every day, in the background.' }}
+              copy={{ lead: '...Without', emphasis: 'hiring one', line: 'Curatr finds the stories that matter, every minute of every day, in the background...' }}
               scene={<SourcesScene />}
             />
           </div>
@@ -312,7 +312,7 @@ const Index = () => {
           {/* Archive blend */}
           <SplitSection
             flip
-            copy={{ lead: 'Your archive,', emphasis: 'back in play.', line: 'It pairs these with your stories, past and present. An engaging mix of leading voices, blogs and events that give your content new relevance.' }}
+            copy={{ lead: 'Your archive,', emphasis: 'back in play.', line: '...It pairs these with your own stories, past and present. An engaging mix of leading voices, blogs and events that give your content new relevance.' }}
             scene={<ArchiveScene />}
           />
 
