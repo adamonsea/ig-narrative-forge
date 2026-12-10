@@ -127,10 +127,10 @@ const SplitSection = ({
 }) => (
   <section className="mx-auto flex min-h-[100svh] max-w-7xl items-center py-20 md:py-28">
     <div className="grid w-full items-center gap-12 md:grid-cols-12 md:gap-16">
-      <div className={`md:col-span-4 ${flip ? 'md:order-2' : ''}`}>
+      <div className={`order-2 md:col-span-4 ${flip ? 'md:order-2' : 'md:order-1'}`}>
         <SectionCopy {...copy} />
       </div>
-      <div className={`md:col-span-8 ${flip ? 'md:order-1' : ''}`}>
+      <div className={`order-1 md:col-span-8 ${flip ? 'md:order-1' : 'md:order-2'}`}>
         {scene}
       </div>
     </div>
@@ -343,26 +343,30 @@ const Index = () => {
 
           {/* 6. Publish */}
           <section className="mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center py-20 md:py-28">
+            <div className="order-2 md:order-1">
             <SectionCopy
               center
               lead="From everywhere"
               emphasis="to everyone."
               line="You own the channel. Curatr publishes to feeds, newsletters, widgets on your sites, social carousel assets, APIs, webhooks and MCP servers."
             />
-            <div className="mx-auto mt-14 w-full max-w-7xl md:mt-20">
+            </div>
+            <div className="order-1 mx-auto mb-14 w-full max-w-7xl md:order-2 md:mb-0 md:mt-20">
               <PublishScene />
             </div>
           </section>
 
           {/* 7. Made to be read */}
           <section className="mx-auto flex min-h-[90svh] max-w-7xl flex-col justify-center py-20 md:py-28">
+            <div className="order-2 md:order-1">
             <SectionCopy
               center
               lead="And always made to be"
               emphasis="read."
               line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add deeper engagement."}
             />
-            <div className="mx-auto mt-14 grid w-full max-w-7xl items-start gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
+            </div>
+            <div className="order-1 mx-auto mb-14 grid w-full max-w-7xl items-start gap-10 md:order-2 md:mb-0 md:mt-20 md:grid-cols-3 md:gap-10">
               {[
                 { name: 'illustrations', title: 'Illustrated', Comp: IllustratedScene },
                 { name: 'play', title: 'Play Mode', Comp: PlayModeScene, scale: 0.7 },
@@ -381,7 +385,7 @@ const Index = () => {
                 </motion.figure>
               ))}
             </div>
-            <motion.div {...hoverLift} className="mx-auto mt-12 inline-block md:mt-16">
+            <motion.div {...hoverLift} className="order-3 mx-auto mt-12 inline-block md:mt-16">
               <Link
                 to="/features"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'auto' })}
