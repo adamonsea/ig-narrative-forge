@@ -335,7 +335,20 @@ const Index = () => {
             scene={<EditorScene />}
           />
 
-          {/* 6. Made to be read */}
+          {/* 6. Publish */}
+          <section className="mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center py-20 md:py-28">
+            <SectionCopy
+              center
+              lead="From everywhere"
+              emphasis="to everyone."
+              line="You own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
+            />
+            <div className="mx-auto mt-14 w-full max-w-7xl md:mt-20">
+              <PublishScene />
+            </div>
+          </section>
+
+          {/* 7. Made to be read */}
           <section className="mx-auto flex min-h-[90svh] max-w-7xl flex-col justify-center py-20 md:py-28">
             <SectionCopy
               center
@@ -361,19 +374,6 @@ const Index = () => {
                   <figcaption className="mt-2 font-display text-2xl italic text-white md:text-3xl">{loop.title}</figcaption>
                 </motion.figure>
               ))}
-            </div>
-          </section>
-
-          {/* 7. Publish */}
-          <section className="mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center py-20 md:py-28">
-            <SectionCopy
-              center
-              lead="From everywhere"
-              emphasis="to everyone."
-              line="You own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
-            />
-            <div className="mx-auto mt-14 w-full max-w-7xl md:mt-20">
-              <PublishScene />
             </div>
           </section>
 
