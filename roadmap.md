@@ -1,3 +1,6 @@
+## Legacy story-reader security (10 Dec)
+- [x] Browser access revoked to the unused legacy reader; anonymous refusal verified, tenant isolation 24/24 and feed smoke 15/15 passed. Basic scanner no longer detects the finding. Deep scan already pending; no frontend publication. Signed-in Desk not checked.
+
 ## Feed branding optimisation (10 Dec)
 - [x] Real compressed uploads and immutable URLs; six logos and four icons processed, three regression tests, feed smoke 15/15 and tenant isolation 23/23. Phone/desktop logo and repeat-visit URL checks passed. Owner upload click unavailable without sign-in; frontend not published. Cap: 6 credits.
 

@@ -1,0 +1,2 @@
+REVOKE EXECUTE ON FUNCTION public.get_topic_stories(text, text, integer, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_topic_stories(text, text, integer, integer) TO service_role;

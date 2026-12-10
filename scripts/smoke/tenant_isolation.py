@@ -87,5 +87,22 @@ s, _ = call(f"mcp-feed/{PRIVATE}", method="GET"); check("ChatGPT/Claude refuses 
 s, body = call(f"topic-manifest?slug={PRIVATE}", method="GET")
 check("manifest shows no private branding", s != 200 or "logo" not in body.lower(), str(s))
 
+# Retired legacy reader must remain inaccessible through the public Data API.
+req = urllib.request.Request(
+    f"{SUPA}/rest/v1/rpc/get_topic_stories",
+    data=json.dumps({"p_topic_slug": "eastbourne"}).encode(),
+    headers={"Content-Type": "application/json", "apikey": ANON, "Authorization": f"Bearer {ANON}"},
+    method="POST",
+)
+try:
+    with urllib.request.urlopen(req, timeout=40) as response:
+        status, body = response.status, response.read().decode()
+except urllib.error.HTTPError as error:
+    status, body = error.code, error.read().decode()
+except Exception as error:
+    status, body = 0, json.dumps({"code": "network_error"})
+code = json.loads(body).get("code") if status != 200 else None
+check("retired story reader refuses anonymous callers", status in (401, 403, 404) and code in ("42501", "PGRST202"), str(status))
+
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
