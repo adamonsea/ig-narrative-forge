@@ -444,14 +444,14 @@
     --shop-mint: 155 100% 67%;
   /* Scene tokens (shop-window scenes). Flat ink steps + one accent. */
   --scene-deep: 214 51% 9%;   /* #0B1522 */
-  --scene-panel: 227 41% 13%;   /* #141A30 */
-  --scene-card: 227 41% 18%;   /* #1B2340 */
-  --scene-fill: 227 37% 23%;   /* #252E50 */
-  --scene-tone: 227 34% 29%;   /* #303B62 */
-  --scene-line: 227 32% 33%;   /* #3A4670 */
-  --scene-icon: 226 27% 41%;   /* #4D5A86 */
-  --scene-soft: 227 26% 63%;   /* #8792B8 */
-  --scene-ring: 227 32% 33%;   /* #3A4670 */
+  --scene-panel: 250 33% 18%;   /* #241F3E */
+  --scene-card: 249 33% 24%;   /* #2E2850 */
+  --scene-fill: 249 32% 29%;   /* #3A3363 */
+  --scene-tone: 249 29% 36%;   /* #4A4278 */
+  --scene-line: 249 29% 41%;   /* #544B88 */
+  --scene-icon: 249 27% 53%;   /* #7066A8 */
+  --scene-soft: 250 38% 74%;   /* #ACA4D6 */
+  --scene-ring: 249 29% 41%;   /* #544B88 */
   --scene-glint: 155 100% 67%;   /* #57FFB9 */
   --scene-mint: 155 100% 67%;   /* #57FFB9 */
     --shop-mint-hover: 155 100% 60%;

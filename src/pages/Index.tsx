@@ -128,10 +128,10 @@ const SplitSection = ({
 }) => (
   <section className="mx-auto flex min-h-[90svh] max-w-7xl items-center py-20 md:py-28">
     <div className="grid w-full items-center gap-12 md:grid-cols-12 md:gap-16">
-      <div className={`md:col-span-5 ${flip ? 'md:order-2' : ''}`}>
+      <div className={`md:col-span-4 ${flip ? 'md:order-2' : ''}`}>
         <SectionCopy {...copy} />
       </div>
-      <div className={`md:col-span-7 ${flip ? 'md:order-1' : ''}`}>
+      <div className={`md:col-span-8 ${flip ? 'md:order-1' : ''}`}>
         {scene}
       </div>
     </div>
@@ -337,14 +337,14 @@ const Index = () => {
           />
 
           {/* 6. Made to be read */}
-          <section className="mx-auto flex min-h-[90svh] max-w-6xl flex-col justify-center py-20 md:py-28">
+          <section className="mx-auto flex min-h-[90svh] max-w-7xl flex-col justify-center py-20 md:py-28">
             <SectionCopy
               center
               lead="Made to be"
               emphasis="read."
               line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add interaction."}
             />
-            <div className="mx-auto mt-14 grid w-full max-w-6xl gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
+            <div className="mx-auto mt-14 grid w-full max-w-7xl gap-10 md:mt-20 md:grid-cols-3 md:gap-10">
               {[
                 { name: 'illustrations', title: 'Illustrated', Comp: IllustratedScene },
                 { name: 'play', title: 'Play Mode', Comp: PlayModeScene },
@@ -366,14 +366,14 @@ const Index = () => {
           </section>
 
           {/* 7. Publish */}
-          <section className="mx-auto flex min-h-[90svh] max-w-6xl flex-col justify-center py-20 md:py-28">
+          <section className="mx-auto flex min-h-[90svh] max-w-7xl flex-col justify-center py-20 md:py-28">
             <SectionCopy
               center
               lead="From everywhere"
               emphasis="to everyone."
               line="You own it all. Your feeds, a newsletter, a widget on your sites, social carousels, and ChatGPT & Claude."
             />
-            <div className="mx-auto mt-14 w-full max-w-5xl md:mt-20">
+            <div className="mx-auto mt-14 w-full max-w-6xl md:mt-20">
               <PublishScene />
             </div>
           </section>

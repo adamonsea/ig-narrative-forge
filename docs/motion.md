@@ -8,8 +8,8 @@ Use only motion.ts tokens; never hard-code durations, easings or springs. Bespok
 - Pacing for human eyes: 0.15s breath first; one thing moves at a time; arrivals gather pace; 0.5s still hold before the ending; lines draw while a card settles; composition complete within 5s.
 - Scene ending: a 1px low-contrast focus stroke draws both ways from top centre and meets at the bottom; one faint glint, then rest. Never loops.
 - Scenes play when 40% in view, replay on re-entry or tap, pause off-screen. No text hints or pause buttons.
-- Scene look: flat fills from --scene-* tokens, no gradients or transparency, one mint accent, placeholder text as 3 lines in one tone (last line shorter, length varies), Lucide icons filled solid in a left column, odd numbers of things.
-- Brand colours: navy #0B1522 and mint #57FFB9; scene greys are indigo-navy tints that sit in the homepage's violet-tinted navy (--scene-* tokens). A soft brand-purple glow sits behind each scene (.hs-glow); never a box.
+- Scene look: glass, as on the Features page: soft gradient surfaces with slight translucency, a 1px light edge and a deep soft shadow, in the hero's purples (--scene-* tokens, hue ~250), one mint accent, one mint accent, placeholder text as 3 lines in one tone (last line shorter, length varies), Lucide icons filled solid in a left column, odd numbers of things.
+- Colours: the hero's purples for scene surfaces, brand mint #57FFB9 as the one accent, a soft brand-purple glow behind each scene (.hs-glow). No blue-grey.
 - Scenes sit directly on the page: no box, border or background behind them. The focus stroke is the only frame.
 - Haptics via haptics.ts (tick, confirm, success) on direct touch only, never on autoplay or scroll.
 - Reduced motion: fades only. Animate transform, opacity and SVG stroke only.

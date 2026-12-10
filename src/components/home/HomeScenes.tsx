@@ -129,7 +129,7 @@ function Scene({ html, label, run, mini }: { html: string; label: string; run: R
 const html_sources = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"card counter\" data-k=\"head\"><span class=\"tag\">Found today</span><span class=\"num\" data-k=\"num\">0</span></div><div class=\"srcs\"><div class=\"src\" data-k=\"s0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg></div><div class=\"src\" data-k=\"s1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"5\" cy=\"19\" r=\"2.2\" stroke=\"none\"/><path class=\"arc\" d=\"M4 11a9 9 0 0 1 9 9\"/><path class=\"arc\" d=\"M4 4a16 16 0 0 1 16 16\"/></svg></div><div class=\"src\" data-k=\"s2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg></div><div class=\"src\" data-k=\"s3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"8.5\" y=\"2\" width=\"7\" height=\"12\" rx=\"3.5\"/><path class=\"arc\" d=\"M5 11a7 7 0 0 0 14 0M12 18v4\"/></svg></div><div class=\"src\" data-k=\"s4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg></div></div><div class=\"inbox\" data-k=\"inbox\"><div class=\"card row inc\" data-k=\"c0\" data-src=\"0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:54%\"></i></div></div><div class=\"card row inc\" data-k=\"c1\" data-src=\"2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:68%\"></i></div></div><div class=\"card row inc\" data-k=\"c2\" data-src=\"4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:47%\"></i></div></div><div class=\"card row inc\" data-k=\"c3\" data-src=\"1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"5\" cy=\"19\" r=\"2.2\" stroke=\"none\"/><path class=\"arc\" d=\"M4 11a9 9 0 0 1 9 9\"/><path class=\"arc\" d=\"M4 4a16 16 0 0 1 16 16\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:61%\"></i></div></div><div class=\"card row inc\" data-k=\"c4\" data-src=\"3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect x=\"8.5\" y=\"2\" width=\"7\" height=\"12\" rx=\"3.5\"/><path class=\"arc\" d=\"M5 11a7 7 0 0 0 14 0M12 18v4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:72%\"></i></div></div><div class=\"card row inc\" data-k=\"c5\" data-src=\"0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:50%\"></i></div></div><div class=\"card row inc\" data-k=\"c6\" data-src=\"2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:58%\"></i></div></div></div></div></div>";
 // eslint-disable-next-line
 const run_sources: Run = (c, b) => {
-  const { q, a } = c, num=q('num'), pack=q('pack'), inbox=q('inbox'), H=56, G=8;
+  const { q, a } = c, num=q('num'), pack=q('pack'), inbox=q('inbox'), H=84, G=12;
   const cards=[...inbox.querySelectorAll<HTMLElement>('.inc')], tiles=[0,1,2,3,4].map(i=>q('s'+i));
   const T=[850,1300,1700,2050,2350,2600,2820];          // deliveries gather pace
   const V=[0,6,15,23,34,41,52,67];                       // each delivery brings several stories
@@ -165,7 +165,7 @@ export const SourcesScene = () => <Scene html={html_sources} label="Five kinds o
 const html_filter = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"card row\" data-k=\"f0\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:61%\"></i></div></div><div class=\"card row\" data-k=\"f1\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:44%\"></i></div></div><div class=\"card row\" data-k=\"f2\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:73%\"></i></div></div><div class=\"card row\" data-k=\"f3\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path class=\"cut\" d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:56%\"></i></div></div><div class=\"card row\" data-k=\"f4\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/><path class=\"cut\" d=\"M3 10h18\"/></svg><div class=\"lines\"><i></i><i></i><i style=\"width:49%\"></i></div></div></div></div>";
 // eslint-disable-next-line
 const run_filter: Run = (c, b) => {
-  const { q, a } = c, r=[0,1,2,3,4].map(i=>q('f'+i)), gap=8;
+  const { q, a } = c, r=[0,1,2,3,4].map(i=>q('f'+i)), gap=12;
   r.forEach((x,i)=>{c.dock(x,b+i*M.stagger*1000);c.lines(x,b+250+i*M.stagger*1000)});
   const exit=Math.round(460*M.exitScale);
   [[1,1350],[3,1750]].forEach(([i,at])=>a(r[i],[{transform:'none',opacity:1},{transform:'translateY(18px) scale(.96)',opacity:0}],exit,at));
@@ -204,7 +204,7 @@ export const WrittenScene = () => <Scene html={html_written} label="A dense orig
 const html_editor = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div class=\"card row\" data-k=\"e1\"><span class=\"ed-ic\"><svg class=\"ic\" data-k=\"pend\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg><svg class=\"ic ok\" data-k=\"ok\" viewBox=\"0 0 24 24\" style=\"opacity:0\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path class=\"cut\" d=\"m8 12 3 3 5-6\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:64%\"></i></div></div><div class=\"card row\" data-k=\"e2\"><span class=\"ed-ic\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:41%\"></i></div></div><div class=\"card row\" data-k=\"e3\"><span class=\"ed-ic\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:57%\"></i></div></div><div class=\"card row back\" data-k=\"e4\"><span class=\"ed-ic\"><svg class=\"ic\" viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg></span><div class=\"lines\"><i></i><i></i><i style=\"width:69%\"></i></div></div></div></div>";
 // eslint-disable-next-line
 const run_editor: Run = (c, b) => {
-  const { q, a } = c, e=[1,2,3,4].map(i=>q('e'+i)), gap=8;
+  const { q, a } = c, e=[1,2,3,4].map(i=>q('e'+i)), gap=12;
   e[3].style.top=e[2].offsetTop+'px';
   [0,1,2].forEach(i=>{a(e[i],[{transform:`translateY(${M.rise}px)`,opacity:0},{transform:'none',opacity:1}],400,b+i*M.stagger*1000);c.lines(e[i],b+150+i*M.stagger*1000)});
   a(e[3],[{opacity:0},{opacity:0}],1,0);
@@ -266,24 +266,24 @@ const html_play = "<div class=\"col\"><div class=\"pack\" data-k=\"pack\"><div c
 // eslint-disable-next-line
 const run_play: Run = (c, b) => {
   const { q, a } = c, d=[q('p1'),q('p2'),q('p3')], LIGHT=SOFT;
-  const back=i=>`translateY(${i*10}px) scale(${1-i*.05})`;
-  d.forEach((x,i)=>a(x,[{transform:`translateY(${i*10+M.rise}px) scale(${1-i*.05})`,opacity:0},{transform:back(i),opacity:1}],400,b+i*M.stagger*1000));
+  const back=i=>`translateY(${i*15}px) scale(${1-i*.05})`;
+  d.forEach((x,i)=>a(x,[{transform:`translateY(${i*15+M.rise}px) scale(${1-i*.05})`,opacity:0},{transform:back(i),opacity:1}],400,b+i*M.stagger*1000));
   d.forEach((x,i)=>c.lines(x,b+200+i*60));
   [q('vd'),q('vu')].forEach((v,i)=>a(v,[{opacity:0,transform:`translateY(${M.rise}px)`},{opacity:1,transform:'none'}],400,b+250+i*60));
   const ex=Math.round(460*M.exitScale), su=q('su'), sd=q('sd');
   // 1. drag right; thumbs up lands on the card and the button lights; the card flies right
-  a(d[0],[{transform:back(0)},{transform:'translateX(26px)'}],S.glide.ms,900,S.glide.easing);
+  a(d[0],[{transform:back(0)},{transform:'translateX(39px)'}],S.glide.ms,900,S.glide.easing);
   a(su,[{transform:'scale(.4)',opacity:0},{transform:'none',opacity:1}],S.pop.ms,980,S.pop.easing);
   c.light(q('vu').querySelector('.th'),980);
-  a(d[0],[{transform:'translateX(26px)',opacity:1},{transform:'translateX(140%)',opacity:0}],ex,1420);
+  a(d[0],[{transform:'translateX(39px)',opacity:1},{transform:'translateX(140%)',opacity:0}],ex,1420);
   a(d[1],[{transform:back(1)},{transform:back(0)}],S.glide.ms,1520,S.glide.easing);
   a(d[2],[{transform:back(2)},{transform:back(1)}],S.glide.ms,1580,S.glide.easing);
   // 2. drag left; thumbs down shows; the card flies left
-  a(d[1],[{transform:back(0)},{transform:'translateX(-26px)'}],S.glide.ms,2050,S.glide.easing);
+  a(d[1],[{transform:back(0)},{transform:'translateX(-39px)'}],S.glide.ms,2050,S.glide.easing);
   a(sd,[{opacity:0},{opacity:1}],200,2120);
   const vdt=q('vd').querySelector('.th');
   a(vdt,[{fill:ICON,stroke:ICON},{fill:LIGHT,stroke:LIGHT,offset:.3},{fill:LIGHT,stroke:LIGHT,offset:.5},{fill:ICON,stroke:ICON}],900,2120);
-  a(d[1],[{transform:'translateX(-26px)',opacity:1},{transform:'translateX(-140%)',opacity:0}],ex,2520);
+  a(d[1],[{transform:'translateX(-39px)',opacity:1},{transform:'translateX(-140%)',opacity:0}],ex,2520);
   a(d[2],[{transform:back(1)},{transform:back(0)}],S.glide.ms,2620,S.glide.easing);
   c.ring(q('pack'),2620+S.glide.ms*.5+M.hold*1000);
 };
