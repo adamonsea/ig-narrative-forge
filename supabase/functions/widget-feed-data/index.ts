@@ -1,4 +1,5 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
+import { safeItem } from './safeOutput.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { WIDGET_SOURCE_NAMES } from "../_shared/publisherNames.ts";
@@ -479,13 +480,13 @@ serve(async (req) => {
 
       return new Response(
         JSON.stringify({
-          feed: feedData,
+          feed: safeItem(feedData),
           content,
           style,
           ...(mix ? { mix } : {}),
           available: { stories: working.length > 0, events: allEvents.length > 0 },
-          stories: shownStories,
-          events: shownEvents,
+          stories: shownStories.map(safeItem),
+          events: shownEvents.map(safeItem),
         }),
         { 
           status: 200, 

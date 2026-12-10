@@ -1,3 +1,6 @@
+## Security: widget content escaping (10 Dec)
+- Done. Estimate 3–5 credits; actual about 3. Service fix live; widget script change waits for a publish.
+
 ## Homepage archive section (10 Dec)
 - [x] Archive blend section and scene added; alternating splits and exact distribution copy checked. Build OK; phone/desktop scrolling, pause/play, loop reset and reduced motion passed. No hero or feed changes. Existing local `/cdn-cgi/trace` 404 remains; not published.
 

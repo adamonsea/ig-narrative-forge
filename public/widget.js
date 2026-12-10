@@ -22,8 +22,8 @@
 
   // Validate URL to prevent XSS (only allow http/https)
   function isValidUrl(url) {
-    if (!url) return false;
-    return url.startsWith('http://') || url.startsWith('https://');
+    if (typeof url !== 'string') return false;
+    return /^https?:\/\//i.test(url.trim());
   }
 
   // Generate a simple visitor hash for deduplication
@@ -81,7 +81,7 @@
     const feedSlug = container.dataset.feed;
     const maxStories = parseInt(container.dataset.max) || 5;
     const theme = container.dataset.theme || 'auto';
-    const accentColor = container.dataset.accent;
+    const accentColor = safeColour(container.dataset.accent) || undefined;
     const width = container.dataset.width || 'responsive';
     const layout = width === 'wide' ? 'wide' : 'compact';
     const customTitle = container.dataset.title || '';
@@ -447,7 +447,7 @@
     const events = data.events || [];
     // Older cached responses have no content field: they were news-only
     const content = data.content === 'events' || data.content === 'both' ? data.content : 'stories';
-    const accent = accentOverride || feed.brand_color || '#3b82f6';
+    const accent = safeColour(accentOverride) || safeColour(feed.brand_color) || '#3b82f6';
     const displayName = customTitle || feed.name;
 
     if (content === 'stories' && stories.length === 0) {
@@ -458,14 +458,14 @@
     }
 
     // Priority: customAvatar > icon_url > logo_url > text fallback
-    const avatarUrl = customAvatar || feed.icon_url || feed.logo_url;
+    const avatarUrl = [customAvatar, feed.icon_url, feed.logo_url].find(isValidUrl) || '';
     const logoHTML = avatarUrl 
-      ? `<img src="${escapeHTML(avatarUrl)}" alt="${escapeHTML(displayName)}" class="widget-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="widget-logo-text" style="background: ${accent}; display: none;">${escapeHTML(displayName.charAt(0))}</span>`
+      ? `<img src="${safeUrl(avatarUrl)}" alt="${escapeHTML(displayName)}" class="widget-logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><span class="widget-logo-text" style="background: ${accent}; display: none;">${escapeHTML(displayName.charAt(0))}</span>`
       : `<span class="widget-logo-text" style="background: ${accent}">${escapeHTML(displayName.charAt(0))}</span>`;
 
     const wide = layout === 'wide';
     const cards = style === 'cards';
-    const storiesCta = feed.stories_this_week > 0 ? `${feed.stories_this_week} stories this week \u2192` : 'View all stories \u2192';
+    const storiesCta = feed.stories_this_week > 0 ? `${Number(feed.stories_this_week)} stories this week \u2192` : 'View all stories \u2192';
     // Cards showing both: one mixed row in feed order (the data function sends the order)
     const mixed = cards && content === 'both' && Array.isArray(data.mix) && data.mix.length > 0;
     const tabbed = content === 'both' && !mixed;
@@ -555,11 +555,11 @@
   function storyCardHTML(story) {
     if (!isValidUrl(story.url)) return '';
     const image = isValidUrl(story.image_url)
-      ? `<img src="${escapeHTML(story.image_url)}" alt="" loading="lazy" />`
+      ? `<img src="${safeUrl(story.image_url)}" alt="" loading="lazy" />`
       : '';
     const meta = [story.source_name, ageText(story.age_minutes)].filter(Boolean).map(escapeHTML).join(' \u00b7 ');
     return `
-      <a href="${escapeHTML(story.url)}" target="_blank" rel="noopener" class="feed-card story-card" data-story-id="${escapeHTML(story.id || '')}">
+      <a href="${safeUrl(story.url)}" target="_blank" rel="noopener" class="feed-card story-card" data-story-id="${escapeHTML(story.id || '')}">
         <span class="card-media">${image}</span>
         <span class="card-body">
           ${story.trending ? '<span class="story-trending">Trending</span>' : story.most_read ? '<span class="story-trending">Most read</span>' : ''}
@@ -576,7 +576,7 @@
     const tint = hexToRgba(accent, isDark ? 0.28 : 0.16);
     const dots = hexToRgba(accent, isDark ? 0.4 : 0.28);
     const media = isValidUrl(ev.image_url)
-      ? `<img src="${escapeHTML(ev.image_url)}" alt="" loading="lazy" />`
+      ? `<img src="${safeUrl(ev.image_url)}" alt="" loading="lazy" />`
       : `<span class="event-tint"${tint ? ` style="background-color: ${tint}; --dots: ${dots}"` : ''}></span>`;
     const when = [d && d.when, ev.start_time].filter(Boolean).map(escapeHTML).join(' \u00b7 ');
     return `
@@ -584,7 +584,7 @@
         <span class="card-media">
           ${media}
           ${ev.category ? `<span class="card-pill">${escapeHTML(ev.category)}</span>` : ''}
-          ${d ? `<span class="card-date" aria-hidden="true"><span class="event-month" style="color: ${accent}">${escapeHTML(d.month)}</span><span class="event-day">${d.day}</span></span>` : ''}
+          ${d ? `<span class="card-date" aria-hidden="true"><span class="event-month" style="color: ${accent}">${escapeHTML(d.month)}</span><span class="event-day">${escapeHTML(d.day)}</span></span>` : ''}
         </span>
         <span class="card-body${d ? ' has-date' : ''}">
           <span class="card-title card-title-event">${escapeHTML(ev.title)}</span>
@@ -624,7 +624,7 @@
 
   function dateTileHTML(d, accent) {
     if (!d) return '';
-    return `<span class="event-date" aria-hidden="true"><span class="event-month" style="color: ${accent}">${escapeHTML(d.month)}</span><span class="event-day">${d.day}</span></span>`;
+    return `<span class="event-date" aria-hidden="true"><span class="event-month" style="color: ${accent}">${escapeHTML(d.month)}</span><span class="event-day">${escapeHTML(d.day)}</span></span>`;
   }
 
   function eventRowHTML(ev, accent) {
@@ -650,11 +650,11 @@
     if (!featured) return renderEventsList(events, accent);
     const d = eventDate(featured);
     const imageHTML = isValidUrl(featured.image_url)
-      ? `<div class="featured-image"><img src="${escapeHTML(featured.image_url)}" alt="" loading="lazy" /></div>`
+      ? `<div class="featured-image"><img src="${safeUrl(featured.image_url)}" alt="" loading="lazy" /></div>`
       : '';
     return `
       <div class="widget-grid">
-        <a href="${escapeHTML(featured.url)}" target="_blank" rel="noopener" class="featured-story" data-event-id="${escapeHTML(featured.id || '')}">
+        <a href="${safeUrl(featured.url)}" target="_blank" rel="noopener" class="featured-story" data-event-id="${escapeHTML(featured.id || '')}">
           ${imageHTML}
           <div class="featured-event-head">
             ${dateTileHTML(d, accent)}
@@ -674,8 +674,8 @@
     const featured = stories[0];
     const remaining = stories.slice(1);
 
-    const featuredImageHTML = featured.image_url 
-      ? `<div class="featured-image"><img src="${featured.image_url}" alt="" /></div>`
+    const featuredImageHTML = isValidUrl(featured.image_url)
+      ? `<div class="featured-image"><img src="${safeUrl(featured.image_url)}" alt="" /></div>`
       : '';
 
     const remainingFeatured = remaining.filter(s => s.featured).length;
@@ -695,7 +695,7 @@
         : '';
       return `
         ${labelHTML}
-        <a href="${story.url}" target="_blank" rel="noopener" class="story-item-compact" data-story-id="${story.id || ''}">
+        <a href="${safeUrl(story.url)}" target="_blank" rel="noopener" class="story-item-compact" data-story-id="${escapeHTML(story.id || '')}">
           <span class="${bulletClass}" style="${bulletStyle}"></span>
           <div class="story-content">
             <span class="story-title">${escapeHTML(story.title)}</span>
@@ -711,7 +711,7 @@
 
     return `
       <div class="widget-grid">
-        <a href="${featured.url}" target="_blank" rel="noopener" class="featured-story" data-story-id="${featured.id || ''}">
+        <a href="${safeUrl(featured.url)}" target="_blank" rel="noopener" class="featured-story" data-story-id="${escapeHTML(featured.id || '')}">
           ${featuredImageHTML}
           <h3 class="featured-title">${escapeHTML(featured.title)}</h3>
           ${featured.trending ? '<span class="story-trending">Trending</span>' : ''}
@@ -730,8 +730,8 @@
     const showSectionLabels = leadingFeatured > 0 && leadingFeatured < stories.length;
 
     const storiesHTML = stories.map((story, index) => {
-      const sourceHTML = story.source_name && story.source_url 
-        ? `<a href="${story.source_url}" target="_blank" rel="noopener" class="story-source" onclick="event.stopPropagation();">${escapeHTML(story.source_name)}</a>`
+      const sourceHTML = story.source_name && isValidUrl(story.source_url)
+        ? `<a href="${safeUrl(story.source_url)}" target="_blank" rel="noopener" class="story-source" onclick="event.stopPropagation();">${escapeHTML(story.source_name)}</a>`
         : story.source_name 
           ? `<span class="story-source">${escapeHTML(story.source_name)}</span>`
           : '';
@@ -749,7 +749,7 @@
       
       return `
         ${labelHTML}
-        <a href="${story.url}" target="_blank" rel="noopener" class="story-item" data-story-id="${story.id || ''}">
+        <a href="${safeUrl(story.url)}" target="_blank" rel="noopener" class="story-item" data-story-id="${escapeHTML(story.id || '')}">
           <span class="${bulletClass}" style="${bulletStyle}"></span>
           <div class="story-content">
             <span class="story-title">${escapeHTML(story.title)}</span>
@@ -1473,17 +1473,28 @@
     return `
       <div class="widget-error">
         <p>Headlines temporarily unavailable</p>
-        <a href="https://curatr.pro/@${feedSlug}" target="_blank" rel="noopener" style="color: #3b82f6; font-size: 12px;">
+        <a href="https://curatr.pro/@${encodeURIComponent(feedSlug)}" target="_blank" rel="noopener" style="color: #3b82f6; font-size: 12px;">
           View feed \u2192
         </a>
       </div>
     `;
   }
 
+  // Safe for text and quoted attributes alike
   function escapeHTML(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/`/g, '&#96;');
+  }
+
+  // Links and picture addresses: http(s) only, escaped for an attribute; anything else is empty
+  function safeUrl(url) {
+    return isValidUrl(url) ? escapeHTML(url) : '';
+  }
+
+  // Colours go into style attributes and CSS: hex, names, rgb() or hsl() only
+  function safeColour(c) {
+    return typeof c === 'string' && /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(c.trim()) ? c.trim() : '';
   }
 
   // Initialize when DOM is ready

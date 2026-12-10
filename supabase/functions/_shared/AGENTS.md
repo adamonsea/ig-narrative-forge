@@ -33,3 +33,5 @@
 - Publisher robots policy is parsed only in `_shared/robotsPolicy.ts` (events re-export the same default); scheduled repairs and add-source reads use safe public URLs and honour that policy, so recovery is not a robots bypass.
 - RSS with valid dated items all outside the source's age limit is a successful zero-arrival read (`rssReadStatus.ts`); retain it only as a fallback while checking remaining feeds and page extraction, so stale RSS never hides fresh news and quiet publishers avoid false paid recovery.
 - Gather code changes that could stop arrivals are dated in `_shared/gatherChanges.ts`; the daily health check flags a source that arrived normally and went silent 2+ days after one as a Curatr bug (`stoppedAfterChange`), so regressions never hide as quiet.
+
+- Widget output: every link, picture and colour `widget-feed-data` returns passes `widget-feed-data/safeOutput.ts` (http(s) only, quotes encoded, hex colours), and `public/widget.js` escapes text and attributes via `escapeHTML`/`safeUrl`/`safeColour`; two layers keep embeds on older scripts safe too.
