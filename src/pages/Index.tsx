@@ -403,13 +403,13 @@ const Index = () => {
               center
               lead="Try it"
               emphasis="live."
-              line="These feeds run entirely on Curatr.pro"
+              line="Three Curatr.pro feeds"
             >
               <div className="mt-10 flex flex-wrap justify-center gap-3 md:mt-12">
                 {[
                   { label: 'City listings', to: '/feed/brighton-list' },
-                  { label: 'Original Gravity', to: '/feed/originalgravity' },
-                  { label: 'Eastbourne', to: '/feed/eastbourne' },
+                  { label: 'Craft beer', to: '/feed/originalgravity' },
+                  { label: 'Town news', to: '/feed/eastbourne' },
                 ].map((f) => (
                   <motion.div key={f.to} {...hoverLift} className="inline-block">
                     <Link
