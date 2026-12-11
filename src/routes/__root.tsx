@@ -27,7 +27,7 @@ import NotFound from "@/pages/NotFound";
 import appCss from "../styles.css?url";
 
 const SITE_TITLE = "Curatr - News feeds that credit every source";
-const SITE_DESCRIPTION = "Local and niche news feeds. Every story credited to the people who reported it.";
+const SITE_DESCRIPTION = "Highlights from the news, events and your own stories, gathered into one feed in your voice. Every item credited and linked back to its source.";
 const SITE_IMAGE = "https://storage.googleapis.com/gpt-engineer-file-uploads/87LSF84r5Je8FzK2lSkFOrSp7fI3/social-images/social-1781172040122-Curatr_header_2x.webp";
 
 // Google Consent Mode defaults (cookie-consent skill script, unchanged) plus a one-time copy of the old
