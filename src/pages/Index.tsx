@@ -407,9 +407,9 @@ const Index = () => {
             >
               <div className="mt-10 flex flex-wrap justify-center gap-3 md:mt-12">
                 {[
+                  { label: 'Town news', to: '/feed/eastbourne' },
                   { label: 'City listings', to: '/feed/brighton-list' },
                   { label: 'Craft beer', to: '/feed/originalgravity' },
-                  { label: 'Town news', to: '/feed/eastbourne' },
                 ].map((f) => (
                   <motion.div key={f.to} {...hoverLift} className="inline-block">
                     <Link
