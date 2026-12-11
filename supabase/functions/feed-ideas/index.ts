@@ -5,6 +5,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { llmFetch } from '../_shared/llm-router.ts';
 import { fetchPublicHtml } from '../_shared/safeUrl.ts';
 import { getUser } from '../_shared/auth.ts';
+import { claimFreeIdea, visitorKey } from './freeLimit.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -117,6 +118,18 @@ Deno.serve(async (req) => {
       return json({ error: 'That is a lot of ideas for one hour — try again shortly.' }, 429);
     }
 
+    // Signed-out visitors: 3 free ideas a day, plus a shared daily total.
+    const signedIn = await getUser(req);
+    let freeKey: string | null = null;
+    if (!signedIn) {
+      freeKey = await visitorKey(ip, String(body?.deviceId ?? ''), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+      const refused = await claimFreeIdea(db, freeKey);
+      if (refused) return json(refused, 429);
+    }
+    const giveBack = async () => {
+      if (freeKey) await db.rpc('release_feed_idea', { p_visitor: freeKey });
+    };
+
     const isDomain = looksLikeDomain(input);
     const siteContext = isDomain ? await fetchSiteContext(input) : '';
 
@@ -143,6 +156,7 @@ Deno.serve(async (req) => {
     if (!res.ok) {
       const detail = await res.text();
       console.error('feed-ideas model error', res.status, detail);
+      await giveBack();
       return json({ error: 'We could not generate ideas just now. Please try again.' }, res.status);
     }
 
@@ -158,11 +172,13 @@ Deno.serve(async (req) => {
         raw.length,
         raw.slice(-200),
       );
+      await giveBack();
       return json({ error: 'We could not generate ideas just now. Please try again.' }, 502);
     }
 
     const blueprints = Array.isArray(parsed?.blueprints) ? parsed.blueprints.slice(0, 3) : [];
     if (blueprints.length === 0) {
+      await giveBack();
       return json({ error: 'We could not generate ideas just now. Please try again.' }, 502);
     }
 

@@ -2401,6 +2401,28 @@ export type Database = {
           },
         ]
       }
+      feed_idea_usage: {
+        Row: {
+          created_at: string
+          day: string
+          uses: number
+          visitor_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day: string
+          uses?: number
+          visitor_key: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          uses?: number
+          visitor_key?: string
+        }
+        Relationships: []
+      }
       feed_leads: {
         Row: {
           blueprint: Json | null
@@ -8022,6 +8044,10 @@ export type Database = {
       check_source_validate_rate: { Args: { p_user: string }; Returns: boolean }
       check_topic_slug_available: { Args: { p_slug: string }; Returns: boolean }
       claim_feed_handover: { Args: { p_token: string }; Returns: string }
+      claim_feed_idea: {
+        Args: { p_per_visitor: number; p_total: number; p_visitor: string }
+        Returns: string
+      }
       claim_source_heal: {
         Args: { p_source_id: string; p_topic_id: string; p_url: string }
         Returns: string
@@ -9257,6 +9283,7 @@ export type Database = {
         }
         Returns: Json
       }
+      release_feed_idea: { Args: { p_visitor: string }; Returns: undefined }
       release_story_illustration: {
         Args: { p_claim_id: string; p_story_id: string }
         Returns: undefined

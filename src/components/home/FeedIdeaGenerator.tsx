@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { Link, useNavigate } from '@/lib/router-compat';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, ChevronDown, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -72,12 +72,28 @@ interface FeedIdeaGeneratorProps {
   ideas?: readonly string[] | undefined;
 }
 
+// Random per-browser ID so the server can count free ideas per device.
+const ideaDeviceId = () => {
+  try {
+    const k = 'curatr_idea_device';
+    let id = localStorage.getItem(k);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(k, id);
+    }
+    return id;
+  } catch {
+    return '';
+  }
+};
+
 export const FeedIdeaGenerator = ({ ideas = DEFAULT_PLACEHOLDER_IDEAS }: FeedIdeaGeneratorProps = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [limitReached, setLimitReached] = useState(false);
   const [summary, setSummary] = useState('');
   const [blueprints, setBlueprints] = useState<FeedBlueprint[]>([]);
   const [chosen, setChosen] = useState<FeedBlueprint | null>(null);
@@ -100,12 +116,21 @@ export const FeedIdeaGenerator = ({ ideas = DEFAULT_PLACEHOLDER_IDEAS }: FeedIde
     if (value.length < 2) return;
     setLoading(true);
     setError(null);
+    setLimitReached(false);
     setBlueprints([]);
     try {
       const { data, error: fnError } = await supabase.functions.invoke('feed-ideas', {
-        body: { input: value },
+        body: { input: value, deviceId: ideaDeviceId() },
       });
-      if (fnError) throw fnError;
+      if (fnError) {
+        const ctx: any = (fnError as any).context;
+        const detail = ctx?.json ? await ctx.json().catch(() => null) : null;
+        if (detail?.code === 'daily_limit') {
+          setLimitReached(true);
+          return;
+        }
+        throw new Error(detail?.error ?? fnError.message);
+      }
       if (data?.error) throw new Error(data.error);
       setSummary(data?.summary ?? '');
       setBlueprints(data?.blueprints ?? []);
@@ -164,6 +189,15 @@ export const FeedIdeaGenerator = ({ ideas = DEFAULT_PLACEHOLDER_IDEAS }: FeedIde
         </p>
         <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[hsl(155,100%,67%)]" />
       </div>
+
+      {limitReached && (
+        <p className="pt-4 text-center text-base text-white/80 md:text-sm">
+          That's your 3 free ideas for today.{' '}
+          <Link to="/auth" className="font-semibold text-[hsl(155,100%,67%)] underline underline-offset-4">
+            Sign up to keep going.
+          </Link>
+        </p>
+      )}
 
       {error && <p className="pt-4 text-center text-base md:text-sm text-[hsl(0,80%,75%)]">{error}</p>}
 

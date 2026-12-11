@@ -36,3 +36,5 @@
 
 - Widget output: every link, picture and colour `widget-feed-data` returns passes `widget-feed-data/safeOutput.ts` (http(s) only, quotes encoded, hex colours), and `public/widget.js` escapes text and attributes via `escapeHTML`/`safeUrl`/`safeColour`; two layers keep embeds on older scripts safe too.
 - Credit packs for owners and agencies come only from `AGENCY_PACKS` in `_shared/agencyPricing.ts` (`owner` flag, GBP; best value computed); owner grants/reversals only via `_shared/ownerTopUp.ts`, once per Checkout session. Stripe webhooks land at `/api/public/stripe-webhook` (signature check only, forwards the event id to check-subscription `stripe_event` as a system call; `_shared/stripeEvents.ts` re-reads everything from Stripe); the return check and agency sweep stay as backups. One list and one grant rule stop prices or credits drifting.
+
+- Signed-out feed ideas are limited only by `claim_feed_idea` (salted hash of IP + device ID, 3/visitor, 300 total per London day) in `feed-ideas/freeLimit.ts`; failed generations give the claim back; server-side counting cannot be bypassed in the browser.
