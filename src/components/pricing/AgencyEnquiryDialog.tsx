@@ -10,7 +10,9 @@ import { AGENCY_MEETING_URL, agencyEnquirySchema, type AgencyEnquiry } from '@/l
 import { submitAgencyEnquiry } from '@/lib/agencyEnquiry.functions';
 
 const empty: AgencyEnquiry = { name: '', email: '', agency: '', customers: '', contactPreference: 'callback', phone: '', website: '' };
-const control = 'border-white/20 bg-white/5 text-base text-white md:text-base focus-visible:border-shop-mint';
+const control = 'h-12 rounded-xl border-white/10 bg-white/[0.04] px-4 text-base text-white md:text-base placeholder:text-white/35 focus-visible:border-shop-mint focus-visible:ring-0';
+const label = 'text-sm text-white/70';
+const choice = (on: boolean) => `flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-4 text-base transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-shop-mint ${on ? 'bg-white text-shop-ink' : 'text-white/75 hover:text-white'}`;
 
 export function AgencyEnquiryDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [values, setValues] = useState<AgencyEnquiry>(empty);
@@ -49,10 +51,10 @@ export function AgencyEnquiryDialog({ open, onOpenChange }: { open: boolean; onO
   const invalid = (key: keyof AgencyEnquiry) => ({ 'aria-invalid': !!errors[key], 'aria-describedby': errors[key] ? `agency-${key}-error` : undefined });
 
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border-white/20 bg-shop-ink text-white">
-      <DialogHeader>
-        <DialogTitle className="font-display text-3xl font-normal">Talk to us</DialogTitle>
-        <DialogDescription className="text-base text-white/75">Tell us about your agency and the customers you work with.</DialogDescription>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] gap-8 overflow-y-auto rounded-3xl border-white/10 bg-shop-ink p-8 text-white sm:max-w-xl sm:p-12">
+      <DialogHeader className="space-y-3 text-left">
+        <DialogTitle className="font-display text-4xl font-normal">Talk to us</DialogTitle>
+        <DialogDescription className="text-base text-white/65">Tell us about your agency and who you work with.</DialogDescription>
       </DialogHeader>
       {saved ? <div className="space-y-6" role="status">
         <p>Your enquiry is saved.</p>
@@ -61,27 +63,27 @@ export function AgencyEnquiryDialog({ open, onOpenChange }: { open: boolean; onO
           <Button asChild className="w-full rounded-full bg-shop-mint text-shop-ink hover:bg-shop-mint-hover"><a href={AGENCY_MEETING_URL}>Choose a time</a></Button>
         </> : <p className="text-white/75">You’ve asked us to call you.</p>}
         <Button variant="outline" className="w-full rounded-full border-white/20 bg-transparent text-white hover:bg-white/10" onClick={() => onOpenChange(false)}>Close</Button>
-      </div> : <form onSubmit={send} noValidate className="space-y-4">
-        <fieldset disabled={mutation.isPending} className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2"><label htmlFor="agency-name">Your name</label><Input id="agency-name" autoComplete="name" maxLength={100} value={values.name} onChange={(e) => change('name', e.target.value)} className={control} {...invalid('name')} />{error('name')}</div>
-            <div className="space-y-2"><label htmlFor="agency-email">Email</label><Input id="agency-email" type="email" autoComplete="email" maxLength={255} value={values.email} onChange={(e) => change('email', e.target.value)} className={control} {...invalid('email')} />{error('email')}</div>
+      </div> : <form onSubmit={send} noValidate className="space-y-8">
+        <fieldset disabled={mutation.isPending} className="space-y-6">
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div className="space-y-2"><label className={label} htmlFor="agency-name">Your name</label><Input id="agency-name" autoComplete="name" maxLength={100} value={values.name} onChange={(e) => change('name', e.target.value)} className={control} {...invalid('name')} />{error('name')}</div>
+            <div className="space-y-2"><label className={label} htmlFor="agency-email">Email</label><Input id="agency-email" type="email" autoComplete="email" maxLength={255} value={values.email} onChange={(e) => change('email', e.target.value)} className={control} {...invalid('email')} />{error('email')}</div>
           </div>
-          <div className="space-y-2"><label htmlFor="agency-agency">Agency name</label><Input id="agency-agency" autoComplete="organization" maxLength={160} value={values.agency} onChange={(e) => change('agency', e.target.value)} className={control} {...invalid('agency')} />{error('agency')}</div>
-          <div className="space-y-2"><label htmlFor="agency-customers">Your agency and customers</label><Textarea id="agency-customers" rows={3} maxLength={2000} value={values.customers} onChange={(e) => change('customers', e.target.value)} className={control} {...invalid('customers')} />{error('customers')}</div>
+          <div className="space-y-2"><label className={label} htmlFor="agency-agency">Agency name</label><Input id="agency-agency" autoComplete="organization" maxLength={160} value={values.agency} onChange={(e) => change('agency', e.target.value)} className={control} {...invalid('agency')} />{error('agency')}</div>
+          <div className="space-y-2"><label className={label} htmlFor="agency-customers">Your agency and customers</label><Textarea id="agency-customers" rows={4} maxLength={2000} value={values.customers} onChange={(e) => change('customers', e.target.value)} className={`${control} h-auto min-h-28 py-3`} {...invalid('customers')} />{error('customers')}</div>
           <fieldset className="space-y-2">
-            <legend className="mb-2">How shall we talk?</legend>
-            <div className="flex flex-wrap gap-x-6 gap-y-2">
-              <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="agency-contact" value="callback" checked={values.contactPreference === 'callback'} onChange={() => change('contactPreference', 'callback')} className="accent-shop-mint" />Request a callback</label>
-              <label className="flex min-h-11 cursor-pointer items-center gap-2"><input type="radio" name="agency-contact" value="meeting" checked={values.contactPreference === 'meeting'} onChange={() => change('contactPreference', 'meeting')} className="accent-shop-mint" />Face-to-face meeting</label>
+            <legend className={`${label} mb-2`}>How shall we talk?</legend>
+            <div className="flex rounded-full border border-white/10 p-1">
+              <label className={choice(values.contactPreference === 'callback')}><input type="radio" name="agency-contact" value="callback" checked={values.contactPreference === 'callback'} onChange={() => change('contactPreference', 'callback')} className="sr-only" />Callback</label>
+              <label className={choice(values.contactPreference === 'meeting')}><input type="radio" name="agency-contact" value="meeting" checked={values.contactPreference === 'meeting'} onChange={() => change('contactPreference', 'meeting')} className="sr-only" />Meeting</label>
             </div>
           </fieldset>
-          {values.contactPreference === 'callback' && <div className="space-y-2"><label htmlFor="agency-phone">Phone</label><Input id="agency-phone" type="tel" autoComplete="tel" maxLength={40} value={values.phone} onChange={(e) => change('phone', e.target.value)} className={control} {...invalid('phone')} />{error('phone')}</div>}
+          {values.contactPreference === 'callback' && <div className="space-y-2"><label className={label} htmlFor="agency-phone">Phone</label><Input id="agency-phone" type="tel" autoComplete="tel" maxLength={40} value={values.phone} onChange={(e) => change('phone', e.target.value)} className={control} {...invalid('phone')} />{error('phone')}</div>}
           <div hidden aria-hidden="true"><label htmlFor="agency-website">Leave empty</label><input id="agency-website" tabIndex={-1} autoComplete="off" maxLength={200} value={values.website} onChange={(e) => change('website', e.target.value)} /></div>
         </fieldset>
         {mutation.isError && <p role="alert" className="rounded-lg border border-white/20 p-3 text-base">Your enquiry could not be saved. Please try again.</p>}
-        <p className="text-sm text-white/75">We’ll use these details to respond to your enquiry. <Link to="/privacy" className="underline underline-offset-4">Privacy</Link></p>
-        <Button disabled={mutation.isPending} type="submit" className="w-full rounded-full bg-shop-mint text-shop-ink hover:bg-shop-mint-hover">{mutation.isPending ? 'Sending…' : values.contactPreference === 'meeting' ? 'Send and choose a time' : 'Request a callback'}</Button>
+        <p className="text-sm text-white/50">We’ll use these details to respond to your enquiry. <Link to="/privacy" className="underline underline-offset-4">Privacy</Link></p>
+        <Button disabled={mutation.isPending} type="submit" className="h-12 w-full rounded-full text-base bg-shop-mint text-shop-ink hover:bg-shop-mint-hover">{mutation.isPending ? 'Sending…' : values.contactPreference === 'meeting' ? 'Send and choose a time' : 'Request a callback'}</Button>
       </form>}
     </DialogContent>
   </Dialog>;
