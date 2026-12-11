@@ -45,7 +45,10 @@ serve(async (req) => {
     // Fetch all published daily briefings
     const { data: dailyBriefings, error: dailyError } = await supabase
       .from('topic_roundups')
-      .select('period_start, updated_at, topics!inner(slug)')
+      .select('period_start, updated_at, topics!inner(slug, is_public, is_active, is_archived)')
+      .eq('topics.is_public', true)
+      .eq('topics.is_active', true)
+      .eq('topics.is_archived', false)
       .eq('roundup_type', 'daily')
       .eq('is_published', true)
       .not('topics.slug', 'is', null)
@@ -58,7 +61,10 @@ serve(async (req) => {
     // Fetch all published weekly briefings
     const { data: weeklyBriefings, error: weeklyError } = await supabase
       .from('topic_roundups')
-      .select('period_start, updated_at, topics!inner(slug)')
+      .select('period_start, updated_at, topics!inner(slug, is_public, is_active, is_archived)')
+      .eq('topics.is_public', true)
+      .eq('topics.is_active', true)
+      .eq('topics.is_archived', false)
       .eq('roundup_type', 'weekly')
       .eq('is_published', true)
       .not('topics.slug', 'is', null)

@@ -196,6 +196,8 @@ serve(async (req) => {
 
   // Enhanced Prompt System Builder
   async function buildPromptSystem(supabase: any, tone: string, expertise: string, slideType: string) {
+    const safe = (v: string) => (/^[a-z_]+$/.test(v) ? v : 'none');
+    tone = safe(tone); expertise = safe(expertise); slideType = safe(slideType);
     const { data: templates, error } = await supabase
       .from('prompt_templates')
       .select('*')
@@ -1138,11 +1140,16 @@ Return in JSON format:
       sharedContentId,
       slideType = 'feed',
       aiProvider = 'deepseek',
-      tone,
-      writingStyle,
-      audienceExpertise,
+      tone: rawTone,
+      writingStyle: rawWritingStyle,
+      audienceExpertise: rawAudienceExpertise,
       generateIllustration = true
     } = await req.json();
+    // Only known style values reach prompts and template filters; anything else falls back to feed defaults.
+    const pick = (v: unknown, allowed: Record<string, string>) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(allowed, v) ? v : undefined);
+    const tone = pick(rawTone, toneGuidance);
+    const writingStyle = pick(rawWritingStyle, writingStyleGuidance);
+    const audienceExpertise = pick(rawAudienceExpertise, expertiseGuidance);
     // Resolve each identifier in its actual table before any content is read.
     {
       const _deny = await requireWritingTargets(req, supabase, corsHeaders, { topicArticleId, articleId });
@@ -1864,10 +1871,7 @@ Return in JSON format:
     });
     
     return new Response(
-      JSON.stringify({ 
-        error: error.message,
-        details: error.stack 
-      }),
+      JSON.stringify({ error: 'Story could not be written' }),
       { 
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' }

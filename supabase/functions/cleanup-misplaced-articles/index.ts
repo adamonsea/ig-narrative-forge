@@ -29,7 +29,12 @@ serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, supabaseKey);
     
-    const { topicId, competingRegion } = await req.json();
+    const { topicId, competingRegion: rawRegion } = await req.json();
+    // A place name only: letters, spaces, apostrophes and hyphens, so it cannot alter filters or patterns.
+    const competingRegion = typeof rawRegion === 'string' ? rawRegion.trim() : '';
+    if (!/^[\p{L}][\p{L} '\-]{1,59}$/u.test(competingRegion)) {
+      return new Response(JSON.stringify({ success: false, error: 'Invalid region' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
 
     console.log('🧹 Starting cleanup of misplaced articles...', { topicId, competingRegion });
 

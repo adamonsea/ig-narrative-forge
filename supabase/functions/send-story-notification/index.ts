@@ -82,8 +82,9 @@ serve(async (req: Request) => {
       // Story notification
       const { data: story, error: storyError } = await supabase
         .from('stories')
-        .select('title')
+        .select('title, topic_article:topic_article_id!inner(topic_id)')
         .eq('id', storyId)
+        .eq('topic_article.topic_id', topicId)
         .single();
 
       if (storyError || !story) {

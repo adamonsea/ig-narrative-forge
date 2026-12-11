@@ -74,6 +74,10 @@ serve(async (req) => {
       if (!topicId || !(await userOwnsTopic(supabase, user.id, topicId))) {
         return forbidden(corsHeaders);
       }
+      // Test sends go only to the signed-in owner's own inbox.
+      if (testEmail && (!user.email || testEmail.trim().toLowerCase() !== user.email.toLowerCase())) {
+        return forbidden(corsHeaders);
+      }
     }
 
     if (!resendApiKey && !previewOnly) {

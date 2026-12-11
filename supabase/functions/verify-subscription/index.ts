@@ -30,7 +30,7 @@ serve(async (req) => {
       });
     }
 
-    console.log(`🔐 Verifying subscription token: ${token.substring(0, 8)}...`);
+    console.log('🔐 Verifying subscription token');
 
     // Find every signup sharing this token ("Both" = daily + weekly rows; single = one row)
     const { data: rows, error: findError } = await supabase

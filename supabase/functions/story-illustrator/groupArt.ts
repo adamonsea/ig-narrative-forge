@@ -59,6 +59,12 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
   const clusterId = typeof body?.clusterId === 'string' ? body.clusterId : ''
   if (!/^[0-9a-f-]{36}$/i.test(clusterId)) return json({ error: 'Invalid request' }, 400, cors)
 
+  // Signed-in callers only before any lookup, so unknown callers cannot probe which groups exist.
+  if (!isService) {
+    const token = auth.replace('Bearer ', '')
+    const { data: u } = token ? await service.auth.getUser(token) : { data: { user: null } }
+    if (!u?.user) return json({ error: 'Unauthorized' }, 401, cors)
+  }
   const { data: c } = await service.from('topic_event_clusters').select('id, topic_id, name, tags, status, accent_color').eq('id', clusterId).maybeSingle()
   if (!c) return json({ error: 'Not found' }, 404, cors)
   // Owner/admin of this feed, or the service role (can_manage_topic is not callable by app roles).
@@ -83,6 +89,9 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
   if (body.groupArt === 'reuse') {
     const pick = (await libraryOf()).find((p) => p.storyId === body.storyId)
     if (!pick) return json({ error: 'Picture not found' }, 404, cors)
+    let own = false
+    try { own = new URL(pick.imageUrl).host === new URL(url).host } catch { own = false }
+    if (!own) return json({ error: 'Picture not found' }, 404, cors)
     const r = await fetch(pick.imageUrl)
     if (!r.ok) return json({ error: 'Picture could not be saved' }, 502, cors)
     const type = r.headers.get('content-type') ?? 'image/webp'

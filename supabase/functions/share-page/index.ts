@@ -247,7 +247,13 @@ serve(async (req) => {
         // Try to use cover illustration, but validate it exists first
         let useGeneratedOG = true;
         
-        if (storyData.cover_illustration_url) {
+        // Only our own storage is checked over the network; other cover addresses are used as given, never fetched.
+        let coverIsOwnStorage = false;
+        try { coverIsOwnStorage = !!storyData.cover_illustration_url && new URL(storyData.cover_illustration_url).host === new URL(Deno.env.get('SUPABASE_URL') ?? '').host; } catch { coverIsOwnStorage = false; }
+        if (storyData.cover_illustration_url && !coverIsOwnStorage && /^https:\/\//.test(storyData.cover_illustration_url)) {
+          ogImage = storyData.cover_illustration_url;
+          useGeneratedOG = false;
+        } else if (storyData.cover_illustration_url && coverIsOwnStorage) {
           // Quick HEAD request to check if the image actually exists and is valid
           try {
             const imageCheck = await fetch(storyData.cover_illustration_url, { method: 'HEAD' });
