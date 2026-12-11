@@ -7,6 +7,7 @@ import Stripe from 'https://esm.sh/stripe@14.21.0';
 import { reconcileAgency } from './agencyBilling.ts';
 import { grantOwnerTopUp, reverseOwnerTopUp } from './ownerTopUp.ts';
 import { planByPriceId } from './plans.ts';
+import { recordVoucherUses } from './voucherUse.ts';
 
 export const HANDLED_STRIPE_EVENTS = [
   'checkout.session.completed', 'charge.refunded', 'charge.dispute.created',
@@ -24,7 +25,8 @@ export async function handleStripeEvent(stripe: Stripe, service: any, eventId: s
 
   switch (event.type) {
     case 'checkout.session.completed': {
-      const s = await stripe.checkout.sessions.retrieve((event.data.object as Stripe.Checkout.Session).id);
+      const s = await stripe.checkout.sessions.retrieve((event.data.object as Stripe.Checkout.Session).id, { expand: ['total_details.breakdown'] });
+      if (s.metadata?.kind === 'subscription') out.vouchers = await recordVoucherUses(service, s);
       if (String(s.metadata?.kind ?? '').startsWith('agency_')) {
         const agency = await agencyById(s.metadata?.agency_id);
         if (agency) out.agency = await reconcileAgency(stripe, service, agency);

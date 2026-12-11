@@ -15,7 +15,8 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
-import { Trash2 } from 'lucide-react';
+import { Link2, Trash2 } from 'lucide-react';
+import { redeemLink } from '@/lib/voucherRedeem';
 
 interface Voucher {
   id: string;
@@ -40,7 +41,7 @@ const describe = (v: Voucher) => {
   }
   const off = v.percent_off
     ? `${v.percent_off}% off`
-    : `$${((v.amount_off_cents ?? 0) / 100).toFixed(2)} off`;
+    : `£${((v.amount_off_cents ?? 0) / 100).toFixed(2)} off`;
   return v.duration_months && v.duration_months > 1
     ? `${off} for ${v.duration_months} months`
     : `${off} on the first payment`;
@@ -195,7 +196,7 @@ export const VoucherCodesPanel = () => {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="amount-off">Or amount off ($)</Label>
+                <Label htmlFor="amount-off">Or amount off (£)</Label>
                 <Input
                   id="amount-off"
                   type="number"
@@ -278,6 +279,17 @@ export const VoucherCodesPanel = () => {
                 {v.expires_at ? ` · expires ${new Date(v.expires_at).toLocaleDateString()}` : ''}
               </span>
               <div className="ml-auto flex items-center gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(redeemLink(v.code));
+                    toast({ title: 'Link copied' });
+                  }}
+                >
+                  <Link2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                  Copy link
+                </Button>
                 <Switch checked={v.is_active} onCheckedChange={() => toggle(v)} />
                 <Button variant="ghost" size="icon" onClick={() => remove(v)}>
                   <Trash2 className="h-4 w-4" />

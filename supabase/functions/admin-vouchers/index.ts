@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
           name: `Curatr ${code}`,
           percent_off: percentOff ?? undefined,
           amount_off: percentOff ? undefined : amountOffCents ?? undefined,
-          currency: percentOff ? undefined : 'usd',
+          currency: percentOff ? undefined : 'gbp',
           duration: durationMonths && durationMonths > 1 ? 'repeating' : 'once',
           duration_in_months: durationMonths && durationMonths > 1 ? durationMonths : undefined,
         });

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from '@/lib/router-compat';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
+import { Input } from '@/components/ui/input';
+import { useRedeemCode } from '@/components/billing/useRedeemCode';
+import { normaliseCode, peekPendingCode } from '@/lib/voucherRedeem';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useSubscription } from '@/hooks/useSubscription';
@@ -14,6 +17,35 @@ export const PlanStatus = () => {
   const [topUpOpen, setTopUpOpen] = useState(false);
   const { toast } = useToast();
   const { credits, refreshCredits } = useCredits();
+  const navigate = useNavigate();
+  const { redeem, busy: redeeming } = useRedeemCode();
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [codeError, setCodeError] = useState<string | null>(null);
+
+  // A code kept through sign-up (e.g. after email confirmation) finishes on /redeem.
+  useEffect(() => {
+    const pending = peekPendingCode();
+    if (pending) navigate(`/redeem?code=${encodeURIComponent(pending)}`, { replace: true });
+  }, [navigate]);
+
+  const submitCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = normaliseCode(typed);
+    if (!code) return setCodeError('That code is not valid.');
+    setCodeError(null);
+    const outcome = await redeem(code);
+    if (outcome.kind === 'free_access') {
+      toast({ title: outcome.message });
+      setCodeOpen(false);
+      setTyped('');
+      await refresh();
+    } else if (outcome.kind === 'discount') {
+      navigate(`/pricing?code=${encodeURIComponent(code)}`);
+    } else {
+      setCodeError(outcome.message);
+    }
+  };
 
   // Coming back from Stripe Checkout: confirm and re-check the plan.
   useEffect(() => {
@@ -64,7 +96,8 @@ export const PlanStatus = () => {
     : null;
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
+    <div className="rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="text-sm">
         {loading && !subscribed ? (
           <span className="text-muted-foreground">Checking your plan…</span>
@@ -97,6 +130,27 @@ export const PlanStatus = () => {
             <Link to="/pricing">{subscribed ? 'See plans' : 'Choose a plan'}</Link>
           </Button>
         )}
+      </div>
+    </div>
+      <div className="pt-2 text-left">
+        {codeOpen ? (
+          <form onSubmit={submitCode} className="flex max-w-md flex-wrap items-center gap-2">
+            <Input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              aria-label="Your code"
+              placeholder="Your code"
+              autoFocus
+              className="h-11 min-w-0 flex-1 text-base uppercase"
+            />
+            <Button type="submit" disabled={redeeming || typed.trim().length < 3}>{redeeming ? 'Checking…' : 'Redeem'}</Button>
+          </form>
+        ) : (
+          <button type="button" onClick={() => setCodeOpen(true)} className="text-base text-muted-foreground underline underline-offset-4 hover:text-foreground">
+            Have a code?
+          </button>
+        )}
+        {codeError ? <p className="pt-2 text-base text-destructive" role="alert">{codeError}</p> : null}
       </div>
     </div>
   );

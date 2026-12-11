@@ -1,3 +1,4 @@
+import { normaliseCode } from '@/lib/voucherRedeem';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { Helmet } from 'react-helmet-async';
@@ -39,13 +40,14 @@ const agencyFeatures = [
 export default function Pricing() {
   const [agencyOpen, setAgencyOpen] = useState(false);
   const [interval, setInterval] = useState<'month' | 'year'>('month');
-  const [voucher, setVoucher] = useState('');
+  const [searchParams] = useSearchParams();
+  // A money-off code opened by link (/redeem?code=X) is carried here and applied at checkout.
+  const [voucher] = useState(() => normaliseCode(searchParams.get('code')) ?? '');
   const [voucherNote, setVoucherNote] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const { user } = useAuth();
   const { subscribed } = useSubscription();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   usePageFavicon();
 
@@ -114,6 +116,7 @@ export default function Pricing() {
 
           <div className="flex flex-col rounded-3xl border border-emerald-300/45 bg-white/[0.06] p-8 shadow-2xl shadow-violet-950/30">
             <div className="flex items-center justify-between"><p className="text-sm text-emerald-300">Pro</p><span className="rounded-full bg-emerald-300/10 px-3 py-1 text-xs text-emerald-200">Cancel any time</span></div>
+            {voucher ? <p className="mt-4 text-left text-base text-emerald-200">Code {voucher} will be applied at checkout.</p> : null}
             <div className="mt-3 flex items-baseline gap-2"><span className="text-4xl font-semibold">£{interval === 'year' ? PRO_PRICE.year : PRO_PRICE.month}</span><span className="text-white/50">/{interval === 'year' ? 'year' : 'month'}</span></div>
             <div className="mt-5 inline-flex rounded-full border border-white/15 bg-black/15 p-1 text-sm">
               <button onClick={() => setInterval('month')} className={`rounded-full px-4 py-2 ${interval === 'month' ? 'bg-white text-slate-950' : 'text-white/60'}`}>Monthly</button>

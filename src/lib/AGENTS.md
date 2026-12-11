@@ -12,3 +12,5 @@
 - Adaptive news-summary bounds resolve only in shared `storyLength.ts`, passed as per-feed config by the writer; future publisher-owned content must opt into a separate policy, so external-summary limits never leak into owned content.
 
 - Add-source checks call the existing guarded ingestion service through `sourceResilience.functions.ts`; `sourceBearer` attaches the existing session only on server-function calls, so the new path adds no auth bypass or credentials to client data.
+
+- Voucher codes: one redeem path (`useRedeemCode` → redeem-voucher) for /redeem links and the "Have a code?" field; codes survive sign-up via `voucherRedeem.ts` pending storage; money-off codes go to Pricing and are counted only from the signed Stripe webhook (`_shared/voucherUse.ts`, once per checkout session).

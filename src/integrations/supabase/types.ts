@@ -7164,6 +7164,7 @@ export type Database = {
           email: string | null
           id: string
           redeemed_at: string
+          stripe_session_id: string | null
           user_id: string
           voucher_code_id: string
         }
@@ -7172,6 +7173,7 @@ export type Database = {
           email?: string | null
           id?: string
           redeemed_at?: string
+          stripe_session_id?: string | null
           user_id: string
           voucher_code_id: string
         }
@@ -7179,6 +7181,7 @@ export type Database = {
           email?: string | null
           id?: string
           redeemed_at?: string
+          stripe_session_id?: string | null
           user_id?: string
           voucher_code_id?: string
         }
@@ -9229,6 +9232,15 @@ export type Database = {
             Returns: string
           }
       reader_can_access_feed: { Args: { p_topic_id: string }; Returns: boolean }
+      record_discount_voucher_use: {
+        Args: {
+          p_email: string
+          p_promotion_code_id: string
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
       record_event_click: {
         Args: { p_event_id: string; p_kind?: string; p_visitor_id: string }
         Returns: undefined
