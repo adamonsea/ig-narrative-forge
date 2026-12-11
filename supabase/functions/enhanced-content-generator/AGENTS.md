@@ -1,0 +1,1 @@
+- Writing authorises each requested identifier in its own table and checks existing or race-recovered story ownership before mutation; this prevents a caller-owned feed item from authorising another tenant's story while preserving verified system jobs.

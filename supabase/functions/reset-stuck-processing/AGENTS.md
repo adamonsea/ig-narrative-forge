@@ -1,0 +1,1 @@
+- Reset permissions follow the action, never the presence of a story or job ID: whole-system actions require verified system/admin access and single-story actions require that story's feed authority; this keeps scheduled resets working without granting owners cross-feed access.

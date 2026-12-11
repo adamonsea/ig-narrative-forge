@@ -1,7 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
-import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
+import { requireTopicManager, requireSystemOrAdmin, topicIdForStory } from '../_shared/auth.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -42,7 +42,7 @@ serve(async (req) => {
     // Only reset_story_to_pipeline acts on one story, so only it may be run by that story's feed manager.
     // Every other action reads or changes stuck items across all feeds: system or admin only,
     // whatever storyId or jobId the caller sends.
-    if (!isServiceRole(req)) {
+    {
       if (action === 'reset_story_to_pipeline') {
         if (!storyId) return new Response(JSON.stringify({ success: false, error: 'Story ID required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
         const _deny = await requireTopicManager(req, supabase, await topicIdForStory(supabase, storyId), corsHeaders); if (_deny) return _deny;

@@ -1,4 +1,5 @@
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
+import { requireWritingTargets } from './ownership.ts';
 import { headlinePlaceEditRule, headlinePlaceRule } from './headlinePlace.ts';
 import { topicOwner, meterUsage, logApiUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts';
 import { topicIdForStory } from '../_shared/auth.ts';
@@ -1142,13 +1143,10 @@ Return in JSON format:
       audienceExpertise,
       generateIllustration = true
     } = await req.json();
-// Every id the caller names must belong to a feed they manage: checking only one let an owned
-    // topicArticleId carry someone else's articleId through to their story.
+    // Resolve each identifier in its actual table before any content is read.
     {
-      const _svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-      const _targets = [topicArticleId, articleId].filter((v) => typeof v === 'string' && v);
-      if (_targets.length === 0) { const _deny = await requireFeedCaller(req, _svc, corsHeaders, {}); if (_deny) return _deny; }
-      for (const _id of _targets) { const _deny = await requireFeedCaller(req, _svc, corsHeaders, { articleId: _id }); if (_deny) return _deny; }
+      const _deny = await requireWritingTargets(req, supabase, corsHeaders, { topicArticleId, articleId });
+      if (_deny) return _deny;
     }
     if (topicArticleId) {
       const _svc = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -1499,6 +1497,8 @@ Return in JSON format:
     }
 
     if (existingStory?.id) {
+      const deny = await requireFeedCaller(req, supabase, corsHeaders, { storyId: existingStory.id });
+      if (deny) return deny;
       storyId = existingStory.id;
       
       // Determine story status based on auto_simplify and drip feed settings
@@ -1666,6 +1666,8 @@ Return in JSON format:
           if (!recovered?.id) {
             throw new Error(`Story unique conflict but no existing row found: ${storyError?.message}`);
           }
+          const deny = await requireFeedCaller(req, supabase, corsHeaders, { storyId: recovered.id });
+          if (deny) return deny;
           storyId = recovered.id;
           console.log(`♻️ Recovered existing story ${storyId} after race`);
         } else {

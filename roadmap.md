@@ -210,3 +210,9 @@ Parked: audio briefings (already parked).
 - [x] Two-tap card picker, existing-pin controls and 12h across drawer, SQL and Studio.
 - [x] Isolated real-card browser checks at 1280/390: duration selection, change, Unpin, keyboard and no overflow; 33 tests and 15 feed smoke checks pass. SQL validator and owner guard confirmed; actual: see meter.
 - [ ] Signed-in Desk end-to-end check waits on Adam; sandbox sessions unavailable for this external Supabase project.
+
+## Security batch 1 (11 Dec)
+- [x] Five reset attack paths covered by real-handler tests; system/admin and verified job-secret reset allowed. Deployed read-only system call succeeds.
+- [x] Writing IDs resolved in their actual tables; existing/race-recovered stories guarded. Second-user refusals pass; 17 security regressions. Only these two handlers deployed; five stored critical entries cleared, warnings untouched.
+- [x] Default suite 289/289, extra Vitest 5/5, Deno 234/234; isolated Bun 554 pass, one existing event-title assertion fails (unchanged). Feed smoke 15/15, isolation 24/24. Booking controls checked on phone; booking hand-off and pin picker tests pass. Build OK; no app publish.
+- [ ] Signed-in live generation/writing/publishing/Live now/Sources and actual scheduled reset/newsletter delivery await an available owner session or observed legitimate run; no test accounts, emails or production resets created.
