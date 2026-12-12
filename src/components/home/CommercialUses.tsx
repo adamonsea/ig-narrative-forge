@@ -5,9 +5,9 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { motion as motionTokens, spring } from '@/lib/motion';
 
 const uses = [
-  { audience: 'For agencies', title: 'Your next client retainer.', body: 'A news channel in your client’s voice. A current site, feed and newsletter. Your editors in control.', Icon: Handshake },
-  { audience: 'For niche publishers', title: 'A home for your niche.', body: 'Specialist news, your reporting and your archive in one place. A reason to return. A community to grow.', Icon: BookOpen },
-  { audience: 'For internal teams', title: 'Keep your sector in sight.', body: 'Industry news, leading voices and policy changes in one desk. Choose what deserves your team’s attention.', Icon: Radar },
+  { audience: 'For agencies', title: 'A turnkey news desk.', body: 'Offer clients a current feed and newsletter in their voice. Mix their stories with sector news and events. A recurring content retainer, with your editors in control.', Icon: Handshake },
+  { audience: 'For niche publishers', title: 'A home for your niche.', body: 'Launch a specialist channel without adding a newsroom. Bring your reporting, archive and leading voices together. Give readers a reason to return, and grow a community around your subject.', Icon: BookOpen },
+  { audience: 'For internal teams', title: 'Your sector radar.', body: 'Keep trade press, competitor announcements and policy changes in one desk. Replace the morning bookmark trawl with a focused briefing. Your team chooses what deserves attention.', Icon: Radar },
 ];
 
 const examples = [
@@ -34,7 +34,7 @@ export function CommercialUses() {
     <section aria-labelledby="commercial-uses-heading" className="mx-auto max-w-7xl py-12 md:py-28">
       <p className="mb-4 text-lg text-shop-mint">For agencies and publishers</p>
       <h2 id="commercial-uses-heading" className="max-w-4xl font-display text-[clamp(2.25rem,6vw,5.5rem)] leading-[1.05] tracking-tight text-shop-paper">
-        One desk. <span className="italic">Three ways to use it.</span>
+        Three ways. <span className="italic">One desk.</span>
       </h2>
       <div className="mt-8 md:mt-16" role="region" aria-label="Ways to use Curatr" aria-roledescription="carousel"
         onKeyDown={(event) => {
@@ -51,9 +51,9 @@ export function CommercialUses() {
                   <p className="text-base text-shop-mint">{audience}</p>
                   <span aria-hidden="true" className="text-base text-shop-paper/50">0{index + 1}</span>
                 </div>
-                <motion.div className="home-use-icon my-8 flex h-32 w-32 items-center justify-center rounded-full border border-shop-mint/20 bg-shop-mint/5 text-shop-mint"
+                <motion.div className="home-use-icon my-6 text-shop-mint"
                   variants={{ rest: { y: 0 }, engaged: { y: reducedMotion ? 0 : -motionTokens.rise } }} transition={spring.glide}>
-                  <Icon size={64} strokeWidth={1.25} aria-hidden="true" />
+                  <Icon size={40} strokeWidth={1.5} aria-hidden="true" />
                 </motion.div>
                 <h3 className="font-display text-4xl leading-[1.1] tracking-tight">{title}</h3>
                 <p className="mt-5 text-xl leading-relaxed text-shop-paper/80 [text-wrap:pretty]">{body}</p>
@@ -78,17 +78,17 @@ export function CommercialUses() {
           </div>
         </div>
       </div>
-      <details className="mt-8 border-t border-shop-paper/15 pt-6 md:mt-12">
-        <summary className="min-h-11 cursor-pointer font-display text-2xl text-shop-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-shop-mint">Five more ways to put it to work</summary>
-        <dl className="mt-6 grid gap-5">
+      <div className="mt-8 md:mt-12">
+        <h3 className="font-display text-2xl text-shop-paper">More possibilities</h3>
+        <dl className="mt-6 divide-y divide-shop-paper/15 border-y border-shop-paper/15">
           {examples.map(([title, description]) => (
-            <div key={title} className="grid gap-1 md:grid-cols-[240px_1fr] md:gap-8">
+            <div key={title} className="grid gap-1 py-5 md:grid-cols-[240px_1fr] md:gap-8">
               <dt className="text-lg font-medium text-shop-paper">{title}</dt>
               <dd className="text-lg leading-relaxed text-shop-paper/75">{description}</dd>
             </div>
           ))}
         </dl>
-      </details>
+      </div>
     </section>
   );
 }

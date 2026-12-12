@@ -8,7 +8,6 @@
 
 @media (max-width: 767px) {
   .home-use-card { min-height: clamp(460px, 68svh, 580px); }
-  .home-use-icon { margin-top: auto; margin-bottom: auto; min-height: 128px; }
   .home-story-scene { zoom: .74; }
   .home-story-scene .hs { min-height: 0; padding: 24px 0; }
   .home-reader-scene { height: 290px; }
