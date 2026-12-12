@@ -128,12 +128,12 @@ const SplitSection = ({
   copy: SectionCopyProps;
   scene: ReactNode;
 }) => (
-  <section className="mx-auto flex max-w-7xl items-center py-8 md:min-h-[100svh] md:py-28">
+  <section className="home-snap mx-auto flex max-w-7xl items-center py-8 md:min-h-[100svh] md:py-28">
     <div className="grid w-full items-center gap-4 md:grid-cols-12 md:gap-16">
-      <div className={`order-2 md:col-span-4 ${flip ? 'md:order-2' : 'md:order-1'}`}>
+      <div className={`order-1 md:col-span-4 ${flip ? 'md:order-2' : 'md:order-1'}`}>
         <SectionCopy {...copy} />
       </div>
-      <div className={`home-story-scene order-1 md:col-span-8 ${flip ? 'md:order-1' : 'md:order-2'}`}>
+      <div className={`home-story-scene order-2 md:col-span-8 ${flip ? 'md:order-1' : 'md:order-2'}`}>
         {scene}
       </div>
     </div>
@@ -345,8 +345,8 @@ const Index = () => {
           />
 
           {/* 6. Publish */}
-          <section className="mx-auto flex max-w-7xl flex-col justify-center py-8 md:min-h-[100svh] md:py-28">
-            <div className="order-2 md:order-1">
+          <section className="home-snap mx-auto flex max-w-7xl flex-col justify-center py-8 md:min-h-[100svh] md:py-28">
+            <div className="order-1 md:order-1">
             <SectionCopy
               center
               lead="From everywhere"
@@ -354,14 +354,14 @@ const Index = () => {
               line="You own the channel. Curatr publishes to feeds, newsletters, widgets on your sites, social carousel assets, APIs, webhooks and MCP servers."
             />
             </div>
-            <div className="home-story-scene order-1 mx-auto mb-6 w-full max-w-7xl md:order-2 md:mb-0 md:mt-20">
+            <div className="home-story-scene order-2 mx-auto mt-6 w-full max-w-7xl md:order-2 md:mb-0 md:mt-20">
               <PublishScene />
             </div>
           </section>
 
           {/* 7. Made to be read */}
           <section className="mx-auto flex max-w-7xl flex-col justify-center py-12 md:py-28">
-            <div className="order-2 md:order-1">
+            <div className="order-1 md:order-1">
             <SectionCopy
               center
               lead="And always made to be"
@@ -369,7 +369,7 @@ const Index = () => {
               line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add deeper engagement."}
             />
             </div>
-            <div className="order-1 mx-auto mb-6 w-full max-w-7xl md:order-2 md:mb-0 md:mt-10">
+            <div className="order-2 mx-auto mt-6 w-full max-w-7xl md:order-2 md:mt-10">
               <ReaderExperience />
             </div>
             <motion.div {...hoverLift} className="order-3 mx-auto mt-8 inline-block md:mt-10">

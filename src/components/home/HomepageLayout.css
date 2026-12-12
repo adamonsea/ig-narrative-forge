@@ -14,3 +14,8 @@
   .home-reader-scene > div { zoom: .7; }
   .home-reader-scene .hs.mini { height: 410px; }
 }
+/* Mobile: gentle proximity snap to each homepage section (homepage only). */
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  html:has(.home-snap) { scroll-snap-type: y proximity; scroll-behavior: smooth; }
+  .home-snap { scroll-snap-align: start; scroll-margin-top: 72px; }
+}
