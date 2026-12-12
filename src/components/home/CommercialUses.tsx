@@ -49,7 +49,6 @@ export function CommercialUses() {
                 initial="rest" whileHover="engaged" whileFocus="engaged">
                 <div className="flex items-center justify-between gap-4">
                   <p className="text-base text-shop-mint">{audience}</p>
-                  <span aria-hidden="true" className="text-base text-shop-paper/50">0{index + 1}</span>
                 </div>
                 <motion.div className="home-use-icon my-6 text-shop-mint"
                   variants={{ rest: { y: 0 }, engaged: { y: reducedMotion ? 0 : -motionTokens.rise } }} transition={spring.glide}>
