@@ -25,6 +25,14 @@ type Ctx = {
 type Run = ((c: Ctx, b: number) => void) & { final?: (c: Ctx) => void };
 
 let S: ReturnType<typeof cssSprings>;
+
+/** Element box in the scene's own CSS pixels. Pages may shrink scenes with CSS zoom; screen
+ *  rects are then zoomed while transforms are not, so taps and arrows would miss their targets. */
+const box = (el: Element) => {
+  const r = el.getBoundingClientRect(), z = (el as HTMLElement & { currentCSSZoom?: number }).currentCSSZoom || 1;
+  return { left: r.left / z, top: r.top / z, right: r.right / z, bottom: r.bottom / z, width: r.width / z, height: r.height / z };
+};
+
 const EASE_OUT = easeCss.out, EASE_IO = easeCss.inOut;
 let MINT = '', ICON = '', SOFT = '';
 
@@ -153,7 +161,7 @@ const run_sources: Run = (c, b) => {
   RISE(c,q('head'),b);
   tiles.forEach((t,i)=>RISE(c,t,b+150+i*M.stagger*1000));
   cards.forEach((card,n)=>{
-    const at=D[n], t=tiles[SRC[n]], tr=t.getBoundingClientRect(), cr=card.getBoundingClientRect();
+    const at=D[n], t=tiles[SRC[n]], tr=box(t), cr=box(card);
     const dx=(tr.left+tr.width/2)-(cr.left+cr.width/2), dy=(tr.top+tr.height/2)-(cr.top+cr.height/2);
     if(n) c.later(()=>{time.textContent=CLOCK[n]},at-450);
     c.light(t.querySelector('.ic'),at-180);                       // the source wakes...
@@ -243,7 +251,7 @@ const html_editor = `<div class="col"><div class="pack ev" data-k="pack"><span c
 const run_editor: Run = (c, b) => {
   const { q, a, then } = c, pack=q('pack'), tap=q('tap'), A=q('A'), L=q('L'), B=q('B'), C=q('C'), pub=q('pub'), skip=q('skip');
   [q('lt'),L,q('pt'),A,B,C].forEach((el,i)=>{RISE(c,el,b+i*M.stagger*1500); if(el.classList.contains('card')) c.lines(el,b+150+i*M.stagger*1500);});
-  const pr=pack.getBoundingClientRect(), at=(el:Element)=>{const r=el.getBoundingClientRect();return [r.left-pr.left+r.width/2-24, r.top-pr.top+r.height/2-24];};
+  const pr=box(pack), at=(el:Element)=>{const r=box(el);return [r.left-pr.left+r.width/2-24, r.top-pr.top+r.height/2-24];};
   const [x1,y1]=at(pub), [x2,y2]=at(skip), T=(x:number,y:number,s=1)=>`translate(${x}px,${y}px) scale(${s})`;
   const press=(when:number,x:number,y:number)=>then(tap,[{transform:T(x,y)},{transform:T(x,y,.78),offset:.4},{transform:T(x,y)}],320,when);
   // 1. the finger arrives and taps Publish
@@ -279,7 +287,7 @@ const html_publish = `<div class="col wide"><div class="pack" data-k="pack" styl
 // eslint-disable-next-line
 const run_publish: Run = (c, b) => {
   const { q, a, then } = c, pack=q('pack'), story=q('story'), svg=q('links'), tap=q('tap'), pub=q('pub'), tiles=[0,1,2,3,4].map(i=>q('t'+i));
-  const pr=pack.getBoundingClientRect(), sr=story.getBoundingClientRect();
+  const pr=box(pack), sr=box(story);
   const sx=sr.left-pr.left+sr.width/2, sy=sr.bottom-pr.top;
   svg.setAttribute('width',String(pr.width));svg.setAttribute('height',String(pr.height));svg.setAttribute('viewBox',`0 0 ${pr.width} ${pr.height}`);
   svg.innerHTML='';
@@ -287,7 +295,7 @@ const run_publish: Run = (c, b) => {
   c.lines(story,b+300);
   tiles.forEach((t,i)=>a(t,[{opacity:0,transform:`translateY(${M.rise}px)`},{opacity:.45,transform:'none'}],400,b+400+i*M.stagger*1000));
   // 1. a person sends it
-  const br=pub.getBoundingClientRect(), x=br.left-pr.left+br.width/2-24, y=br.top-pr.top+br.height/2-24, T=(s=1,dx=0,dy=0)=>`translate(${x+dx}px,${y+dy}px) scale(${s})`;
+  const br=box(pub), x=br.left-pr.left+br.width/2-24, y=br.top-pr.top+br.height/2-24, T=(s=1,dx=0,dy=0)=>`translate(${x+dx}px,${y+dy}px) scale(${s})`;
   a(tap,[{opacity:0,transform:T(1.15,30,40)},{opacity:1,transform:T()}],600,1300,EASE_OUT);
   then(tap,[{transform:T()},{transform:T(.78),offset:.4},{transform:T()}],320,2000);
   then(pub,[{backgroundColor:'rgba(255,255,255,.06)',color:SOFT},{backgroundColor:MINT,color:'#0B1522'}],200,2100);
@@ -296,7 +304,7 @@ const run_publish: Run = (c, b) => {
   // 2. it travels, one place at a time, gathering pace
   const D=[2650,3250,3750,4150,4500], RUN=[560,500,440,380,340];
   tiles.forEach((t,i)=>{
-    const tr=t.getBoundingClientRect(), tx=tr.left-pr.left+tr.width/2, ty=tr.top-pr.top, my=(sy+ty)/2, d=`M${sx},${sy} C${sx},${my} ${tx},${my} ${tx},${ty}`;
+    const tr=box(t), tx=tr.left-pr.left+tr.width/2, ty=tr.top-pr.top, my=(sy+ty)/2, d=`M${sx},${sy} C${sx},${my} ${tx},${my} ${tx},${ty}`;
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);p.setAttribute('pathLength','1000');svg.appendChild(p);
     a(p,[{strokeDasharray:'1000 1000',strokeDashoffset:1000},{strokeDasharray:'1000 1000',strokeDashoffset:0}],RUN[i],D[i],EASE_IO);
     const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');dot.setAttribute('r','5');dot.setAttribute('class','pv-dot');svg.appendChild(dot);
@@ -449,7 +457,7 @@ const run_events: Run = (c,b) => {
   [0,1,2].forEach(i=>{q('status'+i).textContent=''; RISE(c,q('source'+i),b+i*M.stagger*1000);});
   // Each source wakes before delivering its dated listing, in deliberately mixed arrival order.
   [2,0,1].forEach((i,n)=>{
-    const at=b+BEAT*(n+1), source=q('source'+i), sr=source.getBoundingClientRect(), cr=cards[i].getBoundingClientRect();
+    const at=b+BEAT*(n+1), source=q('source'+i), sr=box(source), cr=box(cards[i]);
     then(source,[{color:SOFT},{color:MINT},{color:SOFT}],BEAT,at-UI);
     a(cards[i],[{opacity:0,transform:`translate(${sr.left+sr.width/2-cr.left-cr.width/2}px,${sr.top-cr.top}px) scale(.65)`},{opacity:1,transform:'none'}],S.dock.ms,at,S.dock.easing);
   });
@@ -472,7 +480,7 @@ const run_pinning: Run=(c,b)=>{
   const {q,a,then}=c, top=q('story0'), chosen=q('story1'), pack=q('pack'), tap=q('tap');
   q('clock').textContent='Choose a pin';q('message').textContent='Pick how long it stays';
   [0,1,2].forEach(i=>RISE(c,q('story'+i),b+i*M.stagger*1000));
-  const point=(el:Element)=>{const r=el.getBoundingClientRect(),p=pack.getBoundingClientRect();return `translate(${r.left-p.left+r.width/2-24}px,${r.top-p.top+r.height/2-24}px)`;};
+  const point=(el:Element)=>{const r=box(el),p=box(pack);return `translate(${r.left-p.left+r.width/2-24}px,${r.top-p.top+r.height/2-24}px)`;};
   const pinAt=point(q('pin')), pickAt=point(q('pick'));
   a(tap,[{opacity:0,transform:pinAt+' scale(1.2)'},{opacity:1,transform:pinAt}],REVEAL,b+BEAT);
   then(tap,[{transform:pinAt},{transform:pinAt+' scale(.78)',offset:.5},{transform:pinAt}],UI,b+BEAT*1.5);
