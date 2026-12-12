@@ -18,7 +18,7 @@ export const DEFAULT_PLACEHOLDER_IDEAS = [
 ];
 
 // Types each idea into the placeholder, holds it, deletes it, then moves on.
-const useTypewriterPlaceholder = (active: boolean, ideas: readonly string[]) => {
+const useTypewriterPlaceholder = (active: boolean, ideas: readonly string[], startDelayMs = 600) => {
   const [text, setText] = useState('');
 
   useEffect(() => {
@@ -60,14 +60,16 @@ const useTypewriterPlaceholder = (active: boolean, ideas: readonly string[]) => 
       }
     };
 
-    timer = window.setTimeout(tick, 600);
+    timer = window.setTimeout(tick, startDelayMs);
     return () => window.clearTimeout(timer);
-  }, [active, ideas]);
+  }, [active, ideas, startDelayMs]);
 
   return text;
 };
 
 interface FeedIdeaGeneratorProps {
+  /** Wait before the placeholder ideas start typing, e.g. until a headline has finished. */
+  startDelayMs?: number;
   /** Example topics typed into the empty box, one after another. */
   ideas?: readonly string[] | undefined;
 }
@@ -87,7 +89,7 @@ const ideaDeviceId = () => {
   }
 };
 
-export const FeedIdeaGenerator = ({ ideas = DEFAULT_PLACEHOLDER_IDEAS }: FeedIdeaGeneratorProps = {}) => {
+export const FeedIdeaGenerator = ({ ideas = DEFAULT_PLACEHOLDER_IDEAS, startDelayMs = 600 }: FeedIdeaGeneratorProps = {}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [input, setInput] = useState('');
@@ -100,7 +102,7 @@ export const FeedIdeaGenerator = ({ ideas = DEFAULT_PLACEHOLDER_IDEAS }: FeedIde
   const [accountOpen, setAccountOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   // Stop the carousel once the visitor starts typing their own idea.
-  const placeholder = useTypewriterPlaceholder(input.trim().length === 0, ideas);
+  const placeholder = useTypewriterPlaceholder(input.trim().length === 0, ideas, startDelayMs);
 
   const toggle = (i: number) =>
     setExpanded((prev) => {

@@ -19,3 +19,8 @@
   html:has(.home-snap) { scroll-snap-type: y proximity; scroll-behavior: smooth; }
   .home-snap { scroll-snap-align: start; scroll-margin-top: 72px; }
 }
+
+/* Mobile: each section owns a full screen so snapped sections never overlap. */
+@media (max-width: 767px) {
+  .home-snap { min-height: calc(100svh - 72px); padding-block: 48px; justify-content: center; }
+}

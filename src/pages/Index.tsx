@@ -44,6 +44,9 @@ const Caret = () => (
  * An invisible ghost of the full text reserves the layout, so nothing
  * shifts as the typing progresses. Reduced motion shows the full text.
  */
+/** Time the hero headline takes to type, so the idea field waits for it. */
+const HERO_TYPE_MS = 450 + 380 + (HERO_LINE_1.length + HERO_LINE_2.length) * 55;
+
 const HeroTypewriter = () => {
   const reduce = useReducedMotion();
   const total = HERO_LINE_1.length + HERO_LINE_2.length;
@@ -265,7 +268,7 @@ const Index = () => {
               <HeroTypewriter />
 
               <motion.div variants={reveal}>
-                <FeedIdeaGenerator />
+                <FeedIdeaGenerator startDelayMs={HERO_TYPE_MS + 500} />
               </motion.div>
 
               <motion.div
