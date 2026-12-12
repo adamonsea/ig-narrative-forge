@@ -1,9 +1,14 @@
 /* Page-only composition. Never change shared scene timing or landing pages. */
+.home-use-card { display: flex; flex-direction: column; }
+.home-use-card:focus-visible { outline: 2px solid hsl(var(--shop-mint)); outline-offset: -4px; }
+.home-use-icon { flex-shrink: 0; }
 .home-reader-scene { height: 340px; display: grid; place-items: center; }
 .home-reader-scene > div { width: 100%; zoom: .8; }
 .home-reader-scene .hs.mini { height: 420px; }
 
 @media (max-width: 767px) {
+  .home-use-card { min-height: clamp(460px, 68svh, 580px); }
+  .home-use-icon { margin-top: auto; margin-bottom: auto; min-height: 128px; }
   .home-story-scene { zoom: .74; }
   .home-story-scene .hs { min-height: 0; padding: 24px 0; }
   .home-reader-scene { height: 290px; }
