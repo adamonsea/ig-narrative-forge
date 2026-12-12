@@ -78,7 +78,7 @@ export function CommercialUses() {
         </div>
       </div>
       <div className="mt-8 md:mt-12">
-        <h3 className="font-display text-2xl text-shop-paper">More possibilities</h3>
+        <h3 className="font-display text-2xl text-shop-paper">Endless possibilities</h3>
         <dl className="mt-6 divide-y divide-shop-paper/15 border-y border-shop-paper/15">
           {examples.map(([title, description]) => (
             <div key={title} className="grid gap-1 py-5 md:grid-cols-[240px_1fr] md:gap-8">
