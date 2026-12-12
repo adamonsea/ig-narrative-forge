@@ -1,3 +1,6 @@
+## Homepage use cases and mobile composition (12 Dec)
+- [x] Three commercial uses before live demos, five short examples, compact mobile scene/copy pairs and manual borderless reader carousel. Checked 1280/390, replay, reduced motion, swipe/selectors and unchanged demo links; all seven scene/copy sections fit 390×844, no sideways scroll or page errors. Build OK. Existing /cdn-cgi/trace 404 remains. Suite: 298 passed, two unrelated agency-dialog tests expect old labels; left outside this request. Actual: see meter. Not published.
+
 ## Security step 2a: cross-feed and paid publishing (10 Dec)
 - Estimate 4–7 credits; actual 9.2 (meter).
 - Done: story categories stay inside the caller's feed; stuck-item reset is admin/system except one owner's own story; story writer checks every id it is given.

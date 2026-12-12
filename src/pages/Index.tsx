@@ -18,9 +18,12 @@ import { CuratrLogo } from '@/components/brand/CuratrLogo';
 import { HomeHeroMedia } from '@/components/home/HomeHeroMedia';
 import { NewsroomBand } from '@/components/home/NewsroomBand';
 import { DemoFeedSplitButton } from '@/components/home/DemoFeedSplitButton';
-import { SourcesScene, FilterScene, WrittenScene, EditorScene, PublishScene, IllustratedScene, PlayModeScene, QuizScene, ArchiveScene, EventsScene } from '@/components/home/HomeScenes';
+import { SourcesScene, FilterScene, WrittenScene, EditorScene, PublishScene, ArchiveScene, EventsScene } from '@/components/home/HomeScenes';
+import { CommercialUses } from '@/components/home/CommercialUses';
+import { ReaderExperience } from '@/components/home/ReaderExperience';
+import '@/components/home/HomepageLayout.css';
 
-const HEADING = 'font-display tracking-tight leading-[1.05] text-white text-[clamp(2.75rem,6vw,5.5rem)]';
+const HEADING = 'font-display tracking-tight leading-[1.05] text-shop-paper text-[clamp(2.25rem,6vw,5.5rem)]';
 const BODY = 'text-[1.25rem] md:text-[1.5rem] leading-relaxed text-white/80 [text-wrap:pretty]';
 
 const HERO_LINE_1 = 'Run your own';
@@ -106,7 +109,7 @@ const SectionCopy = ({ lead, emphasis, line, center, children }: SectionCopyProp
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: '-80px' }}
         transition={{ duration: 0.7, delay: reduce ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
-        className={`mt-6 md:mt-8 ${BODY} ${center ? 'mx-auto max-w-2xl' : ''}`}
+        className={`mt-4 md:mt-8 ${BODY} ${center ? 'mx-auto max-w-2xl' : ''}`}
       >
         {line}
       </motion.p>
@@ -125,12 +128,12 @@ const SplitSection = ({
   copy: SectionCopyProps;
   scene: ReactNode;
 }) => (
-  <section className="mx-auto flex min-h-[100svh] max-w-7xl items-center py-20 md:py-28">
-    <div className="grid w-full items-center gap-12 md:grid-cols-12 md:gap-16">
+  <section className="mx-auto flex max-w-7xl items-center py-8 md:min-h-[100svh] md:py-28">
+    <div className="grid w-full items-center gap-4 md:grid-cols-12 md:gap-16">
       <div className={`order-2 md:col-span-4 ${flip ? 'md:order-2' : 'md:order-1'}`}>
         <SectionCopy {...copy} />
       </div>
-      <div className={`order-1 md:col-span-8 ${flip ? 'md:order-1' : 'md:order-2'}`}>
+      <div className={`home-story-scene order-1 md:col-span-8 ${flip ? 'md:order-1' : 'md:order-2'}`}>
         {scene}
       </div>
     </div>
@@ -342,7 +345,7 @@ const Index = () => {
           />
 
           {/* 6. Publish */}
-          <section className="mx-auto flex min-h-[100svh] max-w-7xl flex-col justify-center py-20 md:py-28">
+          <section className="mx-auto flex max-w-7xl flex-col justify-center py-8 md:min-h-[100svh] md:py-28">
             <div className="order-2 md:order-1">
             <SectionCopy
               center
@@ -351,13 +354,13 @@ const Index = () => {
               line="You own the channel. Curatr publishes to feeds, newsletters, widgets on your sites, social carousel assets, APIs, webhooks and MCP servers."
             />
             </div>
-            <div className="order-1 mx-auto mb-14 w-full max-w-7xl md:order-2 md:mb-0 md:mt-20">
+            <div className="home-story-scene order-1 mx-auto mb-6 w-full max-w-7xl md:order-2 md:mb-0 md:mt-20">
               <PublishScene />
             </div>
           </section>
 
           {/* 7. Made to be read */}
-          <section className="mx-auto flex min-h-[90svh] max-w-7xl flex-col justify-center py-20 md:py-28">
+          <section className="mx-auto flex max-w-7xl flex-col justify-center py-12 md:py-28">
             <div className="order-2 md:order-1">
             <SectionCopy
               center
@@ -366,26 +369,10 @@ const Index = () => {
               line={"Readers scroll, swipe or even sift through 'clippings'. Automated quizzes add deeper engagement."}
             />
             </div>
-            <div className="order-1 mx-auto mb-14 grid w-full max-w-7xl items-start gap-10 md:order-2 md:mb-0 md:mt-20 md:grid-cols-3 md:gap-10">
-              {[
-                { name: 'illustrations', title: 'Illustrated', Comp: IllustratedScene },
-                { name: 'play', title: 'Play Mode', Comp: PlayModeScene, scale: 0.7 },
-                { name: 'quiz', title: 'Quizzes', Comp: QuizScene, scale: 0.7 },
-              ].map((loop) => (
-                <motion.figure
-                  key={loop.name}
-                  initial={{ opacity: 0, y: reduce ? 0 : 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: '-80px' }}
-                  transition={{ duration: 0.6, ease }}
-                  className="text-center"
-                >
-                  <div style={loop.scale ? { transform: `scale(${loop.scale})` } : undefined}><loop.Comp /></div>
-                  <figcaption className="mt-2 font-display text-2xl italic text-white md:text-3xl">{loop.title}</figcaption>
-                </motion.figure>
-              ))}
+            <div className="order-1 mx-auto mb-6 w-full max-w-7xl md:order-2 md:mb-0 md:mt-10">
+              <ReaderExperience />
             </div>
-            <motion.div {...hoverLift} className="order-3 mx-auto mt-12 inline-block md:mt-16">
+            <motion.div {...hoverLift} className="order-3 mx-auto mt-8 inline-block md:mt-10">
               <Link
                 to="/features"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'auto' })}
@@ -396,6 +383,8 @@ const Index = () => {
               </Link>
             </motion.div>
           </section>
+
+          <CommercialUses />
 
           {/* 8. It's live */}
           <section className="mx-auto flex min-h-[80svh] max-w-5xl flex-col items-center justify-center py-20 text-center md:py-28">

@@ -1,0 +1,12 @@
+/* Page-only composition. Never change shared scene timing or landing pages. */
+.home-reader-scene { height: 340px; display: grid; place-items: center; }
+.home-reader-scene > div { width: 100%; zoom: .8; }
+.home-reader-scene .hs.mini { height: 420px; }
+
+@media (max-width: 767px) {
+  .home-story-scene { zoom: .74; }
+  .home-story-scene .hs { min-height: 0; padding: 24px 0; }
+  .home-reader-scene { height: 290px; }
+  .home-reader-scene > div { zoom: .7; }
+  .home-reader-scene .hs.mini { height: 410px; }
+}
