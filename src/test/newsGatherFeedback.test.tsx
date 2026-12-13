@@ -43,8 +43,7 @@ describe('News Gather controls', () => {
   it('queues a manual Gather without waiting or a toast', async () => {
     mock.invoke.mockImplementation((name: string) => name === 'universal-topic-automation' ? new Promise(() => {}) : Promise.resolve({ data: null, error: null }));
     open();
-    expect(await screen.findByText(/Gathered 12 min ago/)).toBeInTheDocument();
-    expect(screen.getByText(/Next automatic gather/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gather now' })).toBeEnabled());
     fireEvent.click(await screen.findByRole('button', { name: 'Gather now' }));
     expect(await screen.findByRole('button', { name: /Gathering/ })).toBeDisabled();
     expect(mock.rpc).toHaveBeenCalledWith('request_manual_gather', { p_topic_id: 'test-feed' });
@@ -54,14 +53,15 @@ describe('News Gather controls', () => {
   it('shows the cooldown timer and blocks a second manual Gather', async () => {
     gather.status = { ...idle(), status: 'done', stories_found: 3, requested_at: at(-6), finished_at: at(-5), cooldown_until: at(14) };
     open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Gather information' }));
     expect(await screen.findByText(/Next manual gather in 14 min/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next manual gather in 14 min' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Gather now' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('3 new stories in the Story pool.');
   });
   it('queues just the selected source without waiting for ingestion', async () => {
     mock.invoke.mockImplementation(() => new Promise(() => {}));
     open();
-    await screen.findByText(/Gathered 12 min ago/);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Gather now' })).toBeEnabled());
     fireEvent.click(await screen.findByRole('button', { name: 'Gather from Test news now' }));
     await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith('request_manual_source_gather', { p_topic_id: 'test-feed', p_source_id: 'test-source', p_source_kind: 'news' }));
     await waitFor(() => expect(mock.invoke).toHaveBeenCalledWith('universal-topic-automation', { body: { topicIds: ['test-feed'], manual: true } }));

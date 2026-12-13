@@ -14,6 +14,9 @@
 - [ ] Fix: reading method never recorded per source.
 - [ ] AI bursts, policy sweep, caching/cost view, load rehearsal.
 
+## Quiet Gather presentation (13 Dec)
+- [x] Removed timing footers and header/setup lines; greyed Gather keeps the shared cooldown. Last/next/remaining times sit in the shared hover/tap/keyboard information control. 21 tests passed, real controls with isolated network replies checked at 1280/385 (queue scope, cooldown/reload, tap/Escape, no overflow or console errors), public feed 15/15, build OK. Signed-in live workspace not available; no gathering rules or services changed.
+
 ## Gather repair (13 Dec)
 - [x] News Gather, Gather all and older-story errors use plain inline feedback; refresh never repeats ingestion; nested failures cannot claim success; stored zero stays zero.
 - [x] Shared topic ingestion handler keeps the coordinator in a different existing worker pool from one-source processing; tenant, archive, source, age and publishing rules retained. Two fresh sources completed and reported seven stored articles.

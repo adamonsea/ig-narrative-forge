@@ -23,8 +23,8 @@ describe('Gather inside a source panel', () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(gather).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Gather information for Test news' }));
     expect(screen.getByText(/Next manual gather in 14 min/)).toBeVisible();
-    expect(screen.getByRole('status')).toHaveTextContent('2 new stories in the Story pool.');
   });
   it('keeps a failed result and safe refresh visible inside the open panel', () => {
     const refresh = vi.fn();

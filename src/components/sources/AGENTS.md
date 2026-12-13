@@ -5,3 +5,5 @@
 - "Trust everything" is allowed only when `trustVerdict()` in `src/lib/sourceTrust.ts` says the source is about the feed (broad sites always keep keyword filtering), via `useTrustGuard`; one rule for the add sheet and the source panel.
 - A news source's Lookout state shows as one quiet "Lookout" label on its card and one checkbox in its panel, both read through `isLookout()` from `src/lib/lookout.ts`; saving writes `scraping_config.lookout`, so the owner's choice overrides auto-detection.
 - Source help shows only recorded attempts through `sourceAttempts()` (`src/lib/sourceRecovery.ts`), then untried owner actions; `source_heal_attempts.tried`/`rss_url` keep that history factual without changing gathering.
+
+- Gather timing is shown only through the shared `SourceGatherTimes` hover/tap control beside Gather, never card footers or repeated header lines; it keeps cooldown details accessible without clutter.

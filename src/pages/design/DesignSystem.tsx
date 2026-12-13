@@ -30,6 +30,8 @@ import { FeedLookPreview } from "@/components/settings/look/FeedLookPreview";
 import { SourceCannotRead } from '@/components/sources/SourceCannotRead';
 import { DataTable, type WorkspaceTableFeatures } from "@/components/ui/data-table";
 import { FilterBar } from "@/components/ui/filter-bar";
+import { SourceGatherTimes } from "@/components/sources/SourceGatherControl";
+import { gatherView } from "@/lib/gatherState";
 import type { ColumnDef } from "@tanstack/react-table";
 
 /**
@@ -252,10 +254,10 @@ export default function DesignSystem() {
               <Button variant="ghost">Skip</Button>
               <IconAction label="Gather all now"><RefreshCw className="h-4 w-4" /></IconAction>
             </div>
-            <Spec name="Source Gather · queued · shared feed cooldown">
+            <Spec name="Gather · timing on demand">
               <div className="space-y-2">
                 <div className="flex flex-wrap gap-3"><Button variant="outline">Gather</Button><Button variant="outline" disabled>Gathering…</Button><Button variant="outline" disabled>Gather</Button></div>
-                <p className="text-sm tabular-nums text-muted-foreground">Gathered 6 min ago · Next manual gather in 14 min · Next automatic gather 14:40</p>
+                <SourceGatherTimes lastGatheredAt={null} manual={{ status: null, view: gatherView(null, 0), now: 0, loaded: true, pending: false, error: null, canGather: true, refresh: async () => {}, request: async () => false }} />
               </div>
             </Spec>
             <div className="flex items-center">

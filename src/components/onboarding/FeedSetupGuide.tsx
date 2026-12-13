@@ -14,6 +14,7 @@ import { SourceScanLoop, ClippingStackLoop } from "@/components/onboarding/Waiti
 import { type IllustrationStyle } from "@/lib/constants/illustrationStyles";
 import { cn } from "@/lib/utils";
 import type { ManualGather } from '@/hooks/useManualGather';
+import { SourceGatherTimes } from '@/components/sources/SourceGatherControl';
 import { InlineError } from '@/components/ui/editorial';
 
 export interface FeedSetupGuideTopic {
@@ -317,15 +318,14 @@ export const FeedSetupGuide = ({
               <ArrowRight className="w-4 h-4 ml-1.5" />
             </Button>
           ) : (
-            <Button size="sm" onClick={finish} disabled={gathering || !automationMode || (manual && !manual.canGather)}>
+            <div className="flex items-center gap-1"><Button size="sm" onClick={finish} disabled={gathering || !automationMode || (manual && !manual.canGather)}>
               {gathering ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : null}
               Gather first stories
-            </Button>
+            </Button>{manual && <SourceGatherTimes manual={manual} lastGatheredAt={manual.status?.last_gathered_at ?? null} />}</div>
           )}
         </div>
       </div>
 
-      {manual && <p className="text-sm text-muted-foreground" aria-live="polite">{[manual.view.lastLine, manual.view.cooldownLine, manual.view.nextLine].filter(Boolean).join(' · ')}</p>}
       {manual?.error && <InlineError message={manual.error} actionLabel="Refresh" onAction={manual.refresh} />}
 
       {step === 1 && sourceCount === 0 && (

@@ -10,7 +10,7 @@ import { EventSourcePanel, host, useEventSourcesDeck, type EventSourceCardData }
 import { SourceCard, SourceIcon, hostOf, type SourceFigure } from "./SourceCard";
 import { isLookout } from "@/lib/lookout";
 import type { ManualGather } from "@/hooks/useManualGather";
-import { SourceGatherControl, SourceGatherTimes } from "./SourceGatherControl";
+import { SourceGatherControl } from "./SourceGatherControl";
 import { NewsSourcePanel, type NewsSourceSettings, type NewsSourceView } from "./NewsSourcePanel";
 
 interface Rhythm { source_id: string; added_at: string | null; last_arrival_at: string | null; arrival_days: string[] | null; last7: number[] | null }
@@ -141,7 +141,6 @@ export function SourceShelves(p: SourceShelvesProps) {
                   health={c.health} healthLabel={c.verdict.label} dots={c.dots}
                   figures={periodFigures(periodOf.get(`news:${c.source.id}`), "Stories")} busy={busy}
                   onOpen={() => setOpenNews(c.source.id)}
-                  footer={<SourceGatherTimes manual={p.manual} lastGatheredAt={c.source.last_scraped_at ?? null} />}
                   action={
                     <SourceGatherControl manual={p.manual} sourceId={c.source.id} name={c.name}
                       lastGatheredAt={c.source.last_scraped_at ?? null} disabled={!c.source.feed_url} showTimes={false}
@@ -163,7 +162,6 @@ export function SourceShelves(p: SourceShelvesProps) {
               return (
                 <SourceCard key={s.id} name={s.name} domain={host(s.url)} kind="events" health={s.health} healthLabel={s.verdict.label}
                   dots={s.dots} busy={busy}
-                  footer={<SourceGatherTimes manual={p.manual} lastGatheredAt={s.last_checked_at} />}
                   figures={[{ key: "c", label: "C", tip: "Coming up in the feed now", value: s.upcoming }, ...periodFigures(periodOf.get(`events:${s.id}`), "Events")]} onOpen={() => setOpenEvent(s.id)}
                   action={
                     <SourceGatherControl manual={p.manual} sourceId={s.id} kind="events" name={s.name}

@@ -21,6 +21,7 @@ import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
 import { InfoHint, InlineError } from '@/components/ui/editorial';
 import { gatherFailure, gatherResult } from '@/lib/gatherFeedback';
 import { useManualGather } from '@/hooks/useManualGather';
+import { SourceGatherTimes } from '@/components/sources/SourceGatherControl';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -1333,7 +1334,6 @@ export const UnifiedSourceManager = ({
   const displayDescription = getDisplayDescription();
 
   const gv = manual.view;
-  const gatherMeta = [gv.lastLine, gv.cooldownLine, gv.nextLine].filter((x): x is string => !!x);
 
   return (
     <div className="space-y-6">
@@ -1341,9 +1341,6 @@ export const UnifiedSourceManager = ({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-2xl font-semibold">{getDisplayTitle()}</h2>
-          {mode === 'topic' && topicId && gatherMeta.length > 0 && (
-            <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">{gatherMeta.join(' · ')}</p>
-          )}
           {mode !== 'topic' && displayDescription && (
             <p className="text-muted-foreground">{displayDescription}</p>
           )}
@@ -1355,6 +1352,7 @@ export const UnifiedSourceManager = ({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {mode === 'topic' && topicId && sources.some(s => s.is_active) && (
+            <div className="flex items-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
                 <span>
@@ -1364,7 +1362,7 @@ export const UnifiedSourceManager = ({
                     size="sm"
                     onClick={handleGatherAllSimple}
                     disabled={!manual.canGather}
-                    aria-label={gv.cooldownLine ?? (gv.phase === 'gathering' ? 'Gathering' : 'Gather now')}
+                    aria-label={gv.phase === 'gathering' ? 'Gathering' : 'Gather now'}
                     className="min-h-11"
                   >
                     <RefreshCw className={`mr-2 h-4 w-4 ${gv.phase === 'gathering' ? 'animate-spin motion-reduce:animate-none' : ''}`} />
@@ -1374,6 +1372,8 @@ export const UnifiedSourceManager = ({
               </TooltipTrigger>
               <TooltipContent>{gv.cooldownLine ?? (gv.phase === 'gathering' ? 'Stories land in the Story pool shortly' : 'Gather now')}</TooltipContent>
             </Tooltip>
+            <SourceGatherTimes manual={manual} lastGatheredAt={manual.status?.last_gathered_at ?? null} />
+            </div>
           )}
           {mode === 'global' && (
             <Button

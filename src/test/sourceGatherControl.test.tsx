@@ -20,7 +20,9 @@ describe('individual source Gather', () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(gather).not.toHaveBeenCalled();
-    expect(screen.getByText(/Next manual gather in 14 min/)).toHaveTextContent('Gathered 12 min ago');
+    fireEvent.click(screen.getByRole('button', { name: 'Gather information for Other news' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Gathered 12 min ago');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Next manual gather in 14 min');
     expect(screen.getByText(/Next automatic gather 14:40/)).toBeVisible();
   });
   it('shows gathering only for the selected source and prevents other source requests', () => {
