@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { AppLayout } from "@/components/AppLayout";
 import { UnifiedContentPipeline } from "@/components/UnifiedContentPipeline";
 import { AddStoryDialog } from "@/components/manual/AddStoryDialog";
-import { GatheringProgressIndicator } from "@/components/GatheringProgressIndicator";
+import { useManualGather } from '@/hooks/useManualGather';
 import { TopicAwareSourceManager } from "@/components/TopicAwareSourceManager";
 import { FeedSetupGuide, storageKeyFor } from "@/components/onboarding/FeedSetupGuide";
 import { EditorialControlCenter } from "@/components/topics/EditorialControlCenter";
@@ -143,7 +143,6 @@ const TopicDashboard = () => {
     sentiment_cards: 0, liked_stories: 0, total_swipes: 0, shared_stories: 0
   });
   const [loading, setLoading] = useState(true);
-  const [gatheringAll, setGatheringAll] = useState(false);
   const [activeTab, setActiveTab] = useState(() => {
     if (settingsSection) return 'settings';
     const requested = searchParams.get('tab');
@@ -478,8 +477,6 @@ const TopicDashboard = () => {
     }
   };
 
-  const [jobRunId, setJobRunId] = useState<string | null>(null);
-  const [showGatheringProgress, setShowGatheringProgress] = useState(false);
   const [setupDismissed, setSetupDismissed] = useState(false);
   const [setupActive, setSetupActive] = useState(false);
   const [setupChecked, setSetupChecked] = useState(false);
@@ -541,40 +538,9 @@ const TopicDashboard = () => {
     window.localStorage.setItem(`topic-scraping-settings:${topic.id}`, payload);
   }, [topic?.id, maxAgeDays, forceRescrape]);
 
-  const handleStartScraping = async () => {
-    if (!topic) return;
-    setGatheringAll(true);
-    setShowGatheringProgress(true);
-    setJobRunId(null);
-    try {
-      toast({
-        title: "Scraping Started",
-        description: `Gathering content from last ${maxAgeDays} days across all sources.`,
-      });
-
-      const { data, error } = await supabase.functions.invoke('universal-topic-automation', {
-        body: { topicIds: [topic.id], force: forceRescrape, dryRun: false, maxAgeDays }
-      });
-
-      if (error) throw error;
-      const jobId = data?.jobRunId;
-      if (jobId) setJobRunId(jobId);
-
-
-      const refreshInterval = setInterval(() => { loadTopicAndStats(); }, 5000);
-      setTimeout(() => { clearInterval(refreshInterval); setGatheringAll(false); }, 60000);
-      
-    } catch (error) {
-      console.error('Error starting scrape:', error);
-      toast({
-        title: "Error",
-        description: error instanceof Error ? error.message : "Failed to start scraping",
-        variant: "destructive"
-      });
-      setGatheringAll(false);
-      setShowGatheringProgress(false);
-    }
-  };
+  const manualGather = useManualGather(topic?.id, loadTopicAndStats);
+  const gatheringAll = manualGather.pending || manualGather.view.phase === 'gathering';
+  const handleStartScraping = () => manualGather.request();
 
   // Going live is one tap; going offline is confirmed inside LiveFeedControl. No toast on success.
   const handlePublishToggle = async (newState: boolean) => {
@@ -681,6 +647,7 @@ const TopicDashboard = () => {
               onUpdate={loadTopicAndStats}
               onGather={handleStartScraping}
               gathering={gatheringAll}
+              manual={manualGather}
               onSkip={() => {
                 try {
                   window.localStorage.setItem(storageKeyFor(topic.id), JSON.stringify({ done: true }));
@@ -750,21 +717,6 @@ const TopicDashboard = () => {
             {/* ===== FEED TAB ===== */}
             <TabsContent value="feed" className="space-y-6">
               <MilestoneNote />
-              {showGatheringProgress && (
-                <GatheringProgressIndicator 
-                  topicId={topic.id}
-                  jobRunId={jobRunId}
-                  isVisible={showGatheringProgress}
-                  onComplete={() => {
-                    setShowGatheringProgress(false);
-                    setGatheringAll(false);
-                    setJobRunId(null);
-                    loadTopicAndStats();
-                    toast({ title: "Gathering Complete", description: "All sources have been processed" });
-                  }}
-                />
-              )}
-              
               <div className="mb-6" id="assistant-add-story">
                 <AddStoryDialog
                   topicId={topic.id}

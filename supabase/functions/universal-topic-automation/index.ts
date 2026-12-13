@@ -1,5 +1,6 @@
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { nextRunWithJitter, oldestDueFirst, runWithinBudget } from '../_shared/sweepPacing.ts';
+import { manualGatherTarget, manualGatherOutcome } from '../_shared/manualGather.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
 
@@ -18,14 +19,16 @@ interface AutomationRequest {
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
-// One manual Gather: read every source for the feed, then record the outcome. Never moves the automatic schedule.
+// One manual Gather: read its persisted source scope, then record the outcome. Never moves the automatic schedule.
 async function runManualGather(supabase: any, topicId: string) {
   let ok = false; let stories = 0;
   try {
-    const { data, error } = await supabase.functions.invoke('universal-topic-scraper', { body: { topicId, forceRescrape: true } });
+    const { data: job, error: jobError } = await supabase.from('manual_gathers').select('source_id,source_kind').eq('topic_id', topicId).eq('status', 'running').single();
+    if (jobError || !job) throw jobError ?? new Error('Gather claim not found');
+    const target = manualGatherTarget(topicId, job);
+    const { data, error } = await supabase.functions.invoke(target.name, { body: target.body });
     if (error) throw error;
-    ok = data?.success === true;
-    stories = data?.summary?.totalArticlesStored ?? data?.totalArticles ?? 0;
+    ({ ok, stories } = manualGatherOutcome(data, job.source_kind));
   } catch (e) { console.error('manual gather failed', topicId, e); }
   await supabase.rpc('finish_manual_gather', { p_topic_id: topicId, p_ok: ok, p_stories: stories });
 }

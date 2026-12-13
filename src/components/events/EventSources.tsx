@@ -1,3 +1,5 @@
+import type { ManualGather } from '@/hooks/useManualGather';
+import { SourceGatherControl } from '@/components/sources/SourceGatherControl';
 import { useCallback, useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Archive, ExternalLink, Loader2, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
@@ -178,7 +180,7 @@ const lastSevenDays = () => Array.from({ length: 7 }, (_, i) => new Date(Date.no
  * The feed's events sources for the Sources tab: health, 7-day dots (new events per day),
  * how many are coming up in the feed, and the owner actions. Event items live on the Desk.
  */
-export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) {
+export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0, manual?: ManualGather) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [sources, setSources] = useState<EventSourceCardData[]>([]);
@@ -265,6 +267,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
 
   /** The one Gather: check this source now. */
   const gather = async (s: EventSource) => {
+    if (manual) { await manual.request(s.id, 'events'); return; }
     setDeckError(null);
     setCheckResult(null);
     setBusy(s.id);
@@ -296,7 +299,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
     return true;
   };
 
-  return { sources, busy, saved, checkResult, deckError, setAutoPublish, saveEdit, gather, archive: (s: EventSource) => setActive(s, false), restore: (s: EventSource) => setActive(s, true), remove, reload: load };
+  return { manual, sources, busy, saved, checkResult, deckError, setAutoPublish, saveEdit, gather, archive: (s: EventSource) => setActive(s, false), restore: (s: EventSource) => setActive(s, true), remove, reload: load };
 }
 
 type Deck = ReturnType<typeof useEventSourcesDeck>;
@@ -334,6 +337,9 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
               <div className="flex flex-wrap gap-2">
                 {archived ? (
                   <Button onClick={() => deck.restore(source)} disabled={busy}><RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />Restore</Button>
+                ) : deck.manual ? (
+                  <SourceGatherControl manual={deck.manual} sourceId={source.id} kind="events" name={source.name}
+                    lastGatheredAt={source.last_checked_at} onGather={() => void deck.gather(source)} />
                 ) : (
                   <Button onClick={() => deck.gather(source)} disabled={busy}>
                     <RefreshCw className={`mr-2 h-4 w-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />{busy ? "Checking…" : "Gather now"}

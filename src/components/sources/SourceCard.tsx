@@ -77,9 +77,9 @@ export function SourceFigures({ figures }: { figures: SourceFigure[] }) {
  * One source on the Sources tab. At rest: a muted health-coloured fill, name, 7-day dots and a mini W/M/Y table.
  * Hover (or first tap) shows Gather; click opens the side panel with everything else.
  */
-export function SourceCard({ name, domain, kind, health, healthLabel, dots, figures, action, busy, onOpen, lookout }: {
+export function SourceCard({ name, domain, kind, health, healthLabel, dots, figures, action, busy, onOpen, lookout, footer }: {
   name: string; domain: string; kind: "news" | "events"; health: SourceHealth; healthLabel: string; lookout?: boolean | undefined;
-  dots: number[]; figures: SourceFigure[]; action?: ReactNode | undefined; busy?: boolean | undefined; onOpen: () => void;
+  dots: number[]; figures: SourceFigure[]; action?: ReactNode | undefined; busy?: boolean | undefined; onOpen: () => void; footer?: ReactNode;
 }) {
   const flagged = health === "failing" || health === "quiet";
   return (
@@ -88,6 +88,7 @@ export function SourceCard({ name, domain, kind, health, healthLabel, dots, figu
       visual={<SourceIcon domain={domain} kind={kind} />}
       onOpen={onOpen}
       keepActions={busy}
+      footer={footer}
       className={cn(HEALTH_FILL[health])}
       badges={flagged || lookout ? (
         <span className="flex gap-3">

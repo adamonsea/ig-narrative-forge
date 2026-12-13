@@ -9,6 +9,8 @@ import { attentionOrder, newsSourceHealth, typicalGapDays, type HealthVerdict } 
 import { EventSourcePanel, host, useEventSourcesDeck, type EventSourceCardData } from "@/components/events/EventSources";
 import { SourceCard, SourceIcon, hostOf, type SourceFigure } from "./SourceCard";
 import { isLookout } from "@/lib/lookout";
+import type { ManualGather } from "@/hooks/useManualGather";
+import { SourceGatherControl, SourceGatherTimes } from "./SourceGatherControl";
 import { NewsSourcePanel, type NewsSourceSettings, type NewsSourceView } from "./NewsSourcePanel";
 
 interface Rhythm { source_id: string; added_at: string | null; last_arrival_at: string | null; arrival_days: string[] | null; last7: number[] | null }
@@ -21,10 +23,11 @@ export interface SourceShelvesProps {
   loading: boolean;
   eventsReloadKey: number;
   gatheringId: string | null;
+  manual: ManualGather;
   gatherFeedback?: { sourceId?: string; ok: boolean; message: string } | null;
   onRefresh?: () => void;
   testingId: string | null;
-  onGather: (s: NewsSourceView) => Promise<void> | void;
+  onGather: (s: NewsSourceView) => Promise<unknown> | void;
   onArchive: (s: NewsSourceView) => Promise<void> | void;
   onRestore: (s: NewsSourceView) => Promise<void> | void;
   onRemove: (s: NewsSourceView) => Promise<void> | void;
@@ -111,7 +114,7 @@ export function SourceShelves(p: SourceShelvesProps) {
   const activeNews = cards.filter((c) => c.source.is_active !== false).sort(attentionOrder);
   const archivedNews = cards.filter((c) => c.source.is_active === false).sort((a, b) => a.name.localeCompare(b.name));
 
-  const deck = useEventSourcesDeck(p.topicId, p.eventsReloadKey);
+  const deck = useEventSourcesDeck(p.topicId, p.eventsReloadKey, p.manual);
   const eventCards = deck.sources.map((s) => ({ ...s, health: s.verdict.health }));
   const activeEvents = eventCards.filter((s) => s.is_active !== false).sort(attentionOrder);
   const archivedEvents = eventCards.filter((s) => s.is_active === false).sort((a, b) => a.name.localeCompare(b.name));
@@ -132,17 +135,17 @@ export function SourceShelves(p: SourceShelvesProps) {
         ) : (
           <div className={GRID}>
             {activeNews.map((c) => {
-              const busy = p.gatheringId === c.source.id;
+              const busy = p.gatheringId === c.source.id || (p.manual.view.phase === 'gathering' && p.manual.status?.source_kind !== 'events' && (!p.manual.status?.source_id || p.manual.status.source_id === c.source.id));
               return (
                 <SourceCard key={c.source.id} name={c.name} domain={c.source.canonical_domain || hostOf(c.source.feed_url)} kind="news" lookout={isLookout(c.source.scraping_config, c.source.feed_url)}
                   health={c.health} healthLabel={c.verdict.label} dots={c.dots}
                   figures={periodFigures(periodOf.get(`news:${c.source.id}`), "Stories")} busy={busy}
                   onOpen={() => setOpenNews(c.source.id)}
+                  footer={<SourceGatherTimes manual={p.manual} lastGatheredAt={c.source.last_scraped_at ?? null} />}
                   action={
-                    <Button size="sm" variant="outline" onClick={() => p.onGather(c.source)} disabled={busy || !c.source.feed_url} aria-label={`Gather from ${c.name} now`}>
-                      {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="mr-2 h-4 w-4" aria-hidden="true" />}
-                      {busy ? "Gathering…" : "Gather"}
-                    </Button>
+                    <SourceGatherControl manual={p.manual} sourceId={c.source.id} name={c.name}
+                      lastGatheredAt={c.source.last_scraped_at ?? null} disabled={!c.source.feed_url} showTimes={false}
+                      onGather={() => p.onGather(c.source)} />
                   } />
               );
             })}
@@ -156,15 +159,15 @@ export function SourceShelves(p: SourceShelvesProps) {
         ) : (
           <div className={GRID}>
             {activeEvents.map((s) => {
-              const busy = deck.busy === s.id;
+              const busy = deck.busy === s.id || (p.manual.view.phase === 'gathering' && p.manual.status?.source_kind === 'events' && p.manual.status.source_id === s.id);
               return (
                 <SourceCard key={s.id} name={s.name} domain={host(s.url)} kind="events" health={s.health} healthLabel={s.verdict.label}
                   dots={s.dots} busy={busy}
+                  footer={<SourceGatherTimes manual={p.manual} lastGatheredAt={s.last_checked_at} />}
                   figures={[{ key: "c", label: "C", tip: "Coming up in the feed now", value: s.upcoming }, ...periodFigures(periodOf.get(`events:${s.id}`), "Events")]} onOpen={() => setOpenEvent(s.id)}
                   action={
-                    <Button size="sm" variant="outline" onClick={() => deck.gather(s)} disabled={busy} aria-label={`Gather from ${s.name} now`}>
-                      <RefreshCw className={`mr-2 h-4 w-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />{busy ? "Checking…" : "Gather"}
-                    </Button>
+                    <SourceGatherControl manual={p.manual} sourceId={s.id} kind="events" name={s.name}
+                      lastGatheredAt={s.last_checked_at} showTimes={false} onGather={() => deck.gather(s)} />
                   } />
               );
             })}
@@ -195,6 +198,7 @@ export function SourceShelves(p: SourceShelvesProps) {
 
       <NewsSourcePanel
         topicId={p.topicId}
+        manual={p.manual}
         source={newsOpen?.source ?? null} verdict={newsOpen?.verdict ?? null} dots={newsOpen?.dots ?? []} gap={newsOpen?.gap ?? null}
         lastArrivalAt={newsOpen?.lastArrivalAt ?? null}
         gathering={Boolean(newsOpen && p.gatheringId === newsOpen.source.id)} testing={Boolean(newsOpen && p.testingId === newsOpen.source.id)}

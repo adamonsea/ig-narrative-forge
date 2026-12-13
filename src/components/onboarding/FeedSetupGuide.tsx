@@ -13,6 +13,8 @@ import { TopicAutomationSettings } from "@/components/TopicAutomationSettings";
 import { SourceScanLoop, ClippingStackLoop } from "@/components/onboarding/WaitingAnimations";
 import { type IllustrationStyle } from "@/lib/constants/illustrationStyles";
 import { cn } from "@/lib/utils";
+import type { ManualGather } from '@/hooks/useManualGather';
+import { InlineError } from '@/components/ui/editorial';
 
 export interface FeedSetupGuideTopic {
   id: string;
@@ -45,8 +47,9 @@ interface FeedSetupGuideProps {
   onCompetingRegionsChange: (regions: string[]) => void;
   onTopicChange: (topic: any) => void;
   onUpdate: () => void;
-  onGather: () => Promise<void> | void;
+  onGather: () => Promise<void | boolean> | void;
   gathering: boolean;
+  manual?: ManualGather;
   onSkip: () => void;
 }
 
@@ -65,6 +68,7 @@ export const FeedSetupGuide = ({
   onUpdate,
   onGather,
   gathering,
+  manual,
   onSkip,
 }: FeedSetupGuideProps) => {
   const storageKey = storageKeyFor(topic.id);
@@ -108,8 +112,8 @@ export const FeedSetupGuide = ({
     } catch {
       /* ignore */
     }
-    setStarted(true);
-    await onGather();
+    const accepted = await onGather();
+    if (accepted !== false) setStarted(true);
   };
 
   const hasKeywords = (topic.keywords?.length || 0) > 0 || !!topic.region;
@@ -149,6 +153,7 @@ export const FeedSetupGuide = ({
         <ClippingStackLoop />
         <h2 className="text-2xl font-semibold text-foreground">Gathering your first stories</h2>
         <p className="text-muted-foreground">They'll reach your Desk in a few minutes.</p>
+        {manual?.error && <InlineError message={manual.error} actionLabel="Refresh" onAction={manual.refresh} />}
         <Button onClick={onSkip}>Open the Desk</Button>
       </section>
     );
@@ -312,13 +317,16 @@ export const FeedSetupGuide = ({
               <ArrowRight className="w-4 h-4 ml-1.5" />
             </Button>
           ) : (
-            <Button size="sm" onClick={finish} disabled={gathering || !automationMode}>
+            <Button size="sm" onClick={finish} disabled={gathering || !automationMode || (manual && !manual.canGather)}>
               {gathering ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : null}
               Gather first stories
             </Button>
           )}
         </div>
       </div>
+
+      {manual && <p className="text-sm text-muted-foreground" aria-live="polite">{[manual.view.lastLine, manual.view.cooldownLine, manual.view.nextLine].filter(Boolean).join(' · ')}</p>}
+      {manual?.error && <InlineError message={manual.error} actionLabel="Refresh" onAction={manual.refresh} />}
 
       {step === 1 && sourceCount === 0 && (
         <p className="mt-3 text-sm text-muted-foreground text-right">Add a source first.</p>

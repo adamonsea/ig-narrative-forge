@@ -2918,6 +2918,8 @@ export type Database = {
           finished_at: string | null
           requested_at: string
           requested_by: string | null
+          source_id: string | null
+          source_kind: string
           started_at: string | null
           status: string
           stories_found: number | null
@@ -2930,6 +2932,8 @@ export type Database = {
           finished_at?: string | null
           requested_at?: string
           requested_by?: string | null
+          source_id?: string | null
+          source_kind?: string
           started_at?: string | null
           status?: string
           stories_found?: number | null
@@ -2941,6 +2945,8 @@ export type Database = {
           finished_at?: string | null
           requested_at?: string
           requested_by?: string | null
+          source_id?: string | null
+          source_kind?: string
           started_at?: string | null
           status?: string
           stories_found?: number | null
@@ -8223,6 +8229,10 @@ export type Database = {
         Returns: undefined
       }
       emergency_manual_scrape: { Args: { p_topic_id?: string }; Returns: Json }
+      enqueue_manual_gather: {
+        Args: { p_source_id: string; p_source_kind: string; p_topic_id: string }
+        Returns: Json
+      }
       feed_api_events: {
         Args: {
           p_category?: string
@@ -9370,6 +9380,14 @@ export type Database = {
         Returns: boolean
       }
       request_manual_gather: { Args: { p_topic_id: string }; Returns: Json }
+      request_manual_source_gather: {
+        Args: {
+          p_source_id: string
+          p_source_kind?: string
+          p_topic_id: string
+        }
+        Returns: Json
+      }
       rescore_articles_for_topic: {
         Args: { p_topic_id: string }
         Returns: undefined

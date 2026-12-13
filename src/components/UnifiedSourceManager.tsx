@@ -20,7 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
 import { InfoHint, InlineError } from '@/components/ui/editorial';
 import { gatherFailure, gatherResult } from '@/lib/gatherFeedback';
-import { gatherView, type GatherStatus } from '@/lib/gatherState';
+import { useManualGather } from '@/hooks/useManualGather';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -153,7 +153,6 @@ export const UnifiedSourceManager = ({
   const [gatherFeedback, setGatherFeedback] = useState<{ message: string; ok: boolean; sourceId?: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [testingSource, setTestingSource] = useState<string | null>(null);
-  const [nowTick, setNowTick] = useState(() => Date.now());
   const [showBackfillModal, setShowBackfillModal] = useState(false);
   const [backfillMaxAgeDays, setBackfillMaxAgeDays] = useState(30);
   const [sourceToBackfill, setSourceToBackfill] = useState<string | null>(null);
@@ -998,6 +997,7 @@ export const UnifiedSourceManager = ({
   };
 
   const handleScrapeSource = async (source: ContentSource, options?: { forceRescrape?: boolean | undefined }) => {
+    if (mode === 'topic' && topicId) { await manual.request(source.id, 'news'); return; }
     if (!source.feed_url) {
       setGatherFeedback({ ok: false, message: 'Add a link to this source before gathering.' });
       return;
@@ -1053,55 +1053,16 @@ export const UnifiedSourceManager = ({
     }
   };
 
-  // Re-render the "12m ago" label every 30s
-  useEffect(() => {
-    const id = window.setInterval(() => setNowTick(Date.now()), 30_000);
-    return () => window.clearInterval(id);
-  }, []);
-
-  // Manual Gather: queued on the server (20-minute cooldown per feed), runs in the background.
-  const [gatherStatus, setGatherStatus] = useState<GatherStatus | null>(null);
-  const [gatherError, setGatherError] = useState<string | null>(null);
-  const loadGatherStatus = useCallback(async () => {
-    if (!topicId || mode !== 'topic') return null;
-    const { data, error } = await supabase.rpc('get_gather_status' as any, { p_topic_id: topicId });
-    if (error) return null;
-    const next = data as unknown as GatherStatus;
-    setGatherStatus(prev => {
-      const wasGathering = prev?.status === 'queued' || prev?.status === 'running';
-      if (wasGathering && (next.status === 'done' || next.status === 'failed')) { loadSources(); onSourcesChange(); }
-      return next;
-    });
-    return next;
-  }, [topicId, mode]);
-  useEffect(() => { loadGatherStatus(); }, [loadGatherStatus]);
-  const isGathering = gatherStatus?.status === 'queued' || gatherStatus?.status === 'running';
-  useEffect(() => {
-    if (!isGathering) return;
-    const id = window.setInterval(() => { loadGatherStatus(); }, 5000);
-    return () => window.clearInterval(id);
-  }, [isGathering, loadGatherStatus]);
-
+  const manual = useManualGather(mode === 'topic' ? topicId : undefined, () => {
+    loadSources(); onSourcesChange(); setEventSourcesReload(n => n + 1);
+  });
+  const gatherStatus = manual.status;
+  const gatherError = manual.error;
+  const nowTick = manual.now;
+  const loadGatherStatus = manual.refresh;
   const handleGatherAllSimple = async () => {
-    if (!topicId) return;
-    if (!sources.some(s => s.is_active && s.feed_url)) {
-      setGatherError('Add an active source before gathering.');
-      return;
-    }
-    setGatherError(null);
     setGatherFeedback(null);
-    const { data, error } = await supabase.rpc('request_manual_gather' as any, { p_topic_id: topicId });
-    const reply = data as { ok?: boolean; reason?: string } | null;
-    if (error || !reply?.ok) {
-      await loadGatherStatus();
-      if (reply?.reason !== 'cooldown') setGatherError("Gather couldn't start. Try again.");
-      return;
-    }
-    setGatherStatus(prev => ({ ...(prev ?? { finished_at: null, last_gathered_at: null, next_auto_at: null, now: '' }), status: 'queued', requested_at: new Date().toISOString(), stories_found: null, cooldown_until: new Date(Date.now() + 20 * 60000).toISOString() } as GatherStatus));
-    // Start it now; if this call is lost, the next scheduled sweep picks the request up first.
-    supabase.functions.invoke('universal-topic-automation', { body: { topicIds: [topicId], manual: true } })
-      .catch((e) => console.error('manual gather trigger', e))
-      .finally(() => { loadGatherStatus(); });
+    await manual.request();
   };
 
   // Backfill with custom age window
@@ -1371,7 +1332,7 @@ export const UnifiedSourceManager = ({
 
   const displayDescription = getDisplayDescription();
 
-  const gv = gatherView(gatherStatus, nowTick);
+  const gv = manual.view;
   const gatherMeta = [gv.lastLine, gv.cooldownLine, gv.nextLine].filter((x): x is string => !!x);
 
   return (
@@ -1402,7 +1363,7 @@ export const UnifiedSourceManager = ({
                     variant="ghost"
                     size="sm"
                     onClick={handleGatherAllSimple}
-                    disabled={!gv.canGather}
+                    disabled={!manual.canGather}
                     aria-label={gv.cooldownLine ?? (gv.phase === 'gathering' ? 'Gathering' : 'Gather now')}
                     className="min-h-11"
                   >
@@ -1433,7 +1394,7 @@ export const UnifiedSourceManager = ({
         </div>
       </div>
 
-      {gatherError && <InlineError message={gatherError} actionLabel="Try again" onAction={handleGatherAllSimple} />}
+      {gatherError && <InlineError message={gatherError} actionLabel="Refresh" onAction={loadGatherStatus} />}
       {!gatherError && gv.phase !== 'gathering' && gv.result && !gatherFeedback && gatherStatus?.finished_at && (nowTick - Date.parse(gatherStatus.finished_at)) < 10 * 60000 && (
         gv.result.ok
           ? <p role="status" className="text-sm text-muted-foreground">{gv.result.message}</p>
@@ -1700,10 +1661,11 @@ export const UnifiedSourceManager = ({
           loading={loading}
           eventsReloadKey={eventSourcesReload}
           gatheringId={gatheringSource}
+          manual={manual}
           gatherFeedback={gatherFeedback}
           onRefresh={() => { loadSources(); onSourcesChange(); }}
           testingId={testingSource}
-          onGather={(s) => handleScrapeSource(s as ContentSource, { forceRescrape: true })}
+          onGather={(s) => { setGatherFeedback(null); return manual.request(s.id, 'news'); }}
           onArchive={(s) => handleArchiveSource(s as ContentSource)}
           onRestore={(s) => handleReactivateSource(s.id, false)}
           onRemove={(s) => handleDeleteSource(s.id, s.source_name)}

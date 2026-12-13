@@ -31,4 +31,7 @@ describe("manual Gather rules", () => {
     expect(gatherView({ ...base, status: "done", stories_found: 0 }, T).result?.message).toBe("No new stories.");
     expect(gatherView({ ...base, status: "done", stories_found: 1 }, T).result?.message).toBe("1 new story in the Story pool.");
   });
+  it('reports event-source discoveries as events, not new stories', () => {
+    expect(gatherView({ ...base, status: 'done', source_kind: 'events', stories_found: 5 }, T).result?.message).toBe('5 events found. Check the Desk.');
+  });
 });

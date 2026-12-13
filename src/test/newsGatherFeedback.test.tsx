@@ -28,7 +28,7 @@ beforeEach(() => {
   gather.status = null;
   mock.rpc.mockImplementation((name: string) => {
     if (name === 'get_gather_status') return Promise.resolve({ data: gather.status ?? idle(), error: null });
-    if (name === 'request_manual_gather') return Promise.resolve({ data: { ok: true }, error: null });
+    if (name === 'request_manual_gather' || name === 'request_manual_source_gather') return Promise.resolve({ data: { ok: true }, error: null });
     return Promise.resolve({ data: [source], error: null });
   });
   mock.invoke.mockResolvedValue({ data: null, error: new Error('Edge Function returned a non-2xx status code') });
@@ -58,10 +58,14 @@ describe('News Gather controls', () => {
     expect(screen.getByRole('button', { name: 'Next manual gather in 14 min' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('3 new stories in the Story pool.');
   });
-  it('reports a failed single source by name without a red toast', async () => {
+  it('queues just the selected source without waiting for ingestion', async () => {
+    mock.invoke.mockImplementation(() => new Promise(() => {}));
     open();
+    await screen.findByText(/Gathered 12 min ago/);
     fireEvent.click(await screen.findByRole('button', { name: 'Gather from Test news now' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Test news: Gather couldn't confirm completion.");
+    await waitFor(() => expect(mock.rpc).toHaveBeenCalledWith('request_manual_source_gather', { p_topic_id: 'test-feed', p_source_id: 'test-source', p_source_kind: 'news' }));
+    await waitFor(() => expect(mock.invoke).toHaveBeenCalledWith('universal-topic-automation', { body: { topicIds: ['test-feed'], manual: true } }));
+    expect(mock.invoke).not.toHaveBeenCalledWith('universal-scraper', expect.anything());
     expect(mock.toast).not.toHaveBeenCalled();
   });
   it('shows a failed manual Gather inline and Refresh does not repeat ingestion', async () => {

@@ -2,6 +2,8 @@
 export const MANUAL_GATHER_COOLDOWN_MIN = 20; // mirrors manual_gather_cooldown() in SQL
 
 export interface GatherStatus {
+  source_id?: string | null;
+  source_kind?: 'news' | 'events';
   status: "queued" | "running" | "done" | "failed" | null;
   requested_at: string | null;
   finished_at: string | null;
@@ -49,7 +51,9 @@ export function gatherView(s: GatherStatus | null, nowMs: number): GatherView {
   let result: GatherView["result"] = null;
   if (s?.status === "done") {
     const n = s.stories_found ?? 0;
-    result = { ok: true, message: n === 0 ? "No new stories." : `${n} new ${n === 1 ? "story" : "stories"} in the Story pool.` };
+    result = s.source_kind === 'events'
+      ? { ok: true, message: n === 0 ? 'No events found.' : `${n} ${n === 1 ? 'event' : 'events'} found. Check the Desk.` }
+      : { ok: true, message: n === 0 ? "No new stories." : `${n} new ${n === 1 ? "story" : "stories"} in the Story pool.` };
   } else if (s?.status === "failed") {
     result = { ok: false, message: "Gather didn't finish. Some sources may not have been read." };
   }

@@ -252,6 +252,12 @@ export default function DesignSystem() {
               <Button variant="ghost">Skip</Button>
               <IconAction label="Gather all now"><RefreshCw className="h-4 w-4" /></IconAction>
             </div>
+            <Spec name="Source Gather · queued · shared feed cooldown">
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-3"><Button variant="outline">Gather</Button><Button variant="outline" disabled>Gathering…</Button><Button variant="outline" disabled>Gather</Button></div>
+                <p className="text-sm tabular-nums text-muted-foreground">Gathered 6 min ago · Next manual gather in 14 min · Next automatic gather 14:40</p>
+              </div>
+            </Spec>
             <div className="flex items-center">
               <SpikeButton onClick={() => {}} />
               <PublishSplitButton onPublish={() => {}} onPublishWithoutPicture={() => {}} />

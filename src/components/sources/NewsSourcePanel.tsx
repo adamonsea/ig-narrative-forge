@@ -1,3 +1,5 @@
+import type { ManualGather } from '@/hooks/useManualGather';
+import { SourceGatherControl } from './SourceGatherControl';
 import { useEffect, useState } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { Archive, ExternalLink, Loader2, Play, RotateCcw, Trash2, Wifi } from "lucide-react";
@@ -43,9 +45,10 @@ export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDay
 
 /** Everything about one news source, in the same right-hand panel the Desk uses for stories. */
 export function NewsSourcePanel({
-  topicId, source, verdict, dots, gap, lastArrivalAt, gathering, testing, onClose, onGather, onBackfill, onArchive, onRestore, onRemove, onSave, onTest, gatherFeedback, onRefresh,
+  topicId, source, verdict, dots, gap, lastArrivalAt, gathering, testing, onClose, onGather, onBackfill, onArchive, onRestore, onRemove, onSave, onTest, gatherFeedback, onRefresh, manual,
 }: {
   topicId?: string | undefined; source: NewsSourceView | null; verdict: HealthVerdict | null; dots: number[]; gap: number | null; lastArrivalAt: string | null;
+  manual?: ManualGather;
   gathering: boolean; testing: boolean; onClose: () => void; onGather: () => void; onBackfill: (days: number) => Promise<void> | void;
   onArchive: () => void; onRestore: () => void; onRemove: () => void; onSave: (s: NewsSourceSettings) => Promise<void> | void; onTest: () => void;
   gatherFeedback?: { ok: boolean; message: string } | null;
@@ -104,6 +107,9 @@ export function NewsSourcePanel({
               <div className="flex flex-wrap gap-2">
                 {archived ? (
                   <Button onClick={onRestore}><RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />Restore</Button>
+                ) : manual ? (
+                  <SourceGatherControl manual={manual} sourceId={source.id} name={source.source_name}
+                    lastGatheredAt={source.last_scraped_at ?? null} disabled={!source.feed_url} onGather={onGather} />
                 ) : (
                   <Button onClick={onGather} disabled={gathering || !source.feed_url}>
                     {gathering ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="mr-2 h-4 w-4" aria-hidden="true" />}
