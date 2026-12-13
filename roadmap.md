@@ -1,3 +1,6 @@
+## Quiet workspace stewardship (13 Dec)
+- [x] Feed cards no longer nest menus and buttons inside the card link; View and menu have accessible names, and card controls have 44px targets. Two interaction tests and feed smoke 15/15 pass; build OK. Signed-in visual check unavailable on the user-managed backend. Actual: see meter. Not published.
+
 ## Homepage use cases and mobile composition (12 Dec)
 - [x] Three commercial uses before live demos, five short examples, compact mobile scene/copy pairs and manual borderless reader carousel. Checked 1280/390, replay, reduced motion, swipe/selectors and unchanged demo links; all seven scene/copy sections fit 390×844, no sideways scroll or page errors. Build OK. Existing /cdn-cgi/trace 404 remains. Suite: 298 passed, two unrelated agency-dialog tests expect old labels; left outside this request. Actual: see meter. Not published.
 

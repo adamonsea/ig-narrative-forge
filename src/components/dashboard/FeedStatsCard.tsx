@@ -100,8 +100,6 @@ const toHighlightStats = (s: FeedCardStats): HighlightStats => ({
   stop_qualifying_stories: n(s.stop_qualifying_stories),
 });
 
-const stop = (e: React.SyntheticEvent) => { e.preventDefault(); e.stopPropagation(); };
-
 function Sparkle() {
   return (
     <span aria-hidden="true" className="pointer-events-none absolute -left-1 -top-1 h-6 w-6 motion-reduce:hidden">
@@ -132,9 +130,9 @@ export const weekChange = (thisWeek: number, lastWeek: number): number | null =>
 /** One status signal: "● Live · N reading now" (count dropped when 0) or "● Draft". */
 export function FeedStatus({ live, readingNow, onToggle }: { live: boolean; readingNow: number; onToggle?: () => void }) {
   return (
-    <button type="button" onClick={(e) => { stop(e); onToggle?.(); }}
+    <button type="button" onClick={() => onToggle?.()}
       aria-label={live ? "Feed is live. Click to take offline." : "Feed is a draft. Click to publish."}
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+      className="relative z-10 -my-2 inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
       <span className={`h-2 w-2 rounded-full ${live ? "bg-pop" : "bg-muted-foreground/50"}`} aria-hidden="true" />
       <span className="tabular-nums whitespace-nowrap">{live ? "Live" : "Draft"}{live && readingNow > 0 && <> · {readingNow} reading now</>}</span>
     </button>
@@ -170,8 +168,7 @@ export function FeedStatsBody({ stats, topicSlug, topicId, feedName = "your feed
     if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setCelebrate(true);
   }, [highlight?.milestoneKey, topicId]);
   const [period, setPeriod] = useState<CardPeriod>(getCardPeriod);
-  const choosePeriod = (p: CardPeriod) => (e: React.SyntheticEvent) => {
-    stop(e);
+  const choosePeriod = (p: CardPeriod) => () => {
     setPeriod(p);
     try { localStorage.setItem(PERIOD_KEY, p); } catch { /* private mode */ }
   };
@@ -201,7 +198,7 @@ export function FeedStatsBody({ stats, topicSlug, topicId, feedName = "your feed
             type="button"
             onClick={choosePeriod(p)}
             aria-pressed={period === p}
-            className={`px-2 py-1 text-sm rounded-full transition-colors ${
+            className={`relative z-10 -my-2 min-h-11 min-w-11 px-3 text-sm rounded-full transition-colors ${
               period === p ? "bg-muted text-foreground font-medium" : "text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -262,7 +259,7 @@ export function FeedStatsBody({ stats, topicSlug, topicId, feedName = "your feed
         <span className="whitespace-nowrap">
         <Popover>
           <PopoverTrigger asChild>
-            <button type="button" onClick={stop} className="rounded hover:text-foreground transition-colors">
+            <button type="button" className="relative z-10 -my-2 inline-flex min-h-11 items-center rounded hover:text-foreground transition-colors">
               {n(stats.subscribers_total).toLocaleString("en-GB")} subscribers
             </button>
           </PopoverTrigger>

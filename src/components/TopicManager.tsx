@@ -266,109 +266,83 @@ export const TopicManager = () => {
 
             return (
               <Card key={topic.id} className="relative overflow-hidden group hover:shadow-md transition-shadow duration-200 bg-card border-border">
-                <Link
-                  to={`/dashboard/topic/${topic.slug}`}
-                  className="block"
-                  onClick={(e) => {
-                    const target = e.target as HTMLElement;
-                    if (target.closest('button') || target.closest('[role="button"]')) {
-                      e.preventDefault();
-                    }
-                  }}
-                >
-                  <CardContent className="p-4 md:p-6 space-y-4">
-                    {/* Identity row: name, state, actions */}
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {feedIcon ? (
-                          <img
-                            src={feedIcon}
-                            alt={`${topic.name} favicon`}
-                            className="w-10 h-10 rounded-lg flex-shrink-0 object-contain"
-                          />
-                        ) : (
-                          <span aria-hidden="true" className="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center bg-muted text-muted-foreground font-semibold">
-                            {topic.name.charAt(0)}
-                          </span>
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
-                            <h3 className="text-lg font-semibold tracking-tight break-words">
+                <CardContent className="p-4 md:p-6 space-y-4">
+                  {/* Identity row: name, state, actions */}
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {feedIcon ? (
+                        <img
+                          src={feedIcon}
+                          alt={`${topic.name} favicon`}
+                          className="w-10 h-10 rounded-lg flex-shrink-0 object-contain"
+                        />
+                      ) : (
+                        <span aria-hidden="true" className="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center bg-muted text-muted-foreground font-semibold">
+                          {topic.name.charAt(0)}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-x-3 gap-y-1 flex-wrap">
+                          <h3 className="text-lg font-semibold tracking-tight break-words">
+                            <Link
+                              to={`/dashboard/topic/${topic.slug}`}
+                              aria-label={`Open ${topic.name}`}
+                              className="rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 after:absolute after:inset-0 after:content-['']"
+                            >
                               {topic.name}
-                            </h3>
-                            <FeedStatus live={topic.is_public} readingNow={Number(cardStats.get(topic.id)?.reading_now) || 0} onToggle={() => handlePublishToggle(topic)} />
-                          </div>
+                            </Link>
+                          </h3>
+                          <FeedStatus live={topic.is_public} readingNow={Number(cardStats.get(topic.id)?.reading_now) || 0} onToggle={() => handlePublishToggle(topic)} />
                         </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 flex-shrink-0">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8"
-                          onClick={(e) => {
-                            e.preventDefault();
-                            e.stopPropagation();
-                            navigate(`/feed/${topic.slug}`);
-                          }}
-                        >
-                          <ExternalLink className="w-3 h-3 mr-1.5" />
-                          <span className="hidden md:inline text-sm">View</span>
-                        </Button>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                              }}
-                            >
-                              <MoreHorizontal className="w-4 h-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                navigate(`/dashboard/topic/${topic.slug}/settings/extras#period-reviews`);
-                              }}
-                            >
-                              <TrendingUp className="w-3.5 h-3.5 mr-2" />
-                              Reviews
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                setBackupsTarget({ id: topic.id, name: topic.name });
-                              }}
-                            >
-                              <ShieldCheck className="w-3.5 h-3.5 mr-2" />
-                              Backups &amp; restore
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                handleArchiveTopic(topic.id, topic.name);
-                              }}
-                            >
-                              <Archive className="w-3.5 h-3.5 mr-2" />
-                              Archive
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
                       </div>
                     </div>
 
-                    <FeedStatsBody stats={cardStats.get(topic.id)} topicSlug={topic.slug} topicId={topic.id} feedName={topic.name} />
-                  </CardContent>
-                </Link>
+                    <div className="relative z-10 flex items-center gap-1.5 flex-shrink-0">
+                      <Button asChild variant="outline" size="sm">
+                        <Link to={`/feed/${topic.slug}`} aria-label={`View ${topic.name}`}>
+                          <ExternalLink className="w-3 h-3 mr-1.5" />
+                          <span className="hidden md:inline text-sm">View</span>
+                        </Link>
+                      </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-9 w-9 p-0"
+                            aria-label={`More actions for ${topic.name}`}
+                            title="Feed actions"
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            onClick={() => navigate(`/dashboard/topic/${topic.slug}/settings/extras#period-reviews`)}
+                          >
+                            <TrendingUp className="w-3.5 h-3.5 mr-2" />
+                            Reviews
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => setBackupsTarget({ id: topic.id, name: topic.name })}
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5 mr-2" />
+                            Backups &amp; restore
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={() => handleArchiveTopic(topic.id, topic.name)}
+                          >
+                            <Archive className="w-3.5 h-3.5 mr-2" />
+                            Archive
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+
+                  <FeedStatsBody stats={cardStats.get(topic.id)} topicSlug={topic.slug} topicId={topic.id} feedName={topic.name} />
+                </CardContent>
               </Card>
             );
           })}
