@@ -15,3 +15,4 @@
 - Add-source checks call the existing guarded ingestion service through `sourceResilience.functions.ts`; `sourceBearer` attaches the existing session only on server-function calls, so the new path adds no auth bypass or credentials to client data.
 
 - Voucher codes: one redeem path (`useRedeemCode` → redeem-voucher) for /redeem links and the "Have a code?" field; codes survive sign-up via `voucherRedeem.ts` pending storage; money-off codes go to Pricing and are counted only from the signed Stripe webhook (`_shared/voucherUse.ts`, once per checkout session).
+- Manual Gather is queued only via guarded `request_manual_gather` (20-min cooldown per feed, server-enforced; `MANUAL_GATHER_COOLDOWN_MIN` mirrors it) and shown only via `get_gather_status` + `gatherView()` in `gatherState.ts`; `universal-topic-automation` `manual` claims and runs it in the background, scheduled sweeps pick up lost requests first and never move a feed's automatic schedule.

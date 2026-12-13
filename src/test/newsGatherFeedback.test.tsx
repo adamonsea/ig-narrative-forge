@@ -25,22 +25,38 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mock.rpc.mockResolvedValue({ data: [source], error: null });
+  gather.status = null;
+  mock.rpc.mockImplementation((name: string) => {
+    if (name === 'get_gather_status') return Promise.resolve({ data: gather.status ?? idle(), error: null });
+    if (name === 'request_manual_gather') return Promise.resolve({ data: { ok: true }, error: null });
+    return Promise.resolve({ data: [source], error: null });
+  });
   mock.invoke.mockResolvedValue({ data: null, error: new Error('Edge Function returned a non-2xx status code') });
 });
 afterEach(cleanup);
+const gather: { status: Record<string, unknown> | null } = { status: null };
+const at = (min: number) => new Date(Date.now() + min * 60000).toISOString();
+function idle() { return { status: null, requested_at: null, finished_at: null, stories_found: null, cooldown_until: null, last_gathered_at: at(-12.5), next_auto_at: at(90), now: at(0) }; }
 function open() { render(<TooltipProvider><UnifiedSourceManager mode="topic" topicId="test-feed" articleCount={20} onSourcesChange={mock.changed} /></TooltipProvider>); }
 
 describe('News Gather controls', () => {
-  it('shows failed Gather all inline and Refresh does not repeat ingestion', async () => {
+  it('queues a manual Gather without waiting or a toast', async () => {
+    mock.invoke.mockImplementation((name: string) => name === 'universal-topic-automation' ? new Promise(() => {}) : Promise.resolve({ data: null, error: null }));
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Gather all now' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Gather couldn't confirm completion.");
+    expect(await screen.findByText(/Gathered 12 min ago/)).toBeInTheDocument();
+    expect(screen.getByText(/Next automatic gather/)).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Gather now' }));
+    expect(await screen.findByRole('button', { name: /Gathering/ })).toBeDisabled();
+    expect(mock.rpc).toHaveBeenCalledWith('request_manual_gather', { p_topic_id: 'test-feed' });
+    expect(mock.invoke).toHaveBeenCalledWith('universal-topic-automation', { body: { topicIds: ['test-feed'], manual: true } });
     expect(mock.toast).not.toHaveBeenCalled();
-    expect(mock.invoke).toHaveBeenCalledWith('universal-topic-automation', { body: { topicIds: ['test-feed'], force: true, dryRun: false, maxAgeDays: 7 } });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Refresh$/ })); });
-    expect(mock.invoke).toHaveBeenCalledTimes(1);
-    expect(mock.changed).toHaveBeenCalledTimes(2);
+  });
+  it('shows the cooldown timer and blocks a second manual Gather', async () => {
+    gather.status = { ...idle(), status: 'done', stories_found: 3, requested_at: at(-6), finished_at: at(-5), cooldown_until: at(14) };
+    open();
+    expect(await screen.findByText(/Next manual gather in 14 min/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next manual gather in 14 min' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('3 new stories in the Story pool.');
   });
   it('reports a failed single source by name without a red toast', async () => {
     open();
@@ -48,12 +64,12 @@ describe('News Gather controls', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("Test news: Gather couldn't confirm completion.");
     expect(mock.toast).not.toHaveBeenCalled();
   });
-  it('does not report success when automation returns a failed topic', async () => {
-    mock.invoke.mockResolvedValue({ data: { success: true, results: [{ success: false }] }, error: null });
+  it('shows a failed manual Gather inline and Refresh does not repeat ingestion', async () => {
+    gather.status = { ...idle(), status: 'failed', stories_found: 0, requested_at: at(-25), finished_at: at(-2), cooldown_until: at(-5) };
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Gather all now' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent("Gather didn't finish for every source.");
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Gather all now' })).toBeEnabled());
+    expect(await screen.findByRole('alert')).toHaveTextContent("Gather didn't finish.");
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /^Refresh$/ })); });
+    expect(mock.invoke).not.toHaveBeenCalled();
     expect(mock.toast).not.toHaveBeenCalled();
   });
 });

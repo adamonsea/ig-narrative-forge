@@ -8,7 +8,8 @@
 - [ ] Gather queue: construction held. Claim safety proved; real downloading/provider/persistence throughput, CPU, 110s worker bound and sustained 50/min remain unproven. Fixture rates are not production rates; controlled public end-to-end fixture hosting/provider evidence is needed. See docs/gather-queue-throughput.md.
 - [x] Early capacity warnings live in the 15-minute alert job: Firecrawl 60/85 of 100, blocked sources 10%/20%, feed 3h/6h overdue, oldest writing job 30/90 min; one email per warning level per day. Six rule tests; live run calm; anonymous 401. No paid Firecrawl plan (Adam).
 - [x] End-to-end gather on private test feed (12 public sources): serial 12/12, median 4.4s, p90 10.2s, max 20.6s; first 12-at-once burst 3/12 hit worker resource limit; 96/96 at 3–12 afterwards. Test feed emptied and archived. See docs/gather-queue-throughput.md.
-- [ ] Waiting on Adam: Gather feel (instant start vs live wait), explained in chat.
+- [x] Manual Gather queued (Adam): answers in about 1s, runs in background, 20-min cooldown per feed with timer, last/next gather always shown, manual before automatic. Live test feed: done in 31s, 69 stories. Signed-in Sources visual not checked.
+- [ ] Lost manual requests are picked up only by the 2-hourly sweep; faster pickup comes with the gather queue.
 - [ ] Fix: reading method never recorded per source.
 - [ ] AI bursts, policy sweep, caching/cost view, load rehearsal.
 

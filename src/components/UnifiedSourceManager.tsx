@@ -1,7 +1,7 @@
 import { createNewsSource } from "@/lib/feedSetup/newsSources";
 import { FEATURES } from '@/lib/featureFlags';
 import { definedOnly } from "@/lib/optionalProps";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { AddSourceSheet, type NewNewsSource } from '@/components/sources/AddSourceSheet';
 import { SourceShelves } from '@/components/sources/SourceShelves';
 import { BackfillFold } from '@/components/sources/SourcePanelParts';
@@ -20,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
 import { InfoHint, InlineError } from '@/components/ui/editorial';
 import { gatherFailure, gatherResult } from '@/lib/gatherFeedback';
+import { gatherView, type GatherStatus } from '@/lib/gatherState';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -152,7 +153,6 @@ export const UnifiedSourceManager = ({
   const [gatherFeedback, setGatherFeedback] = useState<{ message: string; ok: boolean; sourceId?: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [testingSource, setTestingSource] = useState<string | null>(null);
-  const [lastGatherAllAt, setLastGatherAllAt] = useState<number | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [showBackfillModal, setShowBackfillModal] = useState(false);
   const [backfillMaxAgeDays, setBackfillMaxAgeDays] = useState(30);
@@ -1059,50 +1059,49 @@ export const UnifiedSourceManager = ({
     return () => window.clearInterval(id);
   }, []);
 
-  // Simple Gather All with sensible defaults (7 days, no force rescrape)
+  // Manual Gather: queued on the server (20-minute cooldown per feed), runs in the background.
+  const [gatherStatus, setGatherStatus] = useState<GatherStatus | null>(null);
+  const [gatherError, setGatherError] = useState<string | null>(null);
+  const loadGatherStatus = useCallback(async () => {
+    if (!topicId || mode !== 'topic') return null;
+    const { data, error } = await supabase.rpc('get_gather_status' as any, { p_topic_id: topicId });
+    if (error) return null;
+    const next = data as unknown as GatherStatus;
+    setGatherStatus(prev => {
+      const wasGathering = prev?.status === 'queued' || prev?.status === 'running';
+      if (wasGathering && (next.status === 'done' || next.status === 'failed')) { loadSources(); onSourcesChange(); }
+      return next;
+    });
+    return next;
+  }, [topicId, mode]);
+  useEffect(() => { loadGatherStatus(); }, [loadGatherStatus]);
+  const isGathering = gatherStatus?.status === 'queued' || gatherStatus?.status === 'running';
+  useEffect(() => {
+    if (!isGathering) return;
+    const id = window.setInterval(() => { loadGatherStatus(); }, 5000);
+    return () => window.clearInterval(id);
+  }, [isGathering, loadGatherStatus]);
+
   const handleGatherAllSimple = async () => {
     if (!topicId) return;
-    
-    const activeSources = sources.filter(s => s.is_active && s.feed_url);
-    
-    if (activeSources.length === 0) {
-      setGatherFeedback({ ok: false, message: 'Add an active source before gathering.' });
+    if (!sources.some(s => s.is_active && s.feed_url)) {
+      setGatherError('Add an active source before gathering.');
       return;
     }
-
-    try {
-      setGatheringAll(true);
-      
-      setGatherFeedback(null);
-
-      const { data, error } = await supabase.functions.invoke('universal-topic-automation', {
-        body: {
-          topicIds: [topicId],
-          force: true,
-          dryRun: false,
-          maxAgeDays: 7
-        }
-      });
-
-      if (error) throw error;
-
-      const result = gatherResult(data);
-      setGatherFeedback(result);
-      if (result.ok) {
-        setLastGatherAllAt(Date.now());
-        setNowTick(Date.now());
-      }
-
-      loadSources();
-      onSourcesChange();
-    } catch (error: any) {
-      console.error('Gather all error:', error);
-      setGatherFeedback({ ok: false, message: gatherFailure(error) });
-      loadSources();
-      onSourcesChange();
-    } finally {
-      setGatheringAll(false);
+    setGatherError(null);
+    setGatherFeedback(null);
+    const { data, error } = await supabase.rpc('request_manual_gather' as any, { p_topic_id: topicId });
+    const reply = data as { ok?: boolean; reason?: string } | null;
+    if (error || !reply?.ok) {
+      await loadGatherStatus();
+      if (reply?.reason !== 'cooldown') setGatherError("Gather couldn't start. Try again.");
+      return;
     }
+    setGatherStatus(prev => ({ ...(prev ?? { finished_at: null, last_gathered_at: null, next_auto_at: null, now: '' }), status: 'queued', requested_at: new Date().toISOString(), stories_found: null, cooldown_until: new Date(Date.now() + 20 * 60000).toISOString() } as GatherStatus));
+    // Start it now; if this call is lost, the next scheduled sweep picks the request up first.
+    supabase.functions.invoke('universal-topic-automation', { body: { topicIds: [topicId], manual: true } })
+      .catch((e) => console.error('manual gather trigger', e))
+      .finally(() => { loadGatherStatus(); });
   };
 
   // Backfill with custom age window
@@ -1372,15 +1371,8 @@ export const UnifiedSourceManager = ({
 
   const displayDescription = getDisplayDescription();
 
-  // "12m ago": the latest of this session's Gather all and the sources' own last read
-  const lastGatheredAt = Math.max(
-    lastGatherAllAt ?? 0,
-    ...sources
-      .filter(s => s.is_active && s.last_scraped_at)
-      .map(s => new Date(s.last_scraped_at as string).getTime())
-      .filter(t => Number.isFinite(t)),
-  );
-  const lastGatheredLabel = lastGatheredAt > 0 ? formatAgo(nowTick - lastGatheredAt) : null;
+  const gv = gatherView(gatherStatus, nowTick);
+  const gatherMeta = [gv.lastLine, gv.cooldownLine, gv.nextLine].filter((x): x is string => !!x);
 
   return (
     <div className="space-y-6">
@@ -1388,6 +1380,9 @@ export const UnifiedSourceManager = ({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-2xl font-semibold">{getDisplayTitle()}</h2>
+          {mode === 'topic' && topicId && gatherMeta.length > 0 && (
+            <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">{gatherMeta.join(' · ')}</p>
+          )}
           {mode !== 'topic' && displayDescription && (
             <p className="text-muted-foreground">{displayDescription}</p>
           )}
@@ -1399,33 +1394,25 @@ export const UnifiedSourceManager = ({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {mode === 'topic' && topicId && sources.some(s => s.is_active) && (
-            <div className="flex items-center gap-1">
-              {lastGatheredLabel && !gatheringAll && (
-                <span className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
-                  {lastGatheredLabel}
-                  {lastGatheredLabel !== 'now' && <span className="hidden sm:inline"> ago</span>}
-                </span>
-              )}
-              {gatheringAll && (
-                <span className="hidden text-sm text-muted-foreground sm:inline">Gathering…</span>
-              )}
-              <Tooltip>
-                <TooltipTrigger asChild>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span>
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
+                    size="sm"
                     onClick={handleGatherAllSimple}
-                    disabled={gatheringAll}
-                    aria-label="Gather all now"
-                    className="disabled:opacity-100"
+                    disabled={!gv.canGather}
+                    aria-label={gv.cooldownLine ?? (gv.phase === 'gathering' ? 'Gathering' : 'Gather now')}
+                    className="min-h-11"
                   >
-                    <RefreshCw className={`h-4 w-4 ${gatheringAll ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`mr-2 h-4 w-4 ${gv.phase === 'gathering' ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+                    {gv.phase === 'gathering' ? 'Gathering…' : 'Gather'}
                   </Button>
-                </TooltipTrigger>
-                <TooltipContent>Gather all now</TooltipContent>
-              </Tooltip>
-            </div>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{gv.cooldownLine ?? (gv.phase === 'gathering' ? 'Stories land in the Story pool shortly' : 'Gather now')}</TooltipContent>
+            </Tooltip>
           )}
           {mode === 'global' && (
             <Button
@@ -1446,6 +1433,12 @@ export const UnifiedSourceManager = ({
         </div>
       </div>
 
+      {gatherError && <InlineError message={gatherError} actionLabel="Try again" onAction={handleGatherAllSimple} />}
+      {!gatherError && gv.phase !== 'gathering' && gv.result && !gatherFeedback && gatherStatus?.finished_at && (nowTick - Date.parse(gatherStatus.finished_at)) < 10 * 60000 && (
+        gv.result.ok
+          ? <p role="status" className="text-sm text-muted-foreground">{gv.result.message}</p>
+          : <InlineError message={gv.result.message} actionLabel="Refresh" onAction={() => { loadSources(); onSourcesChange(); loadGatherStatus(); }} />
+      )}
       {gatherFeedback && !gatheringAll && !gatheringSource && (
         gatherFeedback.ok ? (
           <p role="status" className="text-sm text-muted-foreground">{gatherFeedback.message}</p>

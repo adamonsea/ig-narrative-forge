@@ -13,6 +13,21 @@ interface AutomationRequest {
   dryRun?: boolean;
   force?: boolean;
   maxAgeDays?: number;
+  manual?: boolean;
+}
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
+
+// One manual Gather: read every source for the feed, then record the outcome. Never moves the automatic schedule.
+async function runManualGather(supabase: any, topicId: string) {
+  let ok = false; let stories = 0;
+  try {
+    const { data, error } = await supabase.functions.invoke('universal-topic-scraper', { body: { topicId, forceRescrape: true } });
+    if (error) throw error;
+    ok = data?.success === true;
+    stories = data?.summary?.totalArticlesStored ?? data?.totalArticles ?? 0;
+  } catch (e) { console.error('manual gather failed', topicId, e); }
+  await supabase.rpc('finish_manual_gather', { p_topic_id: topicId, p_ok: ok, p_stories: stories });
 }
 
 serve(async (req) => {
@@ -34,7 +49,7 @@ serve(async (req) => {
   const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
   try {
-    const { topicIds, dryRun = false, force = false, maxAgeDays = 7 } = await req.json() as AutomationRequest;
+    const { topicIds, dryRun = false, force = false, maxAgeDays = 7, manual = false } = await req.json() as AutomationRequest;
 
     // Scheduled whole-system runs send no feeds; a request naming feeds must come from their owner.
     if (Array.isArray(topicIds) && topicIds.length > 0) {
@@ -42,6 +57,25 @@ serve(async (req) => {
     } else {
       // Untargeted runs sweep every feed: scheduled callers or admins only.
       const _deny = await requireSystemOrAdmin(req, supabase, corsHeaders); if (_deny) return _deny;
+    }
+    // Manual Gather: the owner's request was queued by request_manual_gather (cooldown checked there).
+    // Claim it and run in the background so the owner never waits on the page.
+    if (manual && Array.isArray(topicIds) && topicIds.length === 1) {
+      const { data: claimed } = await supabase.rpc('claim_manual_gathers', { p_topic_id: topicIds[0], p_min_wait: '0 seconds', p_limit: 1 });
+      const started = Array.isArray(claimed) && claimed.length > 0;
+      if (started) {
+        const work = runManualGather(supabase, topicIds[0]!);
+        if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(work); else await work;
+      }
+      return new Response(JSON.stringify({ success: true, started }), { status: 202, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // Scheduled sweeps pick up manual requests whose trigger was lost, before any automatic feed (manual has priority).
+    if (!topicIds?.length && !dryRun) {
+      const { data: waiting } = await supabase.rpc('claim_manual_gathers', { p_topic_id: null, p_min_wait: '1 minute', p_limit: 3 });
+      if (Array.isArray(waiting) && waiting.length) {
+        await Promise.all(waiting.map((t: any) => runManualGather(supabase, typeof t === 'string' ? t : t.claim_manual_gathers)));
+      }
     }
     console.log('Universal Topic Automation - Starting automation check');
 

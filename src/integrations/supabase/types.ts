@@ -2912,6 +2912,58 @@ export type Database = {
         }
         Relationships: []
       }
+      manual_gathers: {
+        Row: {
+          created_at: string
+          finished_at: string | null
+          requested_at: string
+          requested_by: string | null
+          started_at: string | null
+          status: string
+          stories_found: number | null
+          topic_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          finished_at?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          started_at?: string | null
+          status?: string
+          stories_found?: number | null
+          topic_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          finished_at?: string | null
+          requested_at?: string
+          requested_by?: string | null
+          started_at?: string | null
+          status?: string
+          stories_found?: number | null
+          topic_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manual_gathers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "manual_gathers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mcp_entitlements: {
         Row: {
           created_at: string
@@ -8051,6 +8103,10 @@ export type Database = {
         Args: { p_per_visitor: number; p_total: number; p_visitor: string }
         Returns: string
       }
+      claim_manual_gathers: {
+        Args: { p_limit?: number; p_min_wait?: string; p_topic_id?: string }
+        Returns: string[]
+      }
       claim_source_heal: {
         Args: { p_source_id: string; p_topic_id: string; p_url: string }
         Returns: string
@@ -8190,6 +8246,10 @@ export type Database = {
           duplicate_id: string
           similarity_score: number
         }[]
+      }
+      finish_manual_gather: {
+        Args: { p_ok: boolean; p_stories: number; p_topic_id: string }
+        Returns: undefined
       }
       fix_sussex_express_sources: {
         Args: Record<PropertyKey, never>
@@ -8404,6 +8464,7 @@ export type Database = {
         Args: { _topic_id: string }
         Returns: boolean
       }
+      get_gather_status: { Args: { p_topic_id: string }; Returns: Json }
       get_legacy_articles_awaiting_simplification: {
         Args: { p_topic_id: string }
         Returns: number
@@ -9146,6 +9207,10 @@ export type Database = {
         Returns: string
       }
       london_today: { Args: Record<PropertyKey, never>; Returns: string }
+      manual_gather_cooldown: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       mark_desk_looked: { Args: { p_topic_id: string }; Returns: undefined }
       mcp_studio_account: { Args: Record<PropertyKey, never>; Returns: Json }
       mcp_studio_call: {
@@ -9304,6 +9369,7 @@ export type Database = {
         Args: { p_source_id: string; p_topic_id: string }
         Returns: boolean
       }
+      request_manual_gather: { Args: { p_topic_id: string }; Returns: Json }
       rescore_articles_for_topic: {
         Args: { p_topic_id: string }
         Returns: undefined
