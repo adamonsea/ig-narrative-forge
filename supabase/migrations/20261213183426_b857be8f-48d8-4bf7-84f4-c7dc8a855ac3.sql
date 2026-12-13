@@ -1,0 +1,1 @@
+DROP FUNCTION public.claim_gather_benchmark(uuid,uuid,integer); DROP TABLE public.gather_benchmark_jobs;

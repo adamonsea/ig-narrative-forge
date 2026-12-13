@@ -40,3 +40,5 @@ Measured results are saved in `gather-capacity-fixtures-2026-12-13.json`; the re
 **Decision:** retain the corrected demand and backlog maths above, but declare no measured production completion rate. Fixture rates (~1,128/min in the sample) are deliberately excluded from planning. Source-download latency, provider allowance/concurrency, persistence, CPU and sustained success/retry demand still need end-to-end evidence on controlled, publicly reachable fixtures. There is no basis yet to promise 1,000 feeds will gather smoothly.
 
 Safety checks during the probe: 30 link-safety/pacing tests, 15 feed checks and 24 tenant checks passed. The temporary fixture branch is removed after measurement; only its patch is retained for reproduction. No reader figures or customer source settings were changed.
+
+Cleanup confirmed: the original worker was redeployed and the benchmark table/RPC were dropped. The two migration records remain for audit/reproduction; no live benchmark schema remains. The migration checker reported 230 pre-existing policy/permission findings, none introduced by these fixtures; they remain for the planned security review.
