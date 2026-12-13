@@ -1,5 +1,10 @@
 ## Quiet workspace stewardship (13 Dec)
-- [x] Feed cards no longer nest menus and buttons inside the card link; View and menu have accessible names, and card controls have 44px targets. Two interaction tests and feed smoke 15/15 pass; build OK. Signed-in visual check unavailable on the user-managed backend. Actual: see meter. Not published.
+- Estimate 15–25 credits for all four phases; actual: see meter.
+- [x] Phase 1: feed-card links and controls separated; 44px targets and labels across Desk/drawer controls; routine saves now use quiet inline feedback.
+- [x] Phase 2: plain inline errors with retries for feeds, Autopilot, slides, links and event sources; raw source/service details hidden; per-source label is Source Autopilot.
+- [x] Phase 3: billing moved below feeds; card-shaped loading and one empty action; 24px drawer titles; picture deletion moved behind a menu with confirmation and inline retry.
+- [x] Phase 4: reusable DataTable and FilterBar with current TanStack v9 features, sorting/search/clear/loading/empty tests, and examples on admin-only /design. No live list changed.
+- Checks: 12 focused tests passed; full suite 310 passed with two unrelated older agency-dialog label failures; feed smoke 15/15; build OK; phone/desktop homepage no overflow or page errors, one existing resource 404. Signed-in workspace and /design visual checks unavailable on the user-managed backend. Not published.
 
 ## Homepage use cases and mobile composition (12 Dec)
 - [x] Three commercial uses before live demos, five short examples, compact mobile scene/copy pairs and manual borderless reader carousel. Checked 1280/390, replay, reduced motion, swipe/selectors and unchanged demo links; all seven scene/copy sections fit 390×844, no sideways scroll or page errors. Build OK. Existing /cdn-cgi/trace 404 remains. Suite: 298 passed, two unrelated agency-dialog tests expect old labels; left outside this request. Actual: see meter. Not published.

@@ -2,7 +2,7 @@ import { opt } from "@/lib/optionalProps";
 import { EventCategoryIcon, EVENT_CATEGORY_LABELS, type EventCategory } from "@/components/events/EventCategoryIcon";
 import { EventCategoryIllustration } from "@/components/events/EventCategoryIllustration";
 import { EventCard, EventDateBlock } from "@/components/events/EventCard";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate } from "@/lib/router-compat";
 import { Archive, ArrowLeft, ArrowRight, Eye, Check, RefreshCw, Plus, ChevronDown, MoreHorizontal } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
@@ -28,6 +28,9 @@ import { AdaptiveLengthControls } from "@/components/settings/AdaptiveLengthCont
 import { DEFAULT_ADAPTIVE_CARD_LIMITS } from "@/lib/storyLength";
 import { FeedLookPreview } from "@/components/settings/look/FeedLookPreview";
 import { SourceCannotRead } from '@/components/sources/SourceCannotRead';
+import { DataTable, type WorkspaceTableFeatures } from "@/components/ui/data-table";
+import { FilterBar } from "@/components/ui/filter-bar";
+import type { ColumnDef } from "@tanstack/react-table";
 
 /**
  * /design — the workspace design system, rendered from the parts the Desk already uses.
@@ -38,6 +41,18 @@ const STORIES = [
   { title: "Seafront cycle lane plan goes back to the drawing board", meta: ["Eastbourne Herald", "2h ago"] },
   { title: "Pier reopens its arcade after winter repairs", meta: ["Bournefree", "4h ago"] },
   { title: "Council confirms extra bins for Airshow weekend", meta: ["Eastbourne Borough Council", "Yesterday"] },
+];
+
+const TABLE_STORIES = [
+  { id: "table-1", title: STORIES[0]!.title, source: STORIES[0]!.meta[0]!, reads: 14 },
+  { id: "table-2", title: STORIES[1]!.title, source: STORIES[1]!.meta[0]!, reads: 11 },
+  { id: "table-3", title: STORIES[2]!.title, source: STORIES[2]!.meta[0]!, reads: 9 },
+];
+type TableStory = (typeof TABLE_STORIES)[number];
+const TABLE_COLUMNS: ColumnDef<WorkspaceTableFeatures, TableStory>[] = [
+  { accessorKey: "title", header: "Story" },
+  { accessorKey: "source", header: "Source" },
+  { accessorKey: "reads", header: "Reads", cell: (info) => <span className="tabular-nums">{info.getValue<number>()}</span> },
 ];
 
 const SAMPLE_STORIES = [
@@ -146,6 +161,12 @@ export default function DesignSystem() {
   const [settleKey, setSettleKey] = useState(0);
   const [phoneTab, setPhoneTab] = useState<"pool" | "live" | "events">("live");
   const [adaptiveLimits, setAdaptiveLimits] = useState(DEFAULT_ADAPTIVE_CARD_LIMITS);
+  const [listSearch, setListSearch] = useState("");
+  const filteredTableStories = useMemo(() => {
+    const query = listSearch.trim().toLowerCase();
+    if (!query) return TABLE_STORIES;
+    return TABLE_STORIES.filter((story) => `${story.title} ${story.source}`.toLowerCase().includes(query));
+  }, [listSearch]);
 
   // The role arrives just after sign-in; wait for it so admins aren't bounced to the dashboard
   if (loading || (user && userRole === null)) return <main className="min-h-dvh bg-background p-8"><Skeleton className="h-8 w-48" /></main>;
@@ -343,6 +364,29 @@ export default function DesignSystem() {
             </Spec>
           </Block>
 
+          <Block id="lists" title="Lists">
+            <Spec name="FilterBar + DataTable · search and sort">
+              <div className="space-y-3">
+                <FilterBar
+                  search={listSearch}
+                  onSearchChange={setListSearch}
+                  searchLabel="Search stories"
+                  resultCount={filteredTableStories.length}
+                  onClear={() => setListSearch("")}
+                />
+                <DataTable caption="Story list" columns={TABLE_COLUMNS} data={filteredTableStories} emptyMessage="No matching stories." />
+              </div>
+            </Spec>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Spec name="Loading · rows shaped like the list">
+                <DataTable caption="Loading story list" columns={TABLE_COLUMNS} data={TABLE_STORIES} loading />
+              </Spec>
+              <Spec name="Empty · one short line">
+                <DataTable caption="Empty story list" columns={TABLE_COLUMNS} data={[]} emptyMessage="No stories." />
+              </Spec>
+            </div>
+          </Block>
+
           <Block id="states" title="States">
             <div className="grid gap-6 md:grid-cols-2">
               <Spec name="Loading · skeletons shaped like the content">
@@ -536,7 +580,7 @@ export default function DesignSystem() {
         <Sheet open={sheet} onOpenChange={setSheet}>
           <SheetContent side="bottom" className="max-h-[85dvh] space-y-4 overflow-y-auto rounded-t-xl">
             <SheetHeader>
-              <SheetTitle className="text-lg font-semibold">{STORIES[1]!.title}</SheetTitle>
+              <SheetTitle className="text-2xl font-semibold">{STORIES[1]!.title}</SheetTitle>
               <SheetDescription className="text-sm">Bournefree · 4h ago</SheetDescription>
             </SheetHeader>
             <div className="flex gap-2">
