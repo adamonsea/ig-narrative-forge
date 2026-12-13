@@ -1,4 +1,5 @@
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
+import { nextRunWithJitter, oldestDueFirst, runWithinBudget } from '../_shared/sweepPacing.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
 
@@ -163,10 +164,9 @@ serve(async (req) => {
         .eq('id', jobRunId);
     }
 
-    const results = [];
-
-    // Process each topic
-    for (const topic of topicsToScrape) {
+    // Most overdue first; no new feed starts after the sweep budget, the rest stay due for the next run.
+    const ordered = oldestDueFirst(topicsToScrape, t => t.topic_automation_settings?.[0]?.next_run_at);
+    const { results, deferred } = await runWithinBudget(ordered, async (topic: any): Promise<any> => {
       try {
         console.log(`Starting automated scraping for topic: ${topic.name}`);
 
@@ -189,12 +189,12 @@ serve(async (req) => {
         let nextRunAt: Date | null = null;
         if (topic.topic_automation_settings?.[0]) {
           const settings = topic.topic_automation_settings[0];
-          nextRunAt = new Date(now.getTime() + (settings.scrape_frequency_hours * 60 * 60 * 1000));
+          nextRunAt = nextRunWithJitter(new Date(), settings.scrape_frequency_hours);
 
           await supabase
             .from('topic_automation_settings')
             .update({
-              last_run_at: now.toISOString(),
+              last_run_at: new Date().toISOString(),
               next_run_at: nextRunAt.toISOString(),
               updated_at: now.toISOString()
             })
@@ -215,22 +215,24 @@ serve(async (req) => {
           result.nextRunAt = nextRunAt.toISOString();
         }
 
-        results.push(result);
+        return result;
 
         console.log(`✓ ${topic.name}: ${scrapeResult?.totalArticles || 0} articles scraped`);
 
         } catch (topicError) {
           console.error(`Error processing topic ${topic.name}:`, topicError);
           
-          results.push({
+          return {
             topicId: topic.id,
             topicName: topic.name,
             success: false,
             error: topicError instanceof Error ? topicError.message : String(topicError),
             executedAt: now.toISOString()
-          });
+          };
         }
-    }
+    });
+    const deferredTopics = deferred.map((t: any) => ({ topicId: t.id, topicName: t.name }));
+    if (deferredTopics.length) console.log(`⏭️ Sweep budget reached; ${deferredTopics.length} feeds stay due for the next run`);
 
     // Log automation event
     await supabase
@@ -239,7 +241,8 @@ serve(async (req) => {
         level: 'info',
         message: 'Universal topic automation completed',
         context: {
-          topicsProcessed: topicsToScrape.length,
+          topicsProcessed: results.length,
+          topicsDeferred: deferredTopics.length,
           successfulTopics: results.filter(r => r.success).length,
           totalArticles: results.reduce((sum, r) => sum + (r.articlesScraped || 0), 0),
           force,
@@ -272,7 +275,8 @@ serve(async (req) => {
       JSON.stringify({
         success: true,
         jobRunId,
-        topicsProcessed: topicsToScrape.length,
+        topicsProcessed: results.length,
+        deferredTopics,
         successfulTopics,
         totalArticles,
         results,

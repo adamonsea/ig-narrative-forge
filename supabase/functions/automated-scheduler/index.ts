@@ -1,4 +1,5 @@
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
+import { nextRunWithJitter, SWEEP_START_BUDGET_MS } from '../_shared/sweepPacing.ts';
 import { isArchivedFeed } from '../_shared/liveFeeds.ts';
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
@@ -92,6 +93,7 @@ serve(async (req) => {
       `)
       .eq('is_active', true)
       .lte('next_run_at', new Date(Date.now() + 60000).toISOString()) // Add 1 minute buffer
+      .order('next_run_at', { ascending: true }) // most overdue first
       .limit(50);
 
     if (scheduleError) {
@@ -105,7 +107,13 @@ serve(async (req) => {
     let errors: string[] = [];
 
     if (dueSchedules && dueSchedules.length > 0) {
+      const sweepStarted = Date.now();
       for (const schedule of dueSchedules) {
+        // No new source starts after the sweep budget; the rest stay due for the next run.
+        if (Date.now() - sweepStarted >= SWEEP_START_BUDGET_MS) {
+          console.log('⏭️ Sweep budget reached; remaining sources stay due');
+          break;
+        }
         try {
           const source = schedule.content_sources as any;
           
@@ -185,8 +193,7 @@ serve(async (req) => {
           }
 
           // Update schedule for next run
-          const nextRunTime = new Date();
-          nextRunTime.setHours(nextRunTime.getHours() + schedule.frequency_hours);
+          const nextRunTime = nextRunWithJitter(new Date(), schedule.frequency_hours);
           
           const newSuccessRate = result.success 
             ? Math.min(100, 100 + 1) 
@@ -223,8 +230,7 @@ serve(async (req) => {
             .eq('status', 'running');
 
           // Still update schedule for next run to avoid getting stuck
-          const nextRunTime = new Date();
-          nextRunTime.setHours(nextRunTime.getHours() + schedule.frequency_hours);
+          const nextRunTime = nextRunWithJitter(new Date(), schedule.frequency_hours);
           
           await supabase
             .from('scrape_schedules')

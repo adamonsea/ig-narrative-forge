@@ -1,3 +1,12 @@
+## Scaling to 1,000 feeds (13 Dec)
+- [x] Step 0 baseline: 18 active feeds, 11 due on the same minute; 77 active sources, 76 with no recorded reading method; 93 older access rules without the fast sign-in wrapper.
+- [x] Step 1 spread: next runs get up to 20% (max 30 min) random delay; existing feeds spread across the hour (largest cluster now 3).
+- [x] Step 2 time limit: both sweeps start most overdue first, 3 feeds at a time, start nothing after 30s; the rest stay due.
+- [ ] Live confirmation of the next scheduled sweep (logs).
+- [ ] Link safety in older scrapers (pulled forward, next).
+- [ ] Gather queue: prove throughput maths before building.
+- [ ] Firecrawl headroom, AI bursts, policy sweep, caching/cost view, load rehearsal.
+
 ## Gather repair (13 Dec)
 - [x] News Gather, Gather all and older-story errors use plain inline feedback; refresh never repeats ingestion; nested failures cannot claim success; stored zero stays zero.
 - [x] Shared topic ingestion handler keeps the coordinator in a different existing worker pool from one-source processing; tenant, archive, source, age and publishing rules retained. Two fresh sources completed and reported seven stored articles.

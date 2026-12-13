@@ -40,3 +40,5 @@
 - Signed-out feed ideas are limited only by `claim_feed_idea` (salted hash of IP + device ID, 3/visitor, 300 total per London day) in `feed-ideas/freeLimit.ts`; failed generations give the claim back; server-side counting cannot be bypassed in the browser.
 - News Gather's `topicGather.ts` handler is shared by the coordinator and existing `universal-scraper` worker (one-source topic requests only); `runIsolatedSources` keeps at most three independent workers busy, preserving tenant guards and source settings without retrying or duplicating ingestion logic. The coordinator stops waiting at 110s and reports unconfirmed sources honestly; remote storage may still finish, so check run logs before any repeat.
 - Normal source runs await storage and run logging through `awaitSourceResult`; only dry probes retain a short deadline, so a slow source never reports failure while its confirmed articles are still being stored.
+
+- Scheduled sweeps pace through `sweepPacing.ts` (jittered next runs, most overdue first, no new start after the budget); keeps feeds spread and every sweep inside the 150s gateway limit.
