@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
@@ -52,7 +52,7 @@ serve(async (req) => {
     console.log(`🎯 Beautiful Soup scraping: ${feedUrl}`);
 
     // Fetch the webpage
-    const response = await fetch(feedUrl, {
+    const response = await fetchPublic(feedUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
@@ -224,7 +224,7 @@ serve(async (req) => {
 
 // Helper function to try RSS extraction
 async function tryRSSExtraction(rssUrl: string, sourceId?: string, topicId?: string, region?: string): Promise<ScrapingResult> {
-  const response = await fetch(rssUrl, {
+  const response = await fetchPublic(rssUrl, {
     headers: {
       'User-Agent': 'Mozilla/5.0 (compatible; NewsBot/1.0; +https://example.com/bot)'
     }
@@ -298,7 +298,7 @@ async function tryRSSExtraction(rssUrl: string, sourceId?: string, topicId?: str
 // Helper function to extract article content
 async function extractArticleContent(url: string, sourceId?: string, topicId?: string, region?: string): Promise<ArticleData | null> {
   try {
-    const response = await fetch(url, {
+    const response = await fetchPublic(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
       }

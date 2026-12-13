@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 import { stripFurnitureHtml, articleBodyText } from './articleBody.ts';
 import { ContentExtractionResult, StructuredArticleCandidate } from './types.ts';
 
@@ -468,7 +469,7 @@ export class UniversalContentExtractor {
             const rangeController = new AbortController();
             const rangeTimeoutId = setTimeout(() => rangeController.abort(), 5000);
             
-            const rangeResponse = await fetch(currentUrl, {
+            const rangeResponse = await fetchPublic(currentUrl, {
               method: 'GET',
               signal: rangeController.signal,
               headers: rangeHeaders,
@@ -505,7 +506,7 @@ export class UniversalContentExtractor {
           return null;
         };
 
-        const response = await fetch(currentUrl, fetchOptions);
+        const response = await fetchPublic(currentUrl, fetchOptions);
 
         clearTimeout(timeoutId);
 

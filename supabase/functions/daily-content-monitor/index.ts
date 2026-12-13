@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { chunk } from '../_shared/sourceHealthRules.ts'
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -314,7 +314,7 @@ async function discoverUrls(feedUrl: string): Promise<DiscoveryResult> {
     
     // Stored addresses are owner-editable: only public web addresses are fetched.
     if (!(await isPublicHttpUrl(String(feedUrl)))) throw new Error('Source address not allowed');
-    const response = await fetch(feedUrl, {
+    const response = await fetchPublic(feedUrl, {
       headers: {
         'User-Agent': 'eeZee News Content Monitor/1.0'
       }

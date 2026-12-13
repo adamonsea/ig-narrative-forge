@@ -44,7 +44,7 @@ import { z } from 'npm:zod@3';
 import { getUser, userOwnsTopic, isServiceRole } from '../_shared/auth.ts';
 import { addDays, londonToday } from './extract.ts';
 import { isPublicHttpUrl } from './read.ts';
-import { isPublicHttpUrl as resolvesPublic } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl as resolvesPublic, fetchPublic } from '../_shared/safeUrl.ts';
 import { listingUrlOk, suggestionDateOk, suggestionStatus, SUGGEST_PER_FEED_PER_DAY, SUGGEST_PER_READER_PER_DAY } from './suggestion.ts';
 import { detectKind, isEventSourceKind, readerFor, type EventReader, type ReaderEvent, type ReaderResult } from './readers/index.ts';
 import { buildPlaceProfile, hasLocalEvidence, judgeEvents, type PlaceProfile, type Verdict } from './locality.ts';
@@ -158,7 +158,7 @@ async function deadLinks(urls: string[]): Promise<Set<string>> {
   const dead = new Set<string>();
   await Promise.all([...new Set(urls)].slice(0, 30).map(async (u) => {
     try {
-      const r = await fetch(u, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CuratrEvents/1.0)' } });
+      const r = await fetchPublic(u, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CuratrEvents/1.0)' } });
       if (r.status === 404 || r.status === 410) dead.add(u);
       await r.body?.cancel();
     } catch { /* timeouts and blocks: keep the link */ }
@@ -294,7 +294,7 @@ async function storeEvents(supabase: Db, reader: EventReader, source: Source, ev
     });
     if (need.length && (await allowedByRobots(source.url))) {
       try {
-        const r = await fetch(source.url, { redirect: 'follow', signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)', Accept: 'text/html' } });
+        const r = await fetchPublic(source.url, { redirect: 'follow', signal: AbortSignal.timeout(10_000), headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)', Accept: 'text/html' } });
         const listing = r.ok ? (await r.text()).slice(0, 1_500_000) : '';
         const extras = listing ? await fetchEventPageExtras(need, source.url, listing) : new Map();
         for (const e of events) {

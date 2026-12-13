@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 /**
  * Last-resort article extraction: when feeds, sitemaps, JSON-LD and HTML
  * parsing have all failed, read the page with an LLM and pull the article out.
@@ -59,7 +60,7 @@ export async function extractArticleWithAi(url: string): Promise<AiExtractedArti
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    const res = await fetch(url, {
+    const res = await fetchPublic(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; eeZeeBot/1.0; +https://curatr.pro)',
         Accept: 'text/html,application/xhtml+xml',

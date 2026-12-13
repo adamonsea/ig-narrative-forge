@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.23.8';
@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
     for (const url of referenceImageUrls) {
       try {
         if (!(await isPublicHttpUrl(url))) throw new Error('Reference address not allowed');
-        const refRes = await fetch(url);
+        const refRes = await fetchPublic(url);
         if (!refRes.ok) throw new Error(`${refRes.status}`);
         const buf = new Uint8Array(await refRes.arrayBuffer());
         const type = refRes.headers.get('content-type') || 'image/png';
@@ -262,7 +262,7 @@ Deno.serve(async (req) => {
       const subjectBlobs: { blob: Blob; name: string }[] = [];
       for (const url of subjectPhotoUrls.slice(0, 2)) {
         try {
-          const res = await fetch(url);
+          const res = await fetchPublic(url);
           if (!res.ok) throw new Error(`${res.status}`);
           const bytes = new Uint8Array(await res.arrayBuffer());
           const type = res.headers.get('content-type') || 'image/png';

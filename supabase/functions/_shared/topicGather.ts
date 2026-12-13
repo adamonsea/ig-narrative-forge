@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { MultiTenantDatabaseOperations } from './multi-tenant-database-operations.ts';
 import { FastTrackScraper } from './fast-track-scraper.ts';
@@ -57,7 +58,7 @@ async function quickUrlCheck(url: string, timeoutMs: number = 3000): Promise<boo
     const timeoutId = setTimeout(() => controller.abort(), timeout);
 
     try {
-      const response = await fetch(url, {
+      const response = await fetchPublic(url, {
         method,
         signal: controller.signal,
         redirect: 'follow',

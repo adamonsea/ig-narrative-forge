@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.55.0";
@@ -196,7 +196,7 @@ serve(async (req) => {
       // Test URL accessibility as fallback
       try {
         await logProgress(supabase, 'fallback-test', 'start');
-        const fallbackResponse = await fetch(feedUrl, {
+        const fallbackResponse = await fetchPublic(feedUrl, {
           headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36' },
           signal: AbortSignal.timeout(10000) // 10 second timeout
         });
@@ -466,7 +466,7 @@ export async function takeScreenshot(url: string, supabase?: any): Promise<{
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
     
-    const response = await fetch(fullUrl, {
+    const response = await fetchPublic(fullUrl, {
       method: 'GET',
       signal: controller.signal,
       headers: {
@@ -519,7 +519,7 @@ export async function takeScreenshot(url: string, supabase?: any): Promise<{
     const imageController = new AbortController();
     const imageTimeoutId = setTimeout(() => imageController.abort(), 20000); // 20 second timeout
     
-    const imageResponse = await fetch(jsonResponse.screenshot, {
+    const imageResponse = await fetchPublic(jsonResponse.screenshot, {
       signal: imageController.signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; eeZee-News-Scraper/1.0)'

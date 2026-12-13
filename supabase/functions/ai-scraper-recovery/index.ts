@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
@@ -325,7 +325,7 @@ async function tryAIContentExtraction(url: string, source: any, region?: string,
     console.log(`🧠 AI extracting content from: ${url}`);
     
     // Fetch the webpage with enhanced headers
-    const response = await fetch(url, {
+    const response = await fetchPublic(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',

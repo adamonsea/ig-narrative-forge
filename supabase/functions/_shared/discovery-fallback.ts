@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 /**
  * Additive discovery fallbacks: news sitemaps, regular sitemaps and JSON-LD
  * listings. These run ONLY after the existing scraping path has returned no
@@ -25,7 +26,7 @@ async function safeFetch(url: string, accept: string): Promise<string | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
-    const res = await fetch(url, {
+    const res = await fetchPublic(url, {
       headers: { 'User-Agent': UA, Accept: accept },
       signal: controller.signal,
       redirect: 'follow',

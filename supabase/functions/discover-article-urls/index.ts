@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -77,7 +77,7 @@ serve(async (req) => {
     });
 
     // Fetch the index page
-    const response = await fetch(indexUrl, {
+    const response = await fetchPublic(indexUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
@@ -458,7 +458,7 @@ async function parseRssFeeds(rssUrls: string[], maxUrls: number): Promise<Discov
     try {
       console.log(`📡 Fetching RSS feed: ${rssUrl}`);
       
-      const response = await fetch(rssUrl, {
+      const response = await fetchPublic(rssUrl, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; NewsBot/1.0)',
           'Accept': 'application/rss+xml, application/xml, text/xml'

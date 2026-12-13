@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 /**
  * Enhanced retry strategies with user-agent rotation and intelligent delays
  */
@@ -685,7 +686,7 @@ export class EnhancedRetryStrategies {
       const warmupController = new AbortController();
       const warmupTimeoutId = setTimeout(() => warmupController.abort(), 5000);
 
-      const warmupResponse = await fetch(homepageUrl, {
+      const warmupResponse = await fetchPublic(homepageUrl, {
         method: 'GET',
         signal: warmupController.signal,
         headers: this.getEnhancedHeaders({
@@ -860,7 +861,7 @@ export class EnhancedRetryStrategies {
 
         console.log(`🌐 Fetching ${targetUrl} (attempt ${attempt + 1}/${config.maxRetries + 1}) ${context.isGovernmentSite ? '[GOV SITE]' : ''}`);
 
-        const response = await fetch(targetUrl, {
+        const response = await fetchPublic(targetUrl, {
           signal: controller.signal,
           headers,
           redirect: 'follow'
@@ -901,7 +902,7 @@ export class EnhancedRetryStrategies {
             const rangeController = new AbortController();
             const rangeTimeoutId = setTimeout(() => rangeController.abort(), 5000);
             
-            const rangeResponse = await fetch(targetUrl, {
+            const rangeResponse = await fetchPublic(targetUrl, {
               method: 'GET',
               signal: rangeController.signal,
               headers: rangeHeaders,
@@ -1215,7 +1216,7 @@ export class EnhancedRetryStrategies {
           ...extraHeaders
         };
 
-        const response = await fetch(url, {
+        const response = await fetchPublic(url, {
           method,
           signal: controller.signal,
           headers,
@@ -1724,7 +1725,7 @@ export class EnhancedRetryStrategies {
 
         console.log(`🌐 Fetching ${url} (Hastings mode, attempt ${attempt + 1}/${config.maxRetries + 1})`);
 
-        const response = await fetch(url, {
+        const response = await fetchPublic(url, {
           signal: controller.signal,
           headers,
           redirect: 'follow'
@@ -1755,7 +1756,7 @@ export class EnhancedRetryStrategies {
             const rangeController = new AbortController();
             const rangeTimeoutId = setTimeout(() => rangeController.abort(), 8000); // Longer timeout
 
-            const rangeResponse = await fetch(url, {
+            const rangeResponse = await fetchPublic(url, {
               method: 'GET',
               signal: rangeController.signal,
               headers: rangeHeaders,

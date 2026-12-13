@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 import { findPhotoCredit } from './photoCredit.ts';
 import { ScrapingResult, ArticleData } from './types.ts';
 import { UniversalContentExtractor } from './universal-content-extractor.ts';
@@ -1097,7 +1098,7 @@ export class EnhancedScrapingStrategies {
 
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 5000);
-        const response = await fetch(robotsUrl, {
+        const response = await fetchPublic(robotsUrl, {
           signal: controller.signal,
           headers: {
             'User-Agent': 'Mozilla/5.0 (compatible; SitemapDiscovery/1.0)',
@@ -1500,7 +1501,7 @@ export class EnhancedScrapingStrategies {
         const controller = new AbortController();
         setTimeout(() => controller.abort(), 5000); // 5 second timeout for discovery
         
-        const response = await fetch(feedUrl, {
+        const response = await fetchPublic(feedUrl, {
           signal: controller.signal,
           headers: {
             'User-Agent': 'Mozilla/5.0 (compatible; FeedDiscovery/1.0)',

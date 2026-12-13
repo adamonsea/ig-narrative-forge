@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 // access: owner — verifyTopicOwnership in this file checks the caller manages the named feed.
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
@@ -135,7 +135,7 @@ serve(async (req) => {
         bytes = new Uint8Array(binary.length);
         for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       } else if (typeof sourceUrl === 'string' && /^https?:\/\//i.test(sourceUrl)) {
-        const res = await fetch(sourceUrl, {
+        const res = await fetchPublic(sourceUrl, {
           headers: { 'User-Agent': 'curatr-landmark-photos/1.0 (https://curatr.pro)' },
         });
         if (!res.ok) throw new Error(`Could not fetch that image (${res.status})`);

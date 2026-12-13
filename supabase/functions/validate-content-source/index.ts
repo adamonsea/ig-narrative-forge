@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { isServiceRole, getUser, unauthorized, requireTopicManager } from '../_shared/auth.ts';
@@ -90,7 +90,7 @@ async function checkUrlHealth(url: string, existingCanonicalDomain?: string): Pr
   let sslValid = true;
   
   try {
-    const response = await fetch(url, {
+    const response = await fetchPublic(url, {
       method: 'HEAD',
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; eeZeeNews/1.0; +https://eezee.news)',
@@ -133,7 +133,7 @@ async function checkUrlHealth(url: string, existingCanonicalDomain?: string): Pr
 // Helper function to test URL accessibility with better error handling
 async function testAccessibility(url: string): Promise<{success: boolean, contentType?: string, error?: string}> {
   try {
-    const response = await fetch(url, {
+    const response = await fetchPublic(url, {
       method: 'GET',
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; eeZeeNews/1.0; +https://eezee.news)',
@@ -231,7 +231,7 @@ async function discoverRSSFeeds(url: string): Promise<string[]> {
 
     // Try to scrape the original URL for RSS links
     try {
-      const homeResponse = await fetch(url, {
+      const homeResponse = await fetchPublic(url, {
         headers: {
           'User-Agent': 'Mozilla/5.0 (compatible; FeedDiscovery/1.0)',
         }
@@ -292,7 +292,7 @@ function extractFeedLinksFromHTML(html: string, baseUrl: string): string[] {
 
 async function testRSSFeed(url: string): Promise<{isValidRSS: boolean, articleCount: number, hasContent: boolean}> {
   try {
-    const feedResponse = await fetch(url, {
+    const feedResponse = await fetchPublic(url, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; eeZeeNews/1.0; +https://eezee.news)',
         'Accept': 'application/rss+xml, application/atom+xml, application/xml, text/xml'
@@ -408,7 +408,7 @@ async function testArcApiCompatibility(url: string): Promise<{
   try {
     const arcApiUrl = `https://${newsquestCheck.domain}/pf/api/v3/content/fetch/story-feed-query-with-size?query={"feedOffset":0,"feedSize":5,"includeSections":"${sectionPath}","website":"${newsquestCheck.arcSite}"}`;
     
-    const response = await fetch(arcApiUrl, {
+    const response = await fetchPublic(arcApiUrl, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; eeZeeNews/1.0)',
         'Accept': 'application/json'

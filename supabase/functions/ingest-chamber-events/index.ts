@@ -1,4 +1,4 @@
-import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { isPublicHttpUrl, fetchPublic } from '../_shared/safeUrl.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { requireFeedCaller } from '../_shared/auth.ts';
@@ -104,7 +104,7 @@ serve(async (req) => {
         const feedUrl = new URL(topic.event_source_url);
         // Owner-editable address: only public web addresses are fetched.
         if (!(await isPublicHttpUrl(feedUrl.toString()))) continue;
-        const res = await fetch(feedUrl.toString(), {
+        const res = await fetchPublic(feedUrl.toString(), {
           method: 'POST',
           headers: {
             'X-Requested-With': 'XMLHttpRequest',

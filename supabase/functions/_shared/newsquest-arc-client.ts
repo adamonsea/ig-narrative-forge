@@ -1,3 +1,4 @@
+import { fetchPublic } from './safeUrl.ts';
 import { creditFromArcPromo } from './photoCredit.ts';
 export interface ArcContentElement {
   type?: string;
@@ -115,7 +116,7 @@ export class NewsquestArcClient {
       console.log(`🌐 Arc API Request: ${url.toString()}`);
       console.log(`📍 Section: ${this.sectionPath}, Arc Site: ${this.arcSite}`);
       
-      const response = await fetch(url.toString(), {
+      const response = await fetchPublic(url.toString(), {
         method: 'GET',
         headers,
         signal,
@@ -137,7 +138,7 @@ export class NewsquestArcClient {
             try {
               const altUrl = new URL(url.toString());
               altUrl.searchParams.set('section', altPath);
-              const altResponse = await fetch(altUrl.toString(), { method: 'GET', headers, signal });
+              const altResponse = await fetchPublic(altUrl.toString(), { method: 'GET', headers, signal });
               if (altResponse.ok) {
                 console.log(`✅ Fallback 1 succeeded!`);
                 const data = await altResponse.json();
@@ -156,7 +157,7 @@ export class NewsquestArcClient {
           try {
             const rootUrl = new URL(url.toString());
             rootUrl.searchParams.set('section', '/');
-            const rootResponse = await fetch(rootUrl.toString(), { method: 'GET', headers, signal });
+            const rootResponse = await fetchPublic(rootUrl.toString(), { method: 'GET', headers, signal });
             if (rootResponse.ok) {
               console.log(`✅ Fallback 2 succeeded!`);
               const data = await rootResponse.json();
