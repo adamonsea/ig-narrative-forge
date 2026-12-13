@@ -15,6 +15,7 @@
 - [ ] AI bursts, policy sweep, caching/cost view, load rehearsal.
 
 ## Quiet Gather presentation (13 Dec)
+- [x] Mobile Sources header: title above wrapping actions on phones, beside actions on wider screens. Real heading with isolated replies checked at 320/385/768/1280: no clipping/overflow, information tap and queued state passed; 21 Gather tests, feed 15/15, build OK. Signed-in owner page unavailable on the user-managed backend. Gathering rules unchanged.
 - [x] Removed timing footers and header/setup lines; greyed Gather keeps the shared cooldown. Last/next/remaining times sit in the shared hover/tap/keyboard information control. 21 tests passed, real controls with isolated network replies checked at 1280/385 (queue scope, cooldown/reload, tap/Escape, no overflow or console errors), public feed 15/15, build OK. Signed-in live workspace not available; no gathering rules or services changed.
 
 ## Gather repair (13 Dec)

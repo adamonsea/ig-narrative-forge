@@ -7,3 +7,4 @@
 - Source help shows only recorded attempts through `sourceAttempts()` (`src/lib/sourceRecovery.ts`), then untried owner actions; `source_heal_attempts.tried`/`rss_url` keep that history factual without changing gathering.
 
 - Gather timing is shown only through the shared `SourceGatherTimes` hover/tap control beside Gather, never card footers or repeated header lines; it keeps cooldown details accessible without clutter.
+- Sources headers put actions below the title on phones and allow action groups to wrap; fixed-size controls must never squeeze the heading into overlapping text.

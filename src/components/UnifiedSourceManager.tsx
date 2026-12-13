@@ -1337,9 +1337,9 @@ export const UnifiedSourceManager = ({
 
   return (
     <div className="space-y-6">
-      {/* Header: one line — title left, Gather all + Add source right */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
+      {/* Keep the title above the actions on phones, beside them on wider screens. */}
+      <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center sm:flex-wrap">
+        <div className="min-w-0 max-w-full sm:flex-1">
           <h2 className="text-2xl font-semibold">{getDisplayTitle()}</h2>
           {mode !== 'topic' && displayDescription && (
             <p className="text-muted-foreground">{displayDescription}</p>
@@ -1350,9 +1350,9 @@ export const UnifiedSourceManager = ({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           {mode === 'topic' && topicId && sources.some(s => s.is_active) && (
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
                 <span>
@@ -1387,7 +1387,7 @@ export const UnifiedSourceManager = ({
               {isLoading ? 'Cleaning...' : 'Clean Legacy Sources'}
             </Button>
           )}
-          <Button onClick={() => setShowAddForm(true)} size="sm" variant="outline">
+          <Button onClick={() => setShowAddForm(true)} size="sm" variant="outline" className="min-h-11 shrink-0">
             <Plus className="h-4 w-4 mr-2" />
             Add source
           </Button>
