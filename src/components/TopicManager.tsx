@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, Archive, ExternalLink, TrendingDown, TrendingUp, AlertTriangle, MoreHorizontal, ShieldCheck } from "lucide-react";
@@ -201,8 +201,14 @@ export const TopicManager = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <Spinner size="lg" />
+      <div className="grid gap-5" role="status" aria-label="Loading your feeds">
+        {[0, 1].map((card) => (
+          <div key={card} className="space-y-4 rounded-xl border border-border bg-card p-4 md:p-6">
+            <div className="flex items-center gap-3"><Skeleton className="h-10 w-10 rounded-lg" /><Skeleton className="h-6 w-40" /></div>
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-full max-w-lg" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -229,12 +235,14 @@ export const TopicManager = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-end">
-        <Button onClick={() => setShowCreateDialog(true)}>
-          <Plus className="w-4 h-4 mr-2" />
-          Create feed
-        </Button>
-      </div>
+      {(topics.length > 0 || loadError) && (
+        <div className="flex items-center justify-end">
+          <Button onClick={() => setShowCreateDialog(true)}>
+            <Plus className="w-4 h-4 mr-2" />
+            Create feed
+          </Button>
+        </div>
+      )}
 
       <CreateTopicDialog
         open={showCreateDialog}
@@ -252,11 +260,10 @@ export const TopicManager = () => {
       ) : topics.length === 0 ? (
         <PageState
           title="No feeds yet"
-          description="Create your first feed to start curating stories into your own publication."
           action={
             <Button onClick={() => setShowCreateDialog(true)}>
               <Plus className="w-4 h-4 mr-2" />
-              Create your first feed
+              Create feed
             </Button>
           }
         />

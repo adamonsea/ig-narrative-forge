@@ -46,7 +46,7 @@ export function WorkspaceDrawer({
         className={cn("flex w-full flex-col gap-0 overflow-hidden p-0", WIDTH[size])}
       >
         <SheetHeader className="space-y-1 p-6 pb-4 pr-12 text-left">
-          <SheetTitle className="text-lg font-semibold leading-snug">{title}</SheetTitle>
+          <SheetTitle className="text-2xl font-semibold leading-snug">{title}</SheetTitle>
           {description ? (
             <SheetDescription className="text-sm text-muted-foreground">{description}</SheetDescription>
           ) : (

@@ -13,6 +13,7 @@ import { DeskBadge, MetaLine } from "./DeskCard";
 import { PIN_LENGTHS, pinTimeLeft } from "@/lib/storyPin";
 import { StoryPictureEditor } from "@/components/picture-edit/StoryPictureEditor";
 import { InlineError, SaveIndicator } from "@/components/ui/editorial";
+import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 
 export interface StoryLink {
   start: number;
@@ -99,8 +100,8 @@ interface StoryDrawerProps {
   publishing: boolean;
   onGenerateIllustration: (model: ImageModel, style?: string) => void;
   onAnimate: () => void;
-  onDeleteAnimation: () => void;
-  onDeleteIllustration: () => void;
+  onDeleteAnimation: () => void | Promise<void>;
+  onDeleteIllustration: () => void | Promise<void>;
   onReel: () => void;
   onPublishNow: () => void;
   onUnpublish: () => void;
@@ -123,8 +124,16 @@ export function StoryDrawer({
 }: StoryDrawerProps) {
   const [pinning, setPinning] = useState(false);
   const [editingPicture, setEditingPicture] = useState(false);
+  const [pictureAction, setPictureAction] = useState<"animation" | "picture" | null>(null);
+  const [pictureDeleting, setPictureDeleting] = useState<"animation" | "picture" | null>(null);
+  const [pictureError, setPictureError] = useState<"animation" | "picture" | null>(null);
   const storyId = story?.id;
-  React.useEffect(() => { setEditingPicture(false); }, [storyId]);
+  React.useEffect(() => {
+    setEditingPicture(false);
+    setPictureAction(null);
+    setPictureDeleting(null);
+    setPictureError(null);
+  }, [storyId]);
   const pin = async (hours: number) => {
     if (!onPin) return;
     setPinning(true);
@@ -168,6 +177,19 @@ export function StoryDrawer({
     }
   };
 
+  const deletePicture = async (kind: "animation" | "picture") => {
+    setPictureDeleting(kind);
+    setPictureError(null);
+    try {
+      await (kind === "animation" ? onDeleteAnimation() : onDeleteIllustration());
+    } catch (error) {
+      console.error(`Error deleting ${kind}`, error);
+      setPictureError(kind);
+    } finally {
+      setPictureDeleting(null);
+    }
+  };
+
   const isScheduled = Boolean(story?.scheduled_publish_at && isFuture(new Date(story.scheduled_publish_at)));
   const isLive = story?.status === "published" && !isScheduled;
   const isReady = story?.status === "ready" && !isScheduled;
@@ -195,7 +217,7 @@ export function StoryDrawer({
                 {isDraft && <DeskBadge>Draft</DeskBadge>}
                 {story.is_parliamentary && <DeskBadge>Parliament</DeskBadge>}
               </div>
-              <SheetTitle className="text-lg leading-snug">{title}</SheetTitle>
+              <SheetTitle className="text-2xl font-semibold leading-snug">{title}</SheetTitle>
               <SheetDescription asChild>
                 <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                   <MetaLine parts={[
@@ -219,7 +241,7 @@ export function StoryDrawer({
               ) : (
               <div className="flex flex-wrap items-center gap-2">
                 {topicId && (
-                  <Button variant="outline" size="sm" onClick={() => setEditingPicture(true)}>
+                  <Button variant="outline" size="sm" onClick={() => setEditingPicture(true)} disabled={pictureDeleting !== null}>
                     {story.cover_illustration_url ? <Crop className="mr-2 h-4 w-4" aria-hidden="true" /> : <ImagePlus className="mr-2 h-4 w-4" aria-hidden="true" />}
                     {story.cover_illustration_url ? "Edit picture" : "Add photo"}
                   </Button>
@@ -230,24 +252,44 @@ export function StoryDrawer({
                   hasExistingImage={!!story.cover_illustration_url}
                   illustrationStyle={illustrationStyle as any}
                   size="sm"
+                  disabled={pictureDeleting !== null}
                 />
                 {story.cover_illustration_url && !story.animated_illustration_url && (
-                  <Button variant="outline" size="sm" onClick={onAnimate} disabled={animating}>
+                  <Button variant="outline" size="sm" onClick={onAnimate} disabled={animating || pictureDeleting !== null}>
                     {animating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Film className="mr-2 h-4 w-4" />}
                     Animate
                   </Button>
                 )}
-                {story.animated_illustration_url && (
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={onDeleteAnimation}>
-                    <Film className="mr-2 h-4 w-4" />Delete animation
-                  </Button>
-                )}
-                {story.cover_illustration_url && (
-                  <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={onDeleteIllustration}>
-                    <ImageIcon className="mr-2 h-4 w-4" />Delete picture
-                  </Button>
+                {(story.cover_illustration_url || story.animated_illustration_url) && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" aria-label="Picture actions" title="Picture actions" disabled={pictureDeleting !== null}>
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start">
+                      {story.animated_illustration_url && (
+                        <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setPictureAction("animation")}>
+                          <Film className="mr-2 h-4 w-4" />Delete animation
+                        </DropdownMenuItem>
+                      )}
+                      {story.cover_illustration_url && (
+                        <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => setPictureAction("picture")}>
+                          <ImageIcon className="mr-2 h-4 w-4" />Delete picture
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
               </div>
+              )}
+              {pictureDeleting && <p role="status" className="text-sm text-muted-foreground">Deleting…</p>}
+              {pictureError && (
+                <InlineError
+                  message={`Couldn't delete this ${pictureError}.`}
+                  actionLabel="Try again"
+                  onAction={() => void deletePicture(pictureError)}
+                />
               )}
             </Section>
 
@@ -373,6 +415,15 @@ export function StoryDrawer({
             </div>
           </>
         )}
+        <ConfirmationDialog
+          isOpen={pictureAction !== null}
+          onClose={() => setPictureAction(null)}
+          onConfirm={() => { if (pictureAction) void deletePicture(pictureAction); }}
+          title={pictureAction === "animation" ? "Delete this animation?" : "Delete this picture?"}
+          description={pictureAction === "animation" ? "The still picture stays. You can make a new animation later." : "You can make a new picture later."}
+          confirmText="Delete"
+          variant="destructive"
+        />
         {linkEditorSlide && (
           <LinkEditor
             content={linkEditorSlide.content}

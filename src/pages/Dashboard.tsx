@@ -57,11 +57,11 @@ const Dashboard = () => {
             </h1>
           </div>
 
-          <div className="mb-8">
+          <TopicManager />
+
+          <div className="mt-8">
             <PlanStatus />
           </div>
-
-          <TopicManager />
       </div>
       </div>
     </AppLayout>

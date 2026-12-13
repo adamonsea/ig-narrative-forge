@@ -125,7 +125,7 @@ export const ImageModelSelector: React.FC<ImageModelSelectorProps> = ({
   variant = 'outline',
   illustrationStyle = ILLUSTRATION_STYLES.EDITORIAL_ILLUSTRATIVE
 }) => {
-  const buttonText = hasExistingImage ? 'Regenerate Cover' : 'Generate Cover';
+  const buttonText = hasExistingImage ? 'New illustration' : 'Add illustration';
   const [chosenStyle, setChosenStyle] = React.useState<IllustrationStyle>(illustrationStyle);
   React.useEffect(() => setChosenStyle(illustrationStyle), [illustrationStyle]);
 
@@ -142,7 +142,7 @@ export const ImageModelSelector: React.FC<ImageModelSelectorProps> = ({
     return (
       <Badge variant="secondary" className="h-9 px-3 bg-muted text-foreground flex items-center gap-1">
         <Loader2 className="w-3 h-3 animate-spin" />
-        Generating...
+        Making illustration…
       </Badge>
     );
   }
@@ -161,7 +161,7 @@ export const ImageModelSelector: React.FC<ImageModelSelectorProps> = ({
               >
                 <ImageIcon className="w-3 h-3" />
                 <span className="hidden sm:inline">{buttonText}</span>
-                <span className="sm:hidden">Cover</span>
+                <span className="sm:hidden">Illustration</span>
                 <ChevronDown className="w-3 h-3" />
               </Button>
             </DropdownMenuTrigger>

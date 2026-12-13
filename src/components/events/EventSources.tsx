@@ -319,7 +319,7 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
               <div className="flex items-center gap-3">
                 <SourceIcon domain={host(source.url)} kind="events" size="lg" />
                 <div className="min-w-0">
-                  <SheetTitle className="truncate text-lg leading-snug">{source.name}</SheetTitle>
+                  <SheetTitle className="truncate text-2xl font-semibold leading-snug">{source.name}</SheetTitle>
                   <SheetDescription asChild>
                     <p className="truncate text-sm text-muted-foreground">
                       {eventSourceKindLabel(source.kind)} ·{" "}

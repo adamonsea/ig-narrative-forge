@@ -88,7 +88,7 @@ export function WaitingStoryDrawer({
                 <img src={article.image_url} alt="" referrerPolicy="no-referrer" className="aspect-video w-full rounded-lg border border-border bg-muted object-cover"
                   onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
               )}
-              <SheetTitle className="text-lg leading-snug">
+              <SheetTitle className="text-2xl font-semibold leading-snug">
                 <span dangerouslySetInnerHTML={{ __html: highlightContentWithContext(article.title, terms) }} />
               </SheetTitle>
               <SheetDescription asChild>

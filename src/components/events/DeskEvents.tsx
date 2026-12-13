@@ -358,7 +358,7 @@ function EventDetailSheet({ item, today, actions, onClose, topicId }: { item: De
                   <p className="text-muted-foreground">{countdown(item.start_date, today)}</p>
                 </div>
               </div>
-              <SheetTitle className="text-lg leading-snug">{item.title}</SheetTitle>
+              <SheetTitle className="text-2xl font-semibold leading-snug">{item.title}</SheetTitle>
               <SheetDescription asChild>
                 <div>
                   {item.state === "live" && (

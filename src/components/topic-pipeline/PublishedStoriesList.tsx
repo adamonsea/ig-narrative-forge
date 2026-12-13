@@ -300,12 +300,11 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
       const { data, error } = await supabase.functions.invoke('delete-story-illustration', { body: { storyId } });
       if (error) throw error;
       if (data?.success) {
-        toast({ title: 'Illustrations Deleted' });
         setTimeout(() => onRefresh(), 500);
       } else throw new Error(data?.error || 'Failed');
     } catch (error) {
       console.error('Error deleting illustration:', error);
-      toast({ title: 'Error', description: error instanceof Error ? error.message : 'Failed', variant: 'destructive' });
+      throw error;
     }
   };
 
@@ -314,12 +313,11 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
       const { data, error } = await supabase.functions.invoke('delete-story-animation', { body: { storyId } });
       if (error) throw error;
       if (data?.success) {
-        toast({ title: 'Animation Deleted' });
         setTimeout(() => onRefresh(), 500);
       } else throw new Error(data?.error || 'Failed');
     } catch (error) {
       console.error('Error deleting animation:', error);
-      toast({ title: 'Error', description: error instanceof Error ? error.message : 'Failed', variant: 'destructive' });
+      throw error;
     }
   };
 
@@ -581,8 +579,8 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
         publishing={openStory ? publishingNow.has(openStory.id) : false}
         onGenerateIllustration={(model, style) => openStory && handleGenerateIllustration(openStory, model, style)}
         onAnimate={() => openStory && setAnimationModalStory(openStory)}
-        onDeleteAnimation={() => openStory && handleDeleteAnimation(openStory.id)}
-        onDeleteIllustration={() => openStory && handleDeleteIllustration(openStory.id)}
+        onDeleteAnimation={() => openStory ? handleDeleteAnimation(openStory.id) : Promise.resolve()}
+        onDeleteIllustration={() => openStory ? handleDeleteIllustration(openStory.id) : Promise.resolve()}
         onReel={() => openStory && setReelStory(openStory)}
         onPublishNow={() => openStory && handlePublishNow(openStory.id, openStory.title || openStory.headline || 'Untitled')}
         onUnpublish={() => { if (openStory) { onReturnToReview(openStory.id); setOpenStoryId(null); } }}
