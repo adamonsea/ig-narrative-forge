@@ -2598,6 +2598,43 @@ export type Database = {
         }
         Relationships: []
       }
+      gather_benchmark_jobs: {
+        Row: {
+          attempts: number
+          available_at: string
+          batch_id: string
+          claimed_by: string | null
+          created_at: string
+          id: string
+          lease_until: string | null
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          available_at?: string
+          batch_id: string
+          claimed_by?: string | null
+          created_at?: string
+          id?: string
+          lease_until?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          attempts?: number
+          available_at?: string
+          batch_id?: string
+          claimed_by?: string | null
+          created_at?: string
+          id?: string
+          lease_until?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       illustration_batch_jobs: {
         Row: {
           attempts: number
@@ -8050,6 +8087,26 @@ export type Database = {
       claim_feed_idea: {
         Args: { p_per_visitor: number; p_total: number; p_visitor: string }
         Returns: string
+      }
+      claim_gather_benchmark: {
+        Args: { p_batch: string; p_dispatcher: string; p_limit?: number }
+        Returns: {
+          attempts: number
+          available_at: string
+          batch_id: string
+          claimed_by: string | null
+          created_at: string
+          id: string
+          lease_until: string | null
+          status: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "gather_benchmark_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       claim_source_heal: {
         Args: { p_source_id: string; p_topic_id: string; p_url: string }

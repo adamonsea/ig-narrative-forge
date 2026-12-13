@@ -4,7 +4,8 @@
 - [x] Step 2 time limit: both sweeps start most overdue first, 3 feeds at a time, start nothing after 30s; the rest stay due.
 - [x] Read 18:20 automation logs and live job row: completed in 0.140s, no feeds due, no reported errors. Idle path only; busy-run pacing remains unverified. No automated-scheduler logs available.
 - [x] Link safety in older scrapers deployed to 16 services; private-address refusal checked live. Saved coverage tests and redirect-safety tests passed in the preceding step.
-- [ ] Gather queue: construction held. Historical sample remains 16 runs, without CPU measurements. Corrected overlap concurrency and net-backlog maths in docs/gather-queue-throughput.md. All three proofs remain open; isolated live benchmark environment/fixtures needed, never repeated customer gathers.
+- [x] Isolated fixture proofs: 120/120 deployed-worker requests, synchronised 30/30 burst, ten concurrent claim rounds (600 unique jobs, zero duplicates), lease recovery/exclusions and anonymous refusal. No customer feeds or reader data touched. Fixture probe removed after testing.
+- [ ] Gather queue: construction held. Claim safety proved; real downloading/provider/persistence throughput, CPU, 110s worker bound and sustained 50/min remain unproven. Fixture rates are not production rates; controlled public end-to-end fixture hosting/provider evidence is needed. See docs/gather-queue-throughput.md.
 - [ ] Firecrawl headroom, AI bursts, policy sweep, caching/cost view, load rehearsal.
 
 ## Gather repair (13 Dec)

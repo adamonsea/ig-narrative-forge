@@ -1,0 +1,47 @@
+diff --git a/supabase/functions/universal-scraper/index.ts b/supabase/functions/universal-scraper/index.ts
+index 4d14465c..b9411cd5 100644
+--- a/supabase/functions/universal-scraper/index.ts
++++ b/supabase/functions/universal-scraper/index.ts
+@@ -9,6 +9,7 @@ import { DatabaseOperations } from '../_shared/database-operations.ts';
+ import { MultiTenantDatabaseOperations } from '../_shared/multi-tenant-database-operations.ts';
+ import { EnhancedRetryStrategies } from '../_shared/enhanced-retry-strategies.ts';
+ import { canGatherSource } from '../_shared/liveFeeds.ts';
++import { UniversalContentExtractor } from '../_shared/universal-content-extractor.ts';
+ 
+ const corsHeaders = {
+   'Access-Control-Allow-Origin': '*',
+@@ -24,6 +25,34 @@ serve(async (req) => {
+   // Reuse the exact topic ingestion path in this existing, separate worker pool.
+   // Legacy single-source requests below retain their original behaviour.
+   const payload = await req.clone().json().catch(() => null);
++  // Temporary service-only fixture probe: no source lookup, provider call or persistence.
++  if (payload?.benchmarkFixture === true) {
++    const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
++    if (!key || req.headers.get('Authorization') !== `Bearer ${key}`) {
++      return new Response('{}', { status: 401, headers: corsHeaders });
++    }
++    if (!['rss', 'html', 'retry'].includes(payload.kind) || !Number.isInteger(payload.seed)) {
++      return new Response('{}', { status: 400, headers: corsHeaders });
++    }
++    const start = performance.now();
++    const title = `Community library plans reviewed ${payload.seed}`;
++    const body = 'Residents discussed plans for the community library during a public meeting on Sunday. The council will review the proposals before deciding how the building should be used. Local volunteers explained their experience and asked for a public consultation. '.repeat(12);
++    const link = 'https://example.com/news/library';
++    // The retry case models waiting only, not a real provider request or provider capacity.
++    if (payload.kind === 'retry') await new Promise(resolve => setTimeout(resolve, 1000));
++    let count = 0;
++    if (payload.kind === 'rss') {
++      const xml = `<rss><channel>${Array.from({ length: 20 }, (_, i) => `<item><title>${title} ${i}</title><link>${link}-${i}</link><pubDate>${new Date().toUTCString()}</pubDate><description><![CDATA[${body}]]></description><content:encoded><![CDATA[${body}]]></content:encoded></item>`).join('')}</channel></rss>`;
++      // Test-only seam reuses the real RSS parser without running enrichment or storage.
++      const parser = new FastTrackScraper(null) as unknown as { parseFastRSSContent(text: string, url: string): Promise<{ articlesScraped: number }> };
++      count = (await parser.parseFastRSSContent(xml, link)).articlesScraped;
++    } else {
++      const html = `<html><head><title>${title}</title></head><body><main><article><h1>${title}</h1><p>${body}</p></article></main></body></html>`;
++      const result = new UniversalContentExtractor(link).extractContentFromHTML(html, link);
++      count = result.body && result.word_count >= 100 ? 1 : 0;
++    }
++    return new Response(JSON.stringify({ fixture_only: true, success: count > 0, count, kind: payload.kind, worker_wall_ms: performance.now() - start, provider_calls: 0, stored_articles: 0 }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
++  }
+   if (payload?.topicId && Array.isArray(payload.sourceIds)) {
+     if (payload.sourceIds.length !== 1) {
+       return new Response(JSON.stringify({ error: 'One source is required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });

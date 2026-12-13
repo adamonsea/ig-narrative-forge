@@ -3,7 +3,7 @@
 ## Verification gate, 13 Dec 2026
 - The 18:20 scheduled automation run completed in 0.140s with no due feeds. This verifies an idle run only, not busy-run pacing. No logs were available for `automated-scheduler`.
 - A fresh live query confirms only 16 timed `scrape_jobs` rows in the last 14 days. These are historical logs, not queue-worker measurements; they contain no CPU measurement.
-- No production queue, claim function or test queue has been created. None of the three capacity proofs below has passed. Customer sources must not be repeatedly gathered to obtain benchmark samples.
+- No production queue has been created. An isolated service-role-only test table and candidate claim RPC were used for fixture proofs on 13 December; they contain no customer links. Claim safety passed; full source and provider capacity remain unproven. Customer sources must not be repeatedly gathered to obtain benchmark samples.
 
 ## Demand at 1,000 feeds
 - Today: 18 feeds, 77 active sources (≈4.3 per feed); 12 of 18 feeds gather every 12 hours.
@@ -28,3 +28,15 @@
 2. A 30-at-once spike of real single-source workers: no CPU or gateway failures, no rise in publisher blocks.
 3. Claim safety: two dispatchers at once never take the same job, using a disposable test table and the exact proposed atomic claim SQL. A simulation without concurrent database transactions does not pass this gate.
 Pass = all three hold and measured successful completion capacity exceeds arrival plus retry demand with bounded provider concurrency. A 30-at-once spike alone does not prove an hour at 50/minute. If capacity falls short, lower the declared capacity or change the design and repeat the proofs; do not build on the original figures.
+
+## Isolated fixture results, 18:30 UTC, 13 December
+
+Measured results are saved in `gather-capacity-fixtures-2026-12-13.json`; the reproducible harness and temporary existing-worker patch are in `scripts/benchmarks/`. No new edge function or production queue was added.
+
+1. **Larger worker sample: partial, not an end-to-end pass.** 120/120 deployed-worker fixture requests succeeded in 6.381s (40 RSS, 40 HTML, 40 one-second simulated waits). Worker median 11.584ms, p90 1,002.048ms, max 1,011.728ms. RSS fixtures exercise the existing parser with 20 embedded full-text items; HTML fixtures exercise the existing extractor. No source fetch, enrichment, storage or Firecrawl call occurs. All requests returned normally; a CPU-log search returned no matches, but no CPU utilisation measurement exists. These fixtures do not prove a 110s complete-source deadline.
+2. **30-at-once burst: fixture mechanics pass, publisher proof remains open.** A thread barrier released 30 requests together; 30/30 succeeded in 1.403s with no HTTP failures. This proves only the fixture workload on the deployed worker, not real publisher block rates, overlapping slow gathers, or a sustained hour at 50/minute.
+3. **Atomic claim safety: passed against the live database.** Ten rounds of two concurrent dispatchers each claimed 30 jobs from a 60-job disposable batch: 600 unique claims, zero duplicates, zero immediate reclaims of active jobs. Additional checks claimed pending and expired-lease rows while excluding future work and active leases, with attempts incremented correctly. Anonymous table/RPC access returned 401. Every batch was removed by its exact batch ID; the benchmark table was empty afterwards.
+
+**Decision:** retain the corrected demand and backlog maths above, but declare no measured production completion rate. Fixture rates (~1,128/min in the sample) are deliberately excluded from planning. Source-download latency, provider allowance/concurrency, persistence, CPU and sustained success/retry demand still need end-to-end evidence on controlled, publicly reachable fixtures. There is no basis yet to promise 1,000 feeds will gather smoothly.
+
+Safety checks during the probe: 30 link-safety/pacing tests, 15 feed checks and 24 tenant checks passed. The temporary fixture branch is removed after measurement; only its patch is retained for reproduction. No reader figures or customer source settings were changed.

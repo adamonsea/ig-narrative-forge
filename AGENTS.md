@@ -54,3 +54,5 @@
 - Drip release times come only from `planDripReleases` in `supabase/functions/_shared/dripSchedule.ts` (slots at start hour + k×interval UTC, ≤ per-release each, compared as epoch ms, rebuilt per feed from all its ready stories every run so races and setting changes self-repair); `publish-ready-stories` releases at most one release's worth per feed per run via `pickDueReleases`; tested in `src/lib/dripSchedule.test.ts`, so the owner's Autopilot pace is what actually goes out.
 - Theme cards: rank and look rules live in `src/lib/eventThemes.ts` and `eventGroupLook.ts`; nothing hardcoded.
 
+
+- Scaling proof harnesses live in `scripts/benchmarks/`, use service-only disposable fixtures, and never equate parser-fixture speed with end-to-end gather capacity; this keeps customer data and capacity claims honest.
