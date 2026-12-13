@@ -21,6 +21,8 @@ export interface SourceShelvesProps {
   loading: boolean;
   eventsReloadKey: number;
   gatheringId: string | null;
+  gatherFeedback?: { sourceId?: string; ok: boolean; message: string } | null;
+  onRefresh?: () => void;
   testingId: string | null;
   onGather: (s: NewsSourceView) => Promise<void> | void;
   onArchive: (s: NewsSourceView) => Promise<void> | void;
@@ -196,6 +198,8 @@ export function SourceShelves(p: SourceShelvesProps) {
         source={newsOpen?.source ?? null} verdict={newsOpen?.verdict ?? null} dots={newsOpen?.dots ?? []} gap={newsOpen?.gap ?? null}
         lastArrivalAt={newsOpen?.lastArrivalAt ?? null}
         gathering={Boolean(newsOpen && p.gatheringId === newsOpen.source.id)} testing={Boolean(newsOpen && p.testingId === newsOpen.source.id)}
+        gatherFeedback={newsOpen && p.gatherFeedback?.sourceId === newsOpen.source.id ? p.gatherFeedback : null}
+        onRefresh={p.onRefresh}
         onClose={() => setOpenNews(null)}
         onGather={() => newsOpen && p.onGather(newsOpen.source)}
         onBackfill={(days) => { if (newsOpen) { p.onBackfill(newsOpen.source, days); setOpenNews(null); } }}

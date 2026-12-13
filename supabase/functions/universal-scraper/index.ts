@@ -1,3 +1,4 @@
+import { handleTopicGather } from '../_shared/topicGather.ts';
 import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
@@ -18,6 +19,16 @@ serve(async (req) => {
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
+  }
+
+  // Reuse the exact topic ingestion path in this existing, separate worker pool.
+  // Legacy single-source requests below retain their original behaviour.
+  const payload = await req.clone().json().catch(() => null);
+  if (payload?.topicId && Array.isArray(payload.sourceIds)) {
+    if (payload.sourceIds.length !== 1) {
+      return new Response(JSON.stringify({ error: 'One source is required' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    return handleTopicGather(req);
   }
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');

@@ -71,7 +71,7 @@ export class StandardizedScraperResponse {
     }
     
     this.response.summary.totalArticlesFound += result.articlesFound;
-    this.response.summary.totalArticlesStored += (result.articlesStored || result.articlesScraped);  // Use stored if available
+    this.response.summary.totalArticlesStored += (result.articlesStored ?? result.articlesScraped);  // Preserve confirmed zero stored
     this.response.summary.totalArticlesSkipped += (result.articlesSkipped || 0);
   }
 

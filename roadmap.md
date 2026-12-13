@@ -1,3 +1,11 @@
+## Gather repair (13 Dec)
+- [x] News Gather, Gather all and older-story errors use plain inline feedback; refresh never repeats ingestion; nested failures cannot claim success; stored zero stays zero.
+- [x] Shared topic ingestion handler keeps the coordinator in a different existing worker pool from one-source processing; tenant, archive, source, age and publishing rules retained. Two fresh sources completed and reported seven stored articles.
+- [x] Removed the premature 30-second normal-run failure; dry probes retain their short deadline. Argus now confirms completion after its articles are stored. Gather all now runs immediately, not only when its scheduled run is due.
+- [x] Final deployed Gather all returned normally: nine sources confirmed completion, 18 stored articles, Hailsham news explicitly unconfirmed at the coordinator deadline. No gateway or CPU crash; no source settings changed. The all-sources-success assertion did not pass because Hailsham remained incomplete.
+- [x] Twenty-five focused tests and 15/15 phone-width feed checks passed; tenant checks 24/24. Signed-in Sources visual check unavailable on this user-managed backend. Backend changes deployed; website not published.
+- [ ] Hailsham news remains unconfirmed, not automatically retried. Changes to its long alternate-route retry chain need a separate go-ahead because they affect shared source-ingestion behaviour; this is not a successful all-source run.
+
 ## Quiet workspace stewardship (13 Dec)
 - Estimate 15–25 credits for all four phases; actual: see meter.
 - [x] Phase 1: feed-card links and controls separated; 44px targets and labels across Desk/drawer controls; routine saves now use quiet inline feedback.

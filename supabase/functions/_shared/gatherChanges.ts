@@ -3,5 +3,6 @@
 export const GATHER_CODE_CHANGES: string[] = [
   '2026-12-06T11:30:00Z', // quiet-RSS shortcut
   '2026-12-07T15:00:00Z', // stale RSS falls through to the page again
+  '2026-12-13T16:27:00Z', // multi-source runs use separate edge CPU allowances
 ];
 export const gatherChangeTimes = (): number[] => GATHER_CODE_CHANGES.map((d) => Date.parse(d)).filter(Number.isFinite);

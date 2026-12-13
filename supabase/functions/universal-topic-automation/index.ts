@@ -204,9 +204,10 @@ serve(async (req) => {
         const result: any = {
           topicId: topic.id,
           topicName: topic.name,
-          success: true,
-          articlesScraped: scrapeResult?.totalArticles || 0,
-          sourcesProcessed: scrapeResult?.sourcesProcessed || 0,
+          success: scrapeResult?.success === true && (scrapeResult?.summary?.failedSources ?? 0) === 0,
+          articlesScraped: scrapeResult?.summary?.totalArticlesStored ?? scrapeResult?.totalArticles ?? 0,
+          sourcesProcessed: scrapeResult?.summary?.totalSources ?? scrapeResult?.sourcesProcessed ?? 0,
+          sourceResults: scrapeResult?.sourceResults ?? [],
           executedAt: now.toISOString()
         };
 

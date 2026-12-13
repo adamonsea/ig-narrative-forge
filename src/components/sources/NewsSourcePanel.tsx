@@ -15,6 +15,7 @@ import { isLookout } from "@/lib/lookout";
 import { FEATURES } from "@/lib/featureFlags";
 import { Figure, BackfillFold, HealthLine, InfoTip, PanelSection } from "./SourcePanelParts";
 import { SourceCannotRead } from './SourceCannotRead';
+import { InlineError } from '@/components/ui/editorial';
 
 export interface NewsSourceView {
   id: string;
@@ -42,11 +43,13 @@ export interface NewsSourceSettings { feed_url: string; trust: boolean; trustDay
 
 /** Everything about one news source, in the same right-hand panel the Desk uses for stories. */
 export function NewsSourcePanel({
-  topicId, source, verdict, dots, gap, lastArrivalAt, gathering, testing, onClose, onGather, onBackfill, onArchive, onRestore, onRemove, onSave, onTest,
+  topicId, source, verdict, dots, gap, lastArrivalAt, gathering, testing, onClose, onGather, onBackfill, onArchive, onRestore, onRemove, onSave, onTest, gatherFeedback, onRefresh,
 }: {
   topicId?: string | undefined; source: NewsSourceView | null; verdict: HealthVerdict | null; dots: number[]; gap: number | null; lastArrivalAt: string | null;
   gathering: boolean; testing: boolean; onClose: () => void; onGather: () => void; onBackfill: (days: number) => Promise<void> | void;
   onArchive: () => void; onRestore: () => void; onRemove: () => void; onSave: (s: NewsSourceSettings) => Promise<void> | void; onTest: () => void;
+  gatherFeedback?: { ok: boolean; message: string } | null;
+  onRefresh?: (() => void) | undefined;
 }) {
   const [url, setUrl] = useState("");
   const [trust, setTrust] = useState(false);
@@ -113,6 +116,9 @@ export function NewsSourcePanel({
                   </Button>
                 )}
               </div>
+              {gatherFeedback && !gathering && (gatherFeedback.ok ? (
+                <p role="status" className="text-sm text-muted-foreground">{gatherFeedback.message}</p>
+              ) : <InlineError message={gatherFeedback.message} {...(onRefresh ? { actionLabel: 'Refresh', onAction: onRefresh } : {})} />)}
             </SheetHeader>
 
             {!archived && topicId && ['unreadable', 'failed', 'partial'].includes(source.heal_state ?? '') && (

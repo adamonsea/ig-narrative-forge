@@ -18,7 +18,8 @@ import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
-import { InfoHint } from '@/components/ui/editorial';
+import { InfoHint, InlineError } from '@/components/ui/editorial';
+import { gatherFailure, gatherResult } from '@/lib/gatherFeedback';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { 
@@ -148,6 +149,7 @@ export const UnifiedSourceManager = ({
   const [validationResult, setValidationResult] = useState<ValidationResult | null>(null);
   const [gatheringSource, setGatheringSource] = useState<string | null>(null);
   const [gatheringAll, setGatheringAll] = useState(false);
+  const [gatherFeedback, setGatherFeedback] = useState<{ message: string; ok: boolean; sourceId?: string } | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [testingSource, setTestingSource] = useState<string | null>(null);
   const [lastGatherAllAt, setLastGatherAllAt] = useState<number | null>(null);
@@ -482,11 +484,7 @@ export const UnifiedSourceManager = ({
       }
     } catch (error: any) {
       console.error('Error loading sources:', error);
-      toast({
-        title: 'Something went wrong',
-        description: 'Failed to load sources',
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, message: "Sources couldn't refresh. Try Refresh again." });
     } finally {
       setLoading(false);
     }
@@ -1001,21 +999,14 @@ export const UnifiedSourceManager = ({
 
   const handleScrapeSource = async (source: ContentSource, options?: { forceRescrape?: boolean | undefined }) => {
     if (!source.feed_url) {
-      toast({
-        title: 'Something went wrong',
-        description: 'No URL configured for this source',
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, message: 'Add a link to this source before gathering.' });
       return;
     }
 
     try {
       setGatheringSource(source.id);
       
-      toast({
-        title: options?.forceRescrape ? 'Gathering now' : 'Content Gathering Started',
-        description: `Now gathering articles from ${source.source_name}...`,
-      });
+      setGatherFeedback(null);
 
       let scraperFunction = 'universal-scraper';
       let requestBody: any = {
@@ -1047,75 +1038,16 @@ export const UnifiedSourceManager = ({
 
       if (error) throw error;
 
-      // Handle cooldown skips (not a failure!)
-      if (data?.status === 'skipped_cooldown') {
-        toast({
-          title: 'Checked recently',
-          description: data.message || `${source.source_name} was recently scraped. Use force rescrape to bypass cooldown.`,
-          variant: 'default'
-        });
-        loadSources();
-        onSourcesChange();
-        return;
-      }
-
-      if (data?.success) {
-        const totalFound = data.articlesFound || 0;
-        const stored = data.articlesStored || 0;
-        const duplicates = data.duplicatesSkipped || 0;
-        const filtered = data.filteredForRelevance || 0;
-        
-        let description = `Found ${totalFound} articles using ${data.method}`;
-        
-        if (stored > 0) {
-          description += `, stored ${stored} new articles`;
-        } else {
-          description += `, stored 0 articles`;
-        }
-        
-        if (duplicates > 0) {
-          description += `, skipped ${duplicates} duplicates`;
-        }
-        
-        if (filtered > 0) {
-          description += `, filtered ${filtered} for low relevance`;
-        }
-        
-        // Enhanced toast messaging with specific queue information
-        if (stored > 0) {
-          toast({
-            title: 'Gathered',
-            description: `Discovered ${totalFound} articles • ${stored} sent to the Story pool${duplicates > 0 ? ` • ${duplicates} duplicates skipped` : ''}`,
-            variant: 'default'
-          });
-        } else if (totalFound > 0) {
-          toast({
-            title: 'Nothing relevant',
-            description: `Found ${totalFound}, none relevant`,
-            variant: 'default'
-          });
-        } else {
-          toast({
-            title: 'Nothing new',
-            description: `Nothing new from ${source.source_name}`,
-            variant: 'default'
-          });
-        }
-      } else {
-        throw new Error(data?.error || 'Content gathering failed');
-      }
+      const result = gatherResult(data);
+      setGatherFeedback({ ...result, sourceId: source.id, message: `${source.source_name}: ${result.message}` });
 
       loadSources();
       onSourcesChange();
     } catch (error: any) {
       console.error('Content gathering error:', error);
-      toast({
-        title: "Couldn't gather",
-        description: error.message?.includes('Failed to fetch') 
-          ? `Couldn't reach ${source.source_name}. Try again later.`
-          : error.message || "Couldn't reach this source. Check the link.",
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, sourceId: source.id, message: `${source.source_name}: ${gatherFailure(error)}` });
+      loadSources();
+      onSourcesChange();
     } finally {
       setGatheringSource(null);
     }
@@ -1134,26 +1066,19 @@ export const UnifiedSourceManager = ({
     const activeSources = sources.filter(s => s.is_active && s.feed_url);
     
     if (activeSources.length === 0) {
-      toast({
-        title: 'No sources',
-        description: 'No active sources found to gather from',
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, message: 'Add an active source before gathering.' });
       return;
     }
 
     try {
       setGatheringAll(true);
       
-      toast({
-        title: 'Gathering',
-        description: `Fetching recent content from ${activeSources.length} sources...`,
-      });
+      setGatherFeedback(null);
 
       const { data, error } = await supabase.functions.invoke('universal-topic-automation', {
         body: {
           topicIds: [topicId],
-          force: false,
+          force: true,
           dryRun: false,
           maxAgeDays: 7
         }
@@ -1161,22 +1086,20 @@ export const UnifiedSourceManager = ({
 
       if (error) throw error;
 
-      setLastGatherAllAt(Date.now());
-      setNowTick(Date.now());
-      toast({
-        title: 'Gathered',
-        description: 'New stories go to the Story pool.',
-      });
+      const result = gatherResult(data);
+      setGatherFeedback(result);
+      if (result.ok) {
+        setLastGatherAllAt(Date.now());
+        setNowTick(Date.now());
+      }
 
       loadSources();
       onSourcesChange();
     } catch (error: any) {
       console.error('Gather all error:', error);
-      toast({
-        title: "Couldn't gather",
-        description: error.message || 'Failed to gather content',
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, message: gatherFailure(error) });
+      loadSources();
+      onSourcesChange();
     } finally {
       setGatheringAll(false);
     }
@@ -1189,10 +1112,7 @@ export const UnifiedSourceManager = ({
     try {
       setGatheringAll(true);
       
-      toast({
-        title: 'Gathering older stories',
-        description: `Gathering content from the last ${maxAgeDays} days...`,
-      });
+      setGatherFeedback(null);
 
       const { data, error } = await supabase.functions.invoke('universal-topic-automation', {
         body: {
@@ -1206,22 +1126,20 @@ export const UnifiedSourceManager = ({
 
       if (error) throw error;
 
-      toast({
-        title: 'Older stories gathered',
-        description: `Historical content has been gathered`,
-      });
+      const result = gatherResult(data);
+      setGatherFeedback(result);
 
       loadSources();
       onSourcesChange();
-      setShowBackfillModal(false);
-      setSourceToBackfill(null);
+      if (result.ok) {
+        setShowBackfillModal(false);
+        setSourceToBackfill(null);
+      }
     } catch (error: any) {
       console.error('Backfill error:', error);
-      toast({
-        title: "Couldn't gather older stories",
-        description: error.message || 'Failed to backfill content',
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, message: gatherFailure(error) });
+      loadSources();
+      onSourcesChange();
     } finally {
       setGatheringAll(false);
     }
@@ -1231,24 +1149,16 @@ export const UnifiedSourceManager = ({
     const activeSources = sources.filter(s => s.is_active && s.feed_url);
     
     if (activeSources.length === 0) {
-      toast({
-        title: 'No sources',
-        description: 'No active sources found to gather from',
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, message: 'Add an active source before gathering.' });
       return;
     }
 
     try {
       setGatheringAll(true);
-      let totalArticlesFound = 0;
       let totalArticlesScraped = 0;
       let failedSources = 0;
 
-      toast({
-        title: 'Gathering',
-        description: `Now gathering from ${activeSources.length} sources...`,
-      });
+      setGatherFeedback(null);
 
       for (const source of activeSources) {
         try {
@@ -1274,9 +1184,8 @@ export const UnifiedSourceManager = ({
 
           if (error) throw error;
 
-          if (data?.success) {
-            totalArticlesFound += data.articlesFound || 0;
-            totalArticlesScraped += data.articlesStored || 0;
+          if (gatherResult(data).ok) {
+            totalArticlesScraped += data.summary?.totalArticlesStored ?? data.articlesStored ?? 0;
           } else {
             failedSources++;
           }
@@ -1289,20 +1198,15 @@ export const UnifiedSourceManager = ({
         await new Promise(resolve => setTimeout(resolve, 1000));
       }
 
-      toast({
-        title: 'Gathered',
-        description: `Discovered ${totalArticlesFound} articles • ${totalArticlesScraped} sent to the Story pool${failedSources > 0 ? ` • ${failedSources} sources failed` : ''}`,
-      });
+      setGatherFeedback(gatherResult({ success: failedSources === 0, articlesStored: totalArticlesScraped }));
 
       loadSources();
       onSourcesChange();
     } catch (error: any) {
       console.error('Bulk content gathering error:', error);
-      toast({
-        title: "Couldn't gather",
-        description: error.message || 'Failed to complete bulk content gathering',
-        variant: 'destructive',
-      });
+      setGatherFeedback({ ok: false, message: gatherFailure(error) });
+      loadSources();
+      onSourcesChange();
     } finally {
       setGatheringAll(false);
     }
@@ -1542,6 +1446,14 @@ export const UnifiedSourceManager = ({
         </div>
       </div>
 
+      {gatherFeedback && !gatheringAll && !gatheringSource && (
+        gatherFeedback.ok ? (
+          <p role="status" className="text-sm text-muted-foreground">{gatherFeedback.message}</p>
+        ) : (
+          <InlineError message={gatherFeedback.message} actionLabel="Refresh" onAction={() => { loadSources(); onSourcesChange(); }} />
+        )
+      )}
+
       {/* Contextual Backfill Prompt - for new topics with few articles */}
       {mode === 'topic' && topicId && articleCount < 10 && sources.length > 0 && (
         <div className="rounded-xl bg-muted p-4">
@@ -1567,6 +1479,9 @@ export const UnifiedSourceManager = ({
         }
       >
         <div className="space-y-2">
+          {gatherFeedback && !gatherFeedback.ok && !gatheringAll && (
+            <InlineError message={gatherFeedback.message} actionLabel="Refresh" onAction={() => { loadSources(); onSourcesChange(); }} />
+          )}
           <Label htmlFor="backfill-age" className="text-sm font-medium">How far back</Label>
           <Select value={backfillMaxAgeDays.toString()} onValueChange={(v) => setBackfillMaxAgeDays(Number(v))}>
             <SelectTrigger id="backfill-age"><SelectValue /></SelectTrigger>
@@ -1792,6 +1707,8 @@ export const UnifiedSourceManager = ({
           loading={loading}
           eventsReloadKey={eventSourcesReload}
           gatheringId={gatheringSource}
+          gatherFeedback={gatherFeedback}
+          onRefresh={() => { loadSources(); onSourcesChange(); }}
           testingId={testingSource}
           onGather={(s) => handleScrapeSource(s as ContentSource, { forceRescrape: true })}
           onArchive={(s) => handleArchiveSource(s as ContentSource)}
