@@ -4,7 +4,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, Archive, ExternalLink, TrendingDown, TrendingUp, AlertTriangle, MoreHorizontal, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { Link, useNavigate } from "@/lib/router-compat";
 import { CreateTopicDialog } from "@/components/CreateTopicDialog";
@@ -16,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { FeedSafetyDialog } from "@/components/topics/FeedSafetyDialog";
 import { FeedBackupsDialog } from "@/components/topics/FeedBackupsDialog";
-import { PageState } from "@/components/ui/editorial";
+import { InlineError, PageState } from "@/components/ui/editorial";
 import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { FeedStatsBody, FeedStatus, type FeedCardStats } from "@/components/dashboard/FeedStatsCard";
 import { readPendingBlueprint, clearPendingBlueprint, type PendingBlueprint } from "@/lib/feedBlueprint";
@@ -55,6 +54,8 @@ export const TopicManager = () => {
   const navigate = useNavigate();
   const [topics, setTopics] = useState<Topic[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [publishError, setPublishError] = useState<{ topicId: string; isPublic: boolean } | null>(null);
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [safetyTarget, setSafetyTarget] = useState<{ id: string; name: string } | null>(null);
   const [backupsTarget, setBackupsTarget] = useState<{ id: string; name: string } | null>(null);
@@ -62,14 +63,13 @@ export const TopicManager = () => {
   const [cardStats, setCardStats] = useState<Map<string, FeedCardStats>>(new Map());
   const [pendingBlueprint, setPendingBlueprint] = useState<PendingBlueprint | null>(null);
 
-  const { toast } = useToast();
   const { user } = useAuth();
 
   useEffect(() => {
     if (user) {
       loadTopics();
     }
-  }, [user]);
+  }, [user?.id]);
 
   // A feed blueprint chosen on the homepage opens the wizard pre-filled.
   useEffect(() => {
@@ -79,9 +79,11 @@ export const TopicManager = () => {
     setPendingBlueprint(pending);
     setShowCreateDialog(true);
     clearPendingBlueprint();
-  }, [user]);
+  }, [user?.id]);
 
   const loadTopics = async () => {
+    setLoading(true);
+    setLoadError(false);
     try {
       const topicsRes = await supabase
         .from('topics')
@@ -159,11 +161,7 @@ export const TopicManager = () => {
       });
     } catch (error) {
       console.error('Error loading topics:', error);
-      toast({
-        title: "Error",
-        description: "Failed to load feeds",
-        variant: "destructive"
-      });
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -175,6 +173,7 @@ export const TopicManager = () => {
   };
 
   const setPublishState = async (topicId: string, isPublic: boolean) => {
+    setPublishError(null);
     try {
       const { error } = await supabase
         .from('topics')
@@ -184,7 +183,7 @@ export const TopicManager = () => {
       setTopics(prev => prev.map(t => t.id === topicId ? { ...t, is_public: isPublic, is_active: isPublic } : t));
     } catch (error) {
       console.error('Error toggling publish:', error);
-      toast({ title: "Error", description: "Failed to update publish state", variant: "destructive" });
+      setPublishError({ topicId, isPublic });
     }
   };
 
@@ -248,7 +247,9 @@ export const TopicManager = () => {
         initialKeywords={pendingBlueprint?.blueprint.keywords}
       />
 
-      {topics.length === 0 ? (
+      {loadError ? (
+        <InlineError message="Couldn't load your feeds." actionLabel="Try again" onAction={() => void loadTopics()} />
+      ) : topics.length === 0 ? (
         <PageState
           title="No feeds yet"
           description="Create your first feed to start curating stories into your own publication."
@@ -342,6 +343,14 @@ export const TopicManager = () => {
                   </div>
 
                   <FeedStatsBody stats={cardStats.get(topic.id)} topicSlug={topic.slug} topicId={topic.id} feedName={topic.name} />
+                  {publishError?.topicId === topic.id && (
+                    <InlineError
+                      message="Couldn't change this feed's publish state."
+                      actionLabel="Try again"
+                      onAction={() => void setPublishState(topic.id, publishError.isPublic)}
+                      className="relative z-10"
+                    />
+                  )}
                 </CardContent>
               </Card>
             );

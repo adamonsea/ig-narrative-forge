@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
 import { Label } from '@/components/ui/label';
 import { Plus, X } from 'lucide-react';
+import { InlineError } from '@/components/ui/editorial';
 
 interface Link {
   start: number;
@@ -15,7 +16,7 @@ interface Link {
 interface LinkEditorProps {
   content: string;
   existingLinks: Link[];
-  onSaveLinks: (links: Link[]) => void;
+  onSaveLinks: (links: Link[]) => Promise<void>;
   open: boolean;
   onClose: () => void;
 }
@@ -33,6 +34,8 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
   const [textStart, setTextStart] = useState(0);
   const [textEnd, setTextEnd] = useState(0);
   const [links, setLinks] = useState<Link[]>(existingLinks);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const handleTextSelection = () => {
     const selection = window.getSelection();
@@ -78,9 +81,17 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
     setLinks(updatedLinks);
   };
 
-  const handleSave = () => {
-    onSaveLinks(links);
-    onClose();
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await onSaveLinks(links);
+      onClose();
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -91,7 +102,7 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button onClick={handleSave}>Save</Button>
+          <Button onClick={() => void handleSave()} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
         </>
       }
     >
@@ -122,6 +133,8 @@ export const LinkEditor: React.FC<LinkEditorProps> = ({
             Add
           </Button>
         </div>
+
+        {saveFailed && <InlineError message="Couldn't save these links." actionLabel="Try again" onAction={() => void handleSave()} />}
 
         {links.length > 0 && (
           <ul className="space-y-2">

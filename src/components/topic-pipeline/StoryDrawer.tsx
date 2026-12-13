@@ -6,14 +6,13 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 import { ImageModelSelector, type ImageModel } from "@/components/ImageModelSelector";
 import { LinkEditor } from "@/components/LinkEditor";
 import { ReelExportButton } from "@/components/reels/ReelExportButton";
 import { DeskBadge, MetaLine } from "./DeskCard";
 import { PIN_LENGTHS, pinTimeLeft } from "@/lib/storyPin";
 import { StoryPictureEditor } from "@/components/picture-edit/StoryPictureEditor";
-import { SaveIndicator } from "@/components/ui/editorial";
+import { InlineError, SaveIndicator } from "@/components/ui/editorial";
 
 export interface StoryLink {
   start: number;
@@ -122,7 +121,6 @@ export function StoryDrawer({
   onGenerateIllustration, onAnimate, onDeleteAnimation, onDeleteIllustration, onReel, onPublishNow, onUnpublish, onAssignTime, onArchive, onDelete, onRefresh,
   pinnedUntil = null, onPin,
 }: StoryDrawerProps) {
-  const { toast } = useToast();
   const [pinning, setPinning] = useState(false);
   const [editingPicture, setEditingPicture] = useState(false);
   const storyId = story?.id;
@@ -135,12 +133,14 @@ export function StoryDrawer({
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Set<string>>(new Set());
   const [savedSlides, setSavedSlides] = useState<Set<string>>(new Set());
+  const [saveErrors, setSaveErrors] = useState<Set<string>>(new Set());
   const [linkEditorSlide, setLinkEditorSlide] = useState<StorySlide | null>(null);
 
   const saveSlide = async (slideId: string) => {
     const content = edits[slideId];
     if (content === undefined) return;
     setSaving((prev) => new Set([...prev, slideId]));
+    setSaveErrors((prev) => { const next = new Set(prev); next.delete(slideId); return next; });
     try {
       const wordCount = content.trim().split(/\s+/).filter((w) => w.length > 0).length;
       const { error } = await supabase.from("slides").update({ content, word_count: wordCount, updated_at: new Date().toISOString() }).eq("id", slideId);
@@ -151,7 +151,7 @@ export function StoryDrawer({
       setTimeout(() => onRefresh(), 500);
     } catch (e) {
       console.error("Error saving slide", e);
-      toast({ title: "Save failed", description: "Could not save slide", variant: "destructive" });
+      setSaveErrors((prev) => new Set([...prev, slideId]));
     } finally {
       setSaving((prev) => { const n = new Set(prev); n.delete(slideId); return n; });
     }
@@ -164,7 +164,7 @@ export function StoryDrawer({
       setTimeout(() => onRefresh(), 500);
     } catch (error) {
       console.error("Error saving links:", error);
-      toast({ title: "Error", description: "Failed to save links", variant: "destructive" });
+      throw error;
     }
   };
 
@@ -253,10 +253,7 @@ export function StoryDrawer({
 
             <Section title="Words">
               {story.slides_load_failed && (
-                <div className="flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-                  <span>Slides are still loading.</span>
-                  <Button size="sm" variant="ghost" onClick={onRefresh}>Reload slides</Button>
-                </div>
+                <InlineError message="Slides couldn't load." actionLabel="Reload slides" onAction={onRefresh} />
               )}
               <div className="space-y-3">
                 {story.slides_pending && story.slides.length === 0 && Array.from({ length: Math.min(slideCount || 3, 6) }).map((_, i) => (
@@ -297,6 +294,9 @@ export function StoryDrawer({
                         </>
                       )}
                     </div>
+                    {saveErrors.has(slide.id) && (
+                      <InlineError message="Couldn't save this slide." actionLabel="Try again" onAction={() => void saveSlide(slide.id)} />
+                    )}
                   </div>
                 ))}
               </div>

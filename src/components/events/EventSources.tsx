@@ -16,7 +16,8 @@ import { eventSourceHealth, type HealthVerdict } from "@/lib/sourceHealth";
 import { SourceDots } from "@/components/sources/SourceDots";
 import { SourceIcon } from "@/components/sources/SourceCard";
 import { Figure, HealthLine, InfoTip, PanelSection } from "@/components/sources/SourcePanelParts";
-import { SaveIndicator } from "@/components/ui/editorial";
+import { InlineError, SaveIndicator } from "@/components/ui/editorial";
+import { sourceErrorMessage } from "@/lib/userFacingError";
 
 interface EventSource {
   id: string;
@@ -53,21 +54,23 @@ export async function callReader(body: Record<string, unknown>) {
   if (error) {
     let details: any = null;
     if (error instanceof FunctionsHttpError) details = await error.context.json().catch(() => null);
-    return { data: details, failed: true as const, message: details?.error || "Something went wrong reading that address." };
+    return { data: details, failed: true as const, message: sourceErrorMessage(details?.error ?? error) };
   }
   return { data, failed: false as const, message: null };
 }
 
 /**
  * Step two of Add source for a what's-on page or calendar feed: preview what's there, then add.
- * New events wait on the Desk (or go straight to Live once Auto-publish is on).
+ * New events wait on the Desk (or go straight to Live once Source Autopilot is on).
  */
 export function EventSourceAddPanel({ topicId, url, onSaved }: { topicId: string; url: string; onSaved: () => void }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [previewKey, setPreviewKey] = useState(0);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Read the page as soon as the step opens: the link is already there.
   useEffect(() => {
@@ -87,14 +90,20 @@ export function EventSourceAddPanel({ topicId, url, onSaved }: { topicId: string
       setName(res.data?.name ?? "");
     });
     return () => { cancelled = true; };
-  }, [topicId, url]);
+  }, [topicId, url, previewKey]);
+
+  const retryPreview = () => {
+    setPreview(null);
+    setPreviewKey((key) => key + 1);
+  };
 
   const save = async () => {
     setBusy("save");
+    setSaveError(null);
     const res = await callReader({ action: "save", topicId, url: withScheme(url), name: name.trim() || undefined, kind: preview?.kind });
     setBusy(null);
     if (res.failed) {
-      toast({ title: "Couldn't add this source", description: res.message, variant: "destructive" });
+      setSaveError(res.message);
       return;
     }
     toast({ title: `${eventSourceKindLabel(res.data?.kind)} added` });
@@ -120,14 +129,20 @@ export function EventSourceAddPanel({ topicId, url, onSaved }: { topicId: string
 
   return (
     <div className="space-y-4" aria-live="polite">
-      <p className={preview.found > 0 ? "text-base" : "text-base text-muted-foreground"}>
-        {preview.found > 0
-          ? previewSentence(preview.found, example)
-          : (preview.excluded ?? 0) > 0
-            ? "None of the events here are in your area."
-            : preview.error || previewSentence(0)}
-      </p>
+      {preview.error ? (
+        <InlineError message={preview.error} actionLabel="Try again" onAction={retryPreview} />
+      ) : (
+        <p className={preview.found > 0 ? "text-base" : "text-base text-muted-foreground"}>
+          {preview.found > 0
+            ? previewSentence(preview.found, example)
+            : (preview.excluded ?? 0) > 0
+              ? "None of the events here are in your area."
+              : previewSentence(0)}
+        </p>
+      )}
       {preview.found > 0 && hiddenSentence(preview.excluded) && <p className="text-sm text-muted-foreground">{hiddenSentence(preview.excluded)}</p>}
+      {!usable && !preview.error && <Button variant="outline" onClick={retryPreview}>Check again</Button>}
+      {saveError && <InlineError message={saveError} actionLabel="Try again" onAction={() => void save()} />}
       {usable && (
         <>
           <div className="space-y-2">
@@ -150,6 +165,13 @@ export interface EventSourceCardData extends EventSource {
   dots: number[];
 }
 
+type DeckError = {
+  id: string;
+  area: "gather" | "publish" | "settings" | "more";
+  message: string;
+  operation?: "archive" | "restore" | "remove" | undefined;
+};
+
 const lastSevenDays = () => Array.from({ length: 7 }, (_, i) => new Date(Date.now() - (6 - i) * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Europe/London" }));
 
 /**
@@ -163,6 +185,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ id: string; area: "publish" | "settings" } | null>(null);
   const [checkResult, setCheckResult] = useState<{ id: string; message: string } | null>(null);
+  const [deckError, setDeckError] = useState<DeckError | null>(null);
 
   const markSaved = useCallback((id: string, area: "publish" | "settings") => {
     setSaved({ id, area });
@@ -204,11 +227,12 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
   }, [queryClient, topicId, load]);
 
   const setAutoPublish = async (s: EventSource, on: boolean) => {
+    setDeckError(null);
     setSources((list) => list.map((x) => (x.id === s.id ? { ...x, auto_publish: on } : x)));
     const { data, error } = await (supabase.rpc as any)("set_event_source_auto_publish", { p_source_id: s.id, p_on: on });
     if (error) {
       setSources((list) => list.map((x) => (x.id === s.id ? { ...x, auto_publish: !on } : x)));
-      toast({ title: "Couldn't save", description: "Please try again.", variant: "destructive" });
+      setDeckError({ id: s.id, area: "publish", message: "Couldn't save this publishing choice." });
       return;
     }
     const moved = Number(data) || 0;
@@ -221,6 +245,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
   };
 
   const saveEdit = async (s: EventSource, name: string, url: string) => {
+    setDeckError(null);
     const newUrl = withScheme(url);
     const body: Record<string, unknown> = { action: "update", sourceId: s.id };
     if (name.trim() && name.trim() !== s.name) body['name'] = name.trim();
@@ -230,7 +255,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
     const res = await callReader(body);
     setBusy(null);
     if (res.failed) {
-      toast({ title: "Couldn't save changes", description: res.message, variant: "destructive" });
+      setDeckError({ id: s.id, area: "settings", message: "Couldn't save this source. Check the link and try again." });
       return false;
     }
     markSaved(s.id, "settings");
@@ -240,34 +265,38 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
 
   /** The one Gather: check this source now. */
   const gather = async (s: EventSource) => {
+    setDeckError(null);
+    setCheckResult(null);
     setBusy(s.id);
     const res = await callReader({ action: "refresh", sourceId: s.id });
     setBusy(null);
-    if (res.failed) toast({ title: "Couldn't check this source", description: res.message, variant: "destructive" });
+    if (res.failed) setDeckError({ id: s.id, area: "gather", message: res.message });
     else setCheckResult({ id: s.id, message: previewSentence(res.data?.found ?? 0) });
     changed();
   };
 
   const setActive = async (s: EventSource, active: boolean) => {
+    setDeckError(null);
     setBusy(s.id);
     const { error } = await supabase.from("event_sources").update({ is_active: active, updated_at: new Date().toISOString() } as any).eq("id", s.id);
     setBusy(null);
-    if (error) { toast({ title: "Couldn't save", description: "Please try again.", variant: "destructive" }); return; }
+    if (error) { setDeckError({ id: s.id, area: "more", message: "Couldn't change this source.", operation: active ? "restore" : "archive" }); return; }
     toast({ title: active ? "Restored" : "Archived", description: active ? `${s.name} is checked again twice a day.` : `${s.name} won't be checked. Events already in your feed stay until they've happened.` });
     changed();
   };
 
   const remove = async (s: EventSource) => {
     if (!confirm(`Remove ${s.name}? Its upcoming events will come off your feed and weekly email.`)) return false;
+    setDeckError(null);
     setBusy(s.id);
     const res = await callReader({ action: "remove", sourceId: s.id });
     setBusy(null);
-    if (res.failed) { toast({ title: "Couldn't remove this source", description: res.message, variant: "destructive" }); return false; }
+    if (res.failed) { setDeckError({ id: s.id, area: "more", message: "Couldn't remove this source.", operation: "remove" }); return false; }
     changed();
     return true;
   };
 
-  return { sources, busy, saved, checkResult, setAutoPublish, saveEdit, gather, archive: (s: EventSource) => setActive(s, false), restore: (s: EventSource) => setActive(s, true), remove, reload: load };
+  return { sources, busy, saved, checkResult, deckError, setAutoPublish, saveEdit, gather, archive: (s: EventSource) => setActive(s, false), restore: (s: EventSource) => setActive(s, true), remove, reload: load };
 }
 
 type Deck = ReturnType<typeof useEventSourcesDeck>;
@@ -312,6 +341,9 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                 )}
               </div>
               {deck.checkResult?.id === source.id && <p role="status" className="text-sm text-muted-foreground">{deck.checkResult.message}</p>}
+              {deck.deckError?.id === source.id && deck.deckError.area === "gather" && (
+                <InlineError message={deck.deckError.message} actionLabel="Try again" onAction={() => void deck.gather(source)} />
+              )}
             </SheetHeader>
 
             <PanelSection title="Last 7 days">
@@ -327,21 +359,24 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
 
             {source.last_error && (
               <PanelSection title="Last problem">
-                <p className="rounded-lg bg-destructive/5 p-3 text-base text-muted-foreground">{source.last_error}</p>
+                <InlineError message={sourceErrorMessage(source.last_error)} actionLabel="Try again" onAction={() => void deck.gather(source)} />
               </PanelSection>
             )}
 
             <PanelSection title="Publishing">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-2">
-                  <Label htmlFor={`auto-${source.id}`} className="text-base font-normal leading-snug">Auto-publish</Label>
-                  <InfoTip label="About auto-publish">{source.auto_publish ? "New events go straight to Live." : "New events wait for your OK on the Desk."}</InfoTip>
+                  <Label htmlFor={`auto-${source.id}`} className="text-base font-normal leading-snug">Source Autopilot</Label>
+                  <InfoTip label="About Source Autopilot">{source.auto_publish ? "New events go straight to Live." : "New events wait for your OK on the Desk."}</InfoTip>
                 </div>
                 <div className="flex items-center gap-3">
                   <SaveIndicator state={deck.saved?.id === source.id && deck.saved.area === "publish" ? "saved" : null} />
                   <Switch id={`auto-${source.id}`} checked={source.auto_publish} onCheckedChange={(on) => deck.setAutoPublish(source, on)} />
                 </div>
               </div>
+              {deck.deckError?.id === source.id && deck.deckError.area === "publish" && (
+                <InlineError message={deck.deckError.message} actionLabel="Try again" onAction={() => void deck.setAutoPublish(source, !source.auto_publish)} />
+              )}
             </PanelSection>
 
             <PanelSection title="Settings">
@@ -360,6 +395,9 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                   </Button>
                   <SaveIndicator state={deck.saved?.id === source.id && deck.saved.area === "settings" ? "saved" : null} />
                 </div>
+                {deck.deckError?.id === source.id && deck.deckError.area === "settings" && (
+                  <InlineError message={deck.deckError.message} actionLabel="Try again" onAction={() => void deck.saveEdit(source, name, url)} />
+                )}
               </form>
             </PanelSection>
 
@@ -371,6 +409,17 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                   <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Remove
                 </Button>
               </div>
+              {deck.deckError?.id === source.id && deck.deckError.area === "more" && (
+                <InlineError
+                  message={deck.deckError.message}
+                  actionLabel="Try again"
+                  onAction={() => {
+                    if (deck.deckError?.operation === "remove") void deck.remove(source);
+                    else if (deck.deckError?.operation === "restore") void deck.restore(source);
+                    else void deck.archive(source);
+                  }}
+                />
+              )}
             </PanelSection>
           </>
         )}

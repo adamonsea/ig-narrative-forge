@@ -2,9 +2,8 @@ import { SettingGroup, SettingRow } from "@/components/settings/SettingRow";
 import { definedOnly } from "@/lib/optionalProps";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
-import { SaveIndicator, type SaveState } from "@/components/ui/editorial";
+import { InlineError, SaveIndicator, type SaveState } from "@/components/ui/editorial";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
 import { PACE_LABELS, paceFields, paceOf, type Pace, type PaceFields } from "@/lib/autopilotPace";
 import { cn } from "@/lib/utils";
 
@@ -16,14 +15,16 @@ const OTHER_MODES: Record<string, string> = {
 };
 
 /** One Autopilot switch plus a pace. Fine-grained modes stay in More options. */
+type SaveRetry = { kind: "toggle"; next: boolean } | { kind: "pace"; choice: Pace };
+
 export function AutopilotBasics({ topicId, onChanged }: { topicId: string; onChanged?: () => void }) {
-  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState("manual");
   const [illustrateInHoliday, setIllustrateInHoliday] = useState(true);
   const [frequency, setFrequency] = useState(12);
   const [pace, setPace] = useState<PaceFields>({ drip_feed_enabled: false });
   const [state, setState] = useState<SaveState>(null);
+  const [retry, setRetry] = useState<SaveRetry | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -50,13 +51,14 @@ export function AutopilotBasics({ topicId, onChanged }: { topicId: string; onCha
     onChanged?.();
     window.setTimeout(() => setState(null), 2000);
   };
-  const fail = (message: string) => {
+  const fail = (again: SaveRetry) => {
     setState("not-saved");
-    toast({ title: "Not saved", description: message, variant: "destructive" });
+    setRetry(again);
   };
 
   const toggle = async (next: boolean) => {
     const previous = mode;
+    setRetry(null);
     setMode(next ? "holiday" : "auto_gather");
     setState("saving");
     const nextRun = new Date(Date.now() + frequency * 3600 * 1000).toISOString();
@@ -72,21 +74,22 @@ export function AutopilotBasics({ topicId, onChanged }: { topicId: string; onCha
         ? supabase.from("topics").update({ auto_simplify_enabled: true, updated_at: new Date().toISOString() }).eq("id", topicId)
         : Promise.resolve({ error: null }),
     ]);
-    if (a.error || t.error) { setMode(previous); fail((a.error || t.error)!.message); return; }
+    if (a.error || t.error) { setMode(previous); fail({ kind: "toggle", next }); return; }
     done();
   };
 
   const choosePace = async (choice: Pace) => {
     const previous = pace;
+    setRetry(null);
     const fields = paceFields(choice);
     setPace({ ...pace, ...fields });
     setState("saving");
     const { error } = await supabase.from("topics").update(definedOnly({ ...fields, updated_at: new Date().toISOString() })).eq("id", topicId);
-    if (error) { setPace(previous); fail(error.message); return; }
+    if (error) { setPace(previous); fail({ kind: "pace", choice }); return; }
     done();
   };
 
-  if (loading) return <div className="h-32 w-full animate-pulse rounded-xl bg-muted" />;
+  if (loading) return <div className="h-32 w-full animate-pulse rounded-xl bg-muted" role="status" aria-label="Loading Autopilot settings" />;
 
   return (
     <SettingGroup>
@@ -105,6 +108,14 @@ export function AutopilotBasics({ topicId, onChanged }: { topicId: string; onCha
           ))}
         </div>
       </SettingRow>
+      {retry && (
+        <InlineError
+          message="Couldn't save your changes."
+          actionLabel="Try again"
+          onAction={() => retry.kind === "toggle" ? void toggle(retry.next) : void choosePace(retry.choice)}
+          className="mt-4"
+        />
+      )}
     </SettingGroup>
   );
 }
