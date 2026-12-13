@@ -190,7 +190,7 @@ export function WaitingStoryDrawer({
                 {onSuppress && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="More actions"><MoreHorizontal className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" className="h-9 w-9 after:absolute after:-inset-1 after:content-['']" aria-label="More actions" title="More actions"><MoreHorizontal className="h-4 w-4" /></Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onClick={onSuppress}><Shield className="mr-2 h-4 w-4" />Never show this again</DropdownMenuItem>

@@ -13,7 +13,7 @@ export function HappenedSettings({ topicId, onChanged }: { topicId: string; onCh
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label="News settings">
+        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground after:absolute after:-inset-1 after:content-['']" aria-label="News settings" title="News settings">
           <Settings2 className="h-4 w-4" />
         </Button>
       </SheetTrigger>

@@ -13,6 +13,7 @@ import { ReelExportButton } from "@/components/reels/ReelExportButton";
 import { DeskBadge, MetaLine } from "./DeskCard";
 import { PIN_LENGTHS, pinTimeLeft } from "@/lib/storyPin";
 import { StoryPictureEditor } from "@/components/picture-edit/StoryPictureEditor";
+import { SaveIndicator } from "@/components/ui/editorial";
 
 export interface StoryLink {
   start: number;
@@ -133,6 +134,7 @@ export function StoryDrawer({
   };
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<Set<string>>(new Set());
+  const [savedSlides, setSavedSlides] = useState<Set<string>>(new Set());
   const [linkEditorSlide, setLinkEditorSlide] = useState<StorySlide | null>(null);
 
   const saveSlide = async (slideId: string) => {
@@ -143,7 +145,8 @@ export function StoryDrawer({
       const wordCount = content.trim().split(/\s+/).filter((w) => w.length > 0).length;
       const { error } = await supabase.from("slides").update({ content, word_count: wordCount, updated_at: new Date().toISOString() }).eq("id", slideId);
       if (error) throw error;
-      toast({ title: "Slide saved", description: "Changes saved." });
+      setSavedSlides((prev) => new Set([...prev, slideId]));
+      window.setTimeout(() => setSavedSlides((prev) => { const next = new Set(prev); next.delete(slideId); return next; }), 2000);
       setEdits((prev) => { const next = { ...prev }; delete next[slideId]; return next; });
       setTimeout(() => onRefresh(), 500);
     } catch (e) {
@@ -158,7 +161,6 @@ export function StoryDrawer({
     try {
       const { error } = await supabase.from("slides").update({ links: links as any, updated_at: new Date().toISOString() }).eq("id", slide.id);
       if (error) throw error;
-      toast({ title: "Links saved", description: `${links.length} links updated` });
       setTimeout(() => onRefresh(), 500);
     } catch (error) {
       console.error("Error saving links:", error);
@@ -212,7 +214,7 @@ export function StoryDrawer({
                   storyId={story.id}
                   topicId={topicId}
                   onCancel={() => setEditingPicture(false)}
-                  onDone={() => { setEditingPicture(false); toast({ title: "Picture saved", duration: 3000 }); onRefresh(); }}
+                  onDone={() => { setEditingPicture(false); onRefresh(); }}
                 />
               ) : (
               <div className="flex flex-wrap items-center gap-2">
@@ -278,6 +280,7 @@ export function StoryDrawer({
                       <p className="text-base leading-relaxed">{renderContentWithLinks(slide.content, slide.links)}</p>
                     )}
                     <div className="flex items-center gap-2">
+                      <SaveIndicator state={savedSlides.has(slide.id) ? "saved" : null} />
                       {edits[slide.id] !== undefined ? (
                         <>
                           <Button size="sm" onClick={() => saveSlide(slide.id)} disabled={saving.has(slide.id)}>
@@ -352,7 +355,7 @@ export function StoryDrawer({
                 )}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="More actions"><MoreHorizontal className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" aria-label="More actions" title="More actions"><MoreHorizontal className="h-4 w-4" /></Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     {!isDraft && (

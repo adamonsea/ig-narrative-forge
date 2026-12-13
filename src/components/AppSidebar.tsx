@@ -149,10 +149,10 @@ export function AppSidebar() {
                     variant="ghost"
                     size="sm"
                     onClick={signOut}
-                    className="h-auto p-0 justify-start hover:bg-transparent hover:text-destructive"
+                    className="-my-2 h-auto min-h-11 p-0 justify-start hover:bg-transparent hover:text-destructive"
                   >
-                    <LogOut className="h-3 w-3 mr-1" />
-                    <span className="text-xs">Sign Out</span>
+                    <LogOut className="h-4 w-4 mr-1" />
+                    <span className="text-sm">Sign Out</span>
                   </Button>
                 </div>
               )}

@@ -329,7 +329,7 @@ export default function MultiTenantArticlesList({
         tool={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" className="h-9 w-9" aria-label="Awaiting review tools">
+              <Button size="icon" variant="ghost" className="h-9 w-9 after:absolute after:-inset-1 after:content-['']" aria-label="Awaiting review tools" title="Awaiting review tools">
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>

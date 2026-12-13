@@ -16,6 +16,7 @@ import { eventSourceHealth, type HealthVerdict } from "@/lib/sourceHealth";
 import { SourceDots } from "@/components/sources/SourceDots";
 import { SourceIcon } from "@/components/sources/SourceCard";
 import { Figure, HealthLine, InfoTip, PanelSection } from "@/components/sources/SourcePanelParts";
+import { SaveIndicator } from "@/components/ui/editorial";
 
 interface EventSource {
   id: string;
@@ -160,6 +161,13 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
   const queryClient = useQueryClient();
   const [sources, setSources] = useState<EventSourceCardData[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ id: string; area: "publish" | "settings" } | null>(null);
+  const [checkResult, setCheckResult] = useState<{ id: string; message: string } | null>(null);
+
+  const markSaved = useCallback((id: string, area: "publish" | "settings") => {
+    setSaved({ id, area });
+    window.setTimeout(() => setSaved((current) => current?.id === id && current.area === area ? null : current), 2000);
+  }, []);
 
   const load = useCallback(async () => {
     if (!topicId) return;
@@ -204,7 +212,11 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
       return;
     }
     const moved = Number(data) || 0;
-    toast({ title: on ? "Auto-publish on" : "Auto-publish off", description: on ? (moved ? `${moved} waiting from ${s.name} went Live.` : `New events from ${s.name} go straight to Live.`) : `New events from ${s.name} wait on your Desk.` });
+    if (on && moved > 0) {
+      toast({ title: `${moved} waiting from ${s.name} went Live.`, duration: 3000 });
+    } else {
+      markSaved(s.id, "publish");
+    }
     changed();
   };
 
@@ -221,7 +233,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
       toast({ title: "Couldn't save changes", description: res.message, variant: "destructive" });
       return false;
     }
-    toast({ title: "Saved", description: body['url'] ? previewSentence(res.data?.found ?? 0) : undefined });
+    markSaved(s.id, "settings");
     changed();
     return true;
   };
@@ -232,7 +244,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
     const res = await callReader({ action: "refresh", sourceId: s.id });
     setBusy(null);
     if (res.failed) toast({ title: "Couldn't check this source", description: res.message, variant: "destructive" });
-    else toast({ title: "Checked", description: previewSentence(res.data?.found ?? 0) });
+    else setCheckResult({ id: s.id, message: previewSentence(res.data?.found ?? 0) });
     changed();
   };
 
@@ -255,7 +267,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0) 
     return true;
   };
 
-  return { sources, busy, setAutoPublish, saveEdit, gather, archive: (s: EventSource) => setActive(s, false), restore: (s: EventSource) => setActive(s, true), remove, reload: load };
+  return { sources, busy, saved, checkResult, setAutoPublish, saveEdit, gather, archive: (s: EventSource) => setActive(s, false), restore: (s: EventSource) => setActive(s, true), remove, reload: load };
 }
 
 type Deck = ReturnType<typeof useEventSourcesDeck>;
@@ -299,6 +311,7 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                   </Button>
                 )}
               </div>
+              {deck.checkResult?.id === source.id && <p role="status" className="text-sm text-muted-foreground">{deck.checkResult.message}</p>}
             </SheetHeader>
 
             <PanelSection title="Last 7 days">
@@ -324,7 +337,10 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                   <Label htmlFor={`auto-${source.id}`} className="text-base font-normal leading-snug">Auto-publish</Label>
                   <InfoTip label="About auto-publish">{source.auto_publish ? "New events go straight to Live." : "New events wait for your OK on the Desk."}</InfoTip>
                 </div>
-                <Switch id={`auto-${source.id}`} checked={source.auto_publish} onCheckedChange={(on) => deck.setAutoPublish(source, on)} />
+                <div className="flex items-center gap-3">
+                  <SaveIndicator state={deck.saved?.id === source.id && deck.saved.area === "publish" ? "saved" : null} />
+                  <Switch id={`auto-${source.id}`} checked={source.auto_publish} onCheckedChange={(on) => deck.setAutoPublish(source, on)} />
+                </div>
               </div>
             </PanelSection>
 
@@ -338,9 +354,12 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                   <Label htmlFor={`url-${source.id}`} className="text-sm text-muted-foreground">Link</Label>
                   <Input id={`url-${source.id}`} inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} />
                 </div>
-                <Button type="submit" variant="outline" disabled={!changed || busy}>
-                  {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Save changes
-                </Button>
+                <div className="flex items-center gap-3">
+                  <Button type="submit" variant="outline" disabled={!changed || busy}>
+                    {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Save changes
+                  </Button>
+                  <SaveIndicator state={deck.saved?.id === source.id && deck.saved.area === "settings" ? "saved" : null} />
+                </div>
               </form>
             </PanelSection>
 

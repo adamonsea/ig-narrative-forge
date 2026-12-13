@@ -132,7 +132,7 @@ export function DeskCard({
         </div>
       </div>
       <div
-        className="desk-card-actions [&_button]:h-9"
+        className="desk-card-actions"
         onClick={(e) => e.stopPropagation()}
       >
         {actions}
@@ -168,7 +168,7 @@ export function SpikeButton({ label = "Skip", onClick, disabled }: { label?: str
           aria-label={label}
           disabled={disabled}
           onClick={(e) => { e.stopPropagation(); onClick(); }}
-          className="mr-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          className="relative mr-3 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors after:absolute after:-inset-1 after:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

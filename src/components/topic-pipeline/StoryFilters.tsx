@@ -32,7 +32,7 @@ export function StoryFilters({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative h-9 w-9" aria-label={active ? "Filters (on)" : "Filters"}>
+        <Button variant="ghost" size="icon" className="relative h-9 w-9 after:absolute after:-inset-1 after:content-['']" aria-label={active ? "Filters (on)" : "Filters"} title="Filters">
           <SlidersHorizontal className="h-4 w-4" />
           {active && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" aria-hidden="true" />}
         </Button>

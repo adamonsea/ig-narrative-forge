@@ -588,7 +588,7 @@ export function LiveWhatsOnRow({ events, today, showInFeed, liveMore, first, onR
                 <p className="truncate text-base font-medium">{e.title}</p>
                 <p className="truncate text-sm text-muted-foreground">{[eventTime(e.start_time), e.location].filter(Boolean).join(" · ")}</p>
               </div>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onRemove(e)} aria-label={`Remove “${e.title}” from the feed`}><X className="h-4 w-4" /></Button>
+              <Button variant="ghost" size="icon" className="h-9 w-9 after:absolute after:-inset-1 after:content-['']" onClick={() => onRemove(e)} aria-label={`Remove “${e.title}” from the feed`} title="Remove from feed"><X className="h-4 w-4" /></Button>
             </li>
           ))}
           <li className="py-3 text-sm text-muted-foreground">
@@ -608,7 +608,7 @@ export function EventsSettings({ on, onChange, disabled, suggestOn, onSuggestCha
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground" aria-label="Events settings" disabled={disabled}>
+        <Button variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground after:absolute after:-inset-1 after:content-['']" aria-label="Events settings" title="Events settings" disabled={disabled}>
           <Settings2 className="h-4 w-4" />
         </Button>
       </PopoverTrigger>
