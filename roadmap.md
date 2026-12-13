@@ -2,9 +2,9 @@
 - [x] Step 0 baseline: 18 active feeds, 11 due on the same minute; 77 active sources, 76 with no recorded reading method; 93 older access rules without the fast sign-in wrapper.
 - [x] Step 1 spread: next runs get up to 20% (max 30 min) random delay; existing feeds spread across the hour (largest cluster now 3).
 - [x] Step 2 time limit: both sweeps start most overdue first, 3 feeds at a time, start nothing after 30s; the rest stay due.
-- [ ] Live confirmation of the next scheduled sweep (logs).
-- [ ] Link safety in older scrapers (pulled forward, next).
-- [ ] Gather queue: prove throughput maths before building.
+- [x] Read 18:20 automation logs and live job row: completed in 0.140s, no feeds due, no reported errors. Idle path only; busy-run pacing remains unverified. No automated-scheduler logs available.
+- [x] Link safety in older scrapers deployed to 16 services; private-address refusal checked live. Saved coverage tests and redirect-safety tests passed in the preceding step.
+- [ ] Gather queue: construction held. Historical sample remains 16 runs, without CPU measurements. Corrected overlap concurrency and net-backlog maths in docs/gather-queue-throughput.md. All three proofs remain open; isolated live benchmark environment/fixtures needed, never repeated customer gathers.
 - [ ] Firecrawl headroom, AI bursts, policy sweep, caching/cost view, load rehearsal.
 
 ## Gather repair (13 Dec)
