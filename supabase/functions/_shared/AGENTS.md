@@ -42,3 +42,4 @@
 - Normal source runs await storage and run logging through `awaitSourceResult`; only dry probes retain a short deadline, so a slow source never reports failure while its confirmed articles are still being stored.
 
 - Scheduled sweeps pace through `sweepPacing.ts` (jittered next runs, most overdue first, no new start after the budget); keeps feeds spread and every sweep inside the 150s gateway limit.
+- Capacity early warnings live only in `capacityWarnings.ts` (pure, tested), run by `queue-alert-monitor`; its Firecrawl cap is the one `firecrawl-scraper` enforces, so warning and limit never drift.

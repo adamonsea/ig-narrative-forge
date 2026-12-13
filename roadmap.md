@@ -6,7 +6,11 @@
 - [x] Link safety in older scrapers deployed to 16 services; private-address refusal checked live. Saved coverage tests and redirect-safety tests passed in the preceding step.
 - [x] Isolated fixture proofs: 120/120 deployed-worker requests, synchronised 30/30 burst, ten concurrent claim rounds (600 unique jobs, zero duplicates), lease recovery/exclusions and anonymous refusal. No customer feeds or reader data touched. Fixture probe removed after testing.
 - [ ] Gather queue: construction held. Claim safety proved; real downloading/provider/persistence throughput, CPU, 110s worker bound and sustained 50/min remain unproven. Fixture rates are not production rates; controlled public end-to-end fixture hosting/provider evidence is needed. See docs/gather-queue-throughput.md.
-- [ ] Firecrawl headroom, AI bursts, policy sweep, caching/cost view, load rehearsal.
+- [x] Early capacity warnings live in the 15-minute alert job: Firecrawl 60/85 of 100, blocked sources 10%/20%, feed 3h/6h overdue, oldest writing job 30/90 min; one email per warning level per day. Six rule tests; live run calm; anonymous 401. No paid Firecrawl plan (Adam).
+- [x] End-to-end gather on private test feed (12 public sources): serial 12/12, median 4.4s, p90 10.2s, max 20.6s; first 12-at-once burst 3/12 hit worker resource limit; 96/96 at 3–12 afterwards. Test feed emptied and archived. See docs/gather-queue-throughput.md.
+- [ ] Waiting on Adam: Gather feel (instant start vs live wait), explained in chat.
+- [ ] Fix: reading method never recorded per source.
+- [ ] AI bursts, policy sweep, caching/cost view, load rehearsal.
 
 ## Gather repair (13 Dec)
 - [x] News Gather, Gather all and older-story errors use plain inline feedback; refresh never repeats ingestion; nested failures cannot claim success; stored zero stays zero.

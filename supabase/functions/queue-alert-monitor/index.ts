@@ -4,6 +4,7 @@ import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
+import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -85,6 +86,55 @@ async function emailRedFeeds(supabase: any, resendApiKey: string | undefined) {
   } catch (e) { console.error("feed health email failed", e); }
 }
 
+// Early capacity warnings (Firecrawl cap, blocked sources, missed gathers, backlog age).
+// One email per warning kind+level per 24h, so a rising level re-alerts once.
+async function checkCapacity(supabase: any, resendApiKey: string | undefined) {
+  try {
+    const now = Date.now();
+    const today = new Date().toISOString().split("T")[0];
+    const [fc, srcs, topics, oldest] = await Promise.all([
+      supabase.from("api_usage").select("tokens_used").eq("service_name", "firecrawl").gte("created_at", `${today}T00:00:00Z`),
+      supabase.from("content_sources").select("consecutive_failures,last_failure_reason").eq("is_active", true).not("topic_id", "is", null),
+      supabase.from("topics").select("id, topic_automation_settings(is_active,next_run_at)").eq("is_active", true).eq("is_archived", false),
+      supabase.from("content_generation_queue").select("created_at").eq("status", "pending").order("created_at", { ascending: true }).limit(1),
+    ]);
+    const sources = (srcs.data ?? []) as any[];
+    const overdue: number[] = [];
+    for (const t of (topics.data ?? []) as any[]) {
+      const s = Array.isArray(t.topic_automation_settings) ? t.topic_automation_settings[0] : t.topic_automation_settings;
+      if (!s?.is_active || !s.next_run_at) continue;
+      const late = (now - Date.parse(s.next_run_at)) / 60000;
+      if (late > 0) overdue.push(late);
+    }
+    const oldestAt = oldest.data?.[0]?.created_at;
+    const warnings = capacityWarnings({
+      firecrawlUsedToday: ((fc.data ?? []) as any[]).reduce((n, r) => n + (r.tokens_used || 0), 0),
+      activeSources: sources.length,
+      blockedSources: sources.filter((r) => (r.consecutive_failures ?? 0) >= 2 && isBlockedReason(r.last_failure_reason)).length,
+      overdueFeedMinutes: overdue,
+      oldestWaitingJobMinutes: { "Story writing": oldestAt ? (now - Date.parse(oldestAt)) / 60000 : null },
+    });
+    if (!warnings.length) return warnings;
+    const cutoff = new Date(now - 24 * 3600 * 1000).toISOString();
+    const keys = warnings.map((w) => `capacity:${w.key}`);
+    const { data: recent } = await supabase.from("queue_alert_log").select("alert_key").in("alert_key", keys).gte("last_notified_at", cutoff);
+    const seen = new Set((recent ?? []).map((r: any) => r.alert_key));
+    const fresh = warnings.filter((w) => !seen.has(`capacity:${w.key}`));
+    if (!fresh.length) return warnings;
+    if (resendApiKey) {
+      const items = fresh.map((w) => `<li><strong>${escapeHtml(w.title)}</strong> (${w.level})<br>${escapeHtml(w.detail)}</li>`).join("");
+      await new Resend(resendApiKey).emails.send({
+        from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
+        subject: `Capacity early warning: ${fresh[0]!.title}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ""}`,
+        html: `<p>These are early warnings, sent with headroom before a limit is reached.</p><ul>${items}</ul>`,
+      });
+    }
+    const stamp = new Date().toISOString();
+    await supabase.from("queue_alert_log").upsert(fresh.map((w) => ({ alert_key: `capacity:${w.key}`, last_notified_at: stamp })), { onConflict: "alert_key" });
+    return warnings;
+  } catch (e) { console.error("capacity check failed", e); return []; }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -99,6 +149,7 @@ serve(async (req) => {
 
   try {
     await emailRedFeeds(supabase, resendApiKey);
+    const capacity = await checkCapacity(supabase, resendApiKey);
     let force = false;
     try {
       const body = await req.json();
@@ -126,7 +177,7 @@ serve(async (req) => {
     }
 
     if (flagged.length === 0) {
-      return new Response(JSON.stringify({ success: true, flagged: 0, emailed: 0 }), {
+      return new Response(JSON.stringify({ success: true, flagged: 0, emailed: 0, capacity }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

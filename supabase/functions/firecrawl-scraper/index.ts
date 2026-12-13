@@ -1,4 +1,5 @@
 import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
+import { FIRECRAWL_DAILY_CAP } from "../_shared/capacityWarnings.ts";
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
@@ -82,7 +83,7 @@ async function trackUsage(
 // Check daily budget limit
 async function checkDailyBudget(
   supabase: ReturnType<typeof createClient>,
-  dailyLimit: number = 100
+  dailyLimit: number = FIRECRAWL_DAILY_CAP
 ): Promise<{ allowed: boolean; used: number }> {
   try {
     const today = new Date().toISOString().split('T')[0];

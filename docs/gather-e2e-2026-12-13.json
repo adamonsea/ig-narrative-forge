@@ -1,0 +1,260 @@
+{
+ "date": "2026-12-13",
+ "feed": "zztest gather benchmark (private, test-only, now archived and emptied)",
+ "serial": {
+  "mode": "serial",
+  "sources": 12,
+  "wall_s": 78.4,
+  "ok": 12,
+  "median_s": 4.41,
+  "p90_s": 10.18,
+  "max_s": 20.58,
+  "rows": [
+   {
+    "source": "zz BBC World",
+    "http": 200,
+    "secs": 6.04,
+    "stored": 11,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Guardian World",
+    "http": 200,
+    "secs": 2.34,
+    "stored": 7,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz NPR News",
+    "http": 200,
+    "secs": 3.29,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Al Jazeera",
+    "http": 200,
+    "secs": 2.57,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Sky News",
+    "http": 200,
+    "secs": 0.67,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz DW",
+    "http": 200,
+    "secs": 20.58,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz France24",
+    "http": 200,
+    "secs": 5.53,
+    "stored": 17,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz ABC Australia",
+    "http": 200,
+    "secs": 10.17,
+    "stored": 13,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz CBC",
+    "http": 200,
+    "secs": 1.69,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Independent",
+    "http": 200,
+    "secs": 12.9,
+    "stored": 13,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz AP World page",
+    "http": 200,
+    "secs": 10.18,
+    "stored": 3,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Guardian UK page",
+    "http": 200,
+    "secs": 2.48,
+    "stored": 5,
+    "ok": true,
+    "note": null
+   }
+  ]
+ },
+ "burst": {
+  "mode": "burst",
+  "sources": 12,
+  "wall_s": 18.7,
+  "ok": 9,
+  "median_s": 6.175,
+  "p90_s": 7.54,
+  "max_s": 18.72,
+  "rows": [
+   {
+    "source": "zz BBC World",
+    "http": 200,
+    "secs": 5.93,
+    "stored": 11,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Guardian World",
+    "http": 200,
+    "secs": 3.91,
+    "stored": 7,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz NPR News",
+    "http": 200,
+    "secs": 3.92,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Al Jazeera",
+    "http": 200,
+    "secs": 6.51,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz DW",
+    "http": 200,
+    "secs": 18.72,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz France24",
+    "http": 546,
+    "secs": 7.54,
+    "stored": null,
+    "ok": false,
+    "note": "{\"code\":\"WORKER_RESOURCE_LIMIT\",\"message\":\"Function failed due to not having enough compute resources (please check logs)\"}"
+   },
+   {
+    "source": "zz ABC Australia",
+    "http": 546,
+    "secs": 7.53,
+    "stored": null,
+    "ok": false,
+    "note": "{\"code\":\"WORKER_RESOURCE_LIMIT\",\"message\":\"Function failed due to not having enough compute resources (please check logs)\"}"
+   },
+   {
+    "source": "zz CBC",
+    "http": 200,
+    "secs": 1.53,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Independent",
+    "http": 546,
+    "secs": 7.54,
+    "stored": null,
+    "ok": false,
+    "note": "{\"code\":\"WORKER_RESOURCE_LIMIT\",\"message\":\"Function failed due to not having enough compute resources (please check logs)\"}"
+   },
+   {
+    "source": "zz AP World page",
+    "http": 200,
+    "secs": 6.42,
+    "stored": 3,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Guardian UK page",
+    "http": 200,
+    "secs": 3.47,
+    "stored": 5,
+    "ok": true,
+    "note": null
+   },
+   {
+    "source": "zz Sky News",
+    "http": 200,
+    "secs": 1.29,
+    "stored": 0,
+    "ok": true,
+    "note": null
+   }
+  ]
+ },
+ "concurrency": {
+  "3#0": {
+   "ok": 3,
+   "546": 0,
+   "max_s": 16.14
+  },
+  "3#1": {
+   "ok": 3,
+   "546": 0,
+   "max_s": 6.56
+  },
+  "6#0": {
+   "ok": 6,
+   "546": 0,
+   "max_s": 10.9
+  },
+  "6#1": {
+   "ok": 6,
+   "546": 0,
+   "max_s": 9.04
+  },
+  "9#0": {
+   "ok": 9,
+   "546": 0,
+   "max_s": 15.09
+  },
+  "9#1": {
+   "ok": 9,
+   "546": 0,
+   "max_s": 10.14
+  },
+  "12#0": {
+   "ok": 12,
+   "546": 0,
+   "max_s": 25.67
+  },
+  "12#1": {
+   "ok": 12,
+   "546": 0,
+   "max_s": 20.08
+  }
+ }
+}

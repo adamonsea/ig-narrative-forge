@@ -42,3 +42,12 @@ Measured results are saved in `gather-capacity-fixtures-2026-12-13.json`; the re
 Safety checks during the probe: 30 link-safety/pacing tests, 15 feed checks and 24 tenant checks passed. The temporary fixture branch is removed after measurement; only its patch is retained for reproduction. No reader figures or customer source settings were changed.
 
 Cleanup confirmed: the original worker was redeployed and the benchmark table/RPC were dropped. The two migration records remain for audit/reproduction; no live benchmark schema remains. The migration checker reported 230 pre-existing policy/permission findings, none introduced by these fixtures; they remain for the planned security review.
+
+## End-to-end measurement, 13 Dec 2026 (real downloads, parsing and storage; test-only feed)
+12 public sources (10 RSS, 2 web pages) on a private test feed. Raw data: docs/gather-e2e-2026-12-13.json.
+- One at a time: 12/12 succeeded, 69 articles stored, 78 s total. Per source median 4.4 s, p90 10.2 s, max 20.6 s (DW). Mean ≈ 6.5 s.
+- 12 at once (first burst): 9/12 succeeded; 3 failed with WORKER_RESOURCE_LIMIT (France24, ABC, Independent: the sources with the most articles).
+- Follow-up 3, 6, 9, 12 at once, twice each: 96/96 succeeded, max 25.7 s. Resource failures are intermittent, not a fixed ceiling.
+- Implication: one worker slot completes ≈ 9 sources/min. 25/min needs ≈ 3 parallel slots, 50/min ≈ 6. Design: cap parallel workers at 6, retry a 546 once after a delay, never more than 12 at once until resource limits are understood.
+- Not proven: Firecrawl fallback (none needed here), CPU per source (not exposed in logs), sustained hours of load, behaviour at 8,000 sources.
+- Found: `last_successful_method` is never written on these runs, which explains 76/77 sources having no recorded reading method.
