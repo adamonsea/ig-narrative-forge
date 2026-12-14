@@ -2,7 +2,8 @@
 - [x] Diagnosis: no gather change stopped the four sources. Two BBC links on Eastbourne Briefing are switched off; the three Original Gravity sources arrived once, in their setup batch on 1 Dec. The health check took timing for cause.
 - [x] BBC check: the main BBC source (bbc.co.uk/news, national lookout) is on and was read today. Nothing new from it since 1 Dec, which is normal for national stories filtered by place.
 - [x] Health check: judges only sources switched on for live feeds, removes old verdicts, needs arrivals on 3+ days to count as a rhythm, and states timing, never cause. 15 rule tests; live re-run shows 0 "ours to check" and 7 site problems.
-- [ ] Permanent delete: inventory of 26 archived feeds on adamonsea@gmail.com sent; waiting for Adam to confirm the list. amd@lindoneast.com has nothing archived. Other accounts not touched.
+- [x] Retention, not deletion (Adam, 14 Dec): keep every archived feed and all records; zztest agency feed stays; shared sources are never deleted or deactivated for another feed. No deletion capability or data removal.
+- [x] Archived gathering verified: live direct and scheduled entry points refused an archived feed; no archived-feed arrivals since the 7 Dec guard. Recent shared-source runs belonged to live feeds. Manual requests also reject archived/inactive feeds.
 - [ ] Original Gravity three and GoNintendo: read-only per-item check of why they are quiet, if Adam wants it.
 
 ## Scaling to 1,000 feeds (13 Dec)

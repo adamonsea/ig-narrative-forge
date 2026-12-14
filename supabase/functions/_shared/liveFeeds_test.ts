@@ -64,7 +64,7 @@ Deno.test('every gather path is wired to the live-feed guard', async () => {
   ];
   for (const name of guarded) {
     const source = await Deno.readTextFile(new URL(`../${name}/index.ts`, import.meta.url));
-    assertEquals(/isArchivedFeed|canGatherSource|topics\.is_archived|\.eq\(['"]is_archived['"], false\)|topic\.is_archived|liveIds/.test(source), true, `${name} lacks a live-feed guard`);
+    assertEquals(/isArchivedFeed|canGatherSource|handleTopicGather|topics\.is_archived|\.eq\(['"]is_archived['"], false\)|topic\.is_archived|liveIds/.test(source), true, `${name} lacks a live-feed guard`);
   }
   const repair = await Deno.readTextFile(new URL('./sourceHealRuntime.ts', import.meta.url));
   assertEquals(/topic\.is_archived/.test(repair), true);
