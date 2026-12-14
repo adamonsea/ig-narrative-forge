@@ -1,21 +1,19 @@
+import { sourceErrorMessage } from "./userFacingError";
+
 /**
  * Source health on the Sources tab, judged against each source's own rhythm.
  *
- *   failing (red)  – the last 3+ reads failed, or nothing has arrived in 14 days
- *   quiet (amber)  – silent for 2.5× its usual gap between arrival days (and 2+ days),
- *                    or, with too little history to know its rhythm, a week or more
+ *   failing (red)  – recorded read failures, never silence alone
+ *   quiet (amber)  – unusually silent, or no upcoming events in the feed
  *   new (neutral)  – added under 3 days ago and nothing yet
  *   healthy (green)– otherwise
- *
- * Events sources: failing when the last two checks found nothing (the link may have
- * moved), quiet when nothing of theirs is coming up, healthy otherwise.
  *
  * Pure, so the rules are tested and the same everywhere.
  */
 export type SourceHealth = "healthy" | "quiet" | "failing" | "new";
 
 export const FAILURES_FOR_RED = 3;
-export const SILENT_DAYS_FOR_RED = 14;
+export const SILENT_DAYS_FOR_QUIET = 14;
 export const QUIET_GAP_MULTIPLIER = 2.5;
 export const NEW_SOURCE_DAYS = 3;
 const MIN_QUIET_DAYS = 2;
@@ -37,6 +35,7 @@ export function typicalGapDays(arrivalDays: string[]): number | null {
 
 export interface NewsHealthInput {
   consecutiveFailures?: number | null | undefined;
+  lastError?: string | null | undefined;
   arrivalDays: string[];
   lastArrivalAt?: string | null | undefined;
   addedAt?: string | null | undefined;
@@ -62,18 +61,18 @@ export function rhythmSentence(gap: number | null): string | null {
 export function newsSourceHealth(i: NewsHealthInput): HealthVerdict {
   const fails = Number(i.consecutiveFailures) || 0;
   if (fails >= FAILURES_FOR_RED) {
-    return { health: "failing", label: "Not reading", reason: `We couldn't read it the last ${fails} times. The link may have changed.` };
+    return { health: "failing", label: "Needs review", reason: i.lastError ? sourceErrorMessage(i.lastError) : `The last ${fails} checks couldn't read this source. Check the link.` };
   }
   const lastDay = i.lastArrivalAt ? londonDay(i.lastArrivalAt) : [...i.arrivalDays].sort().pop() ?? null;
   if (!lastDay) {
-    const age = i.addedAt ? daysBetween(londonDay(i.addedAt), i.today) : SILENT_DAYS_FOR_RED;
-    if (age >= SILENT_DAYS_FOR_RED) return { health: "failing", label: "Nothing in 14 days", reason: `Nothing has come through since it was added ${plural(age, "day")} ago.` };
+    const age = i.addedAt ? daysBetween(londonDay(i.addedAt), i.today) : SILENT_DAYS_FOR_QUIET;
+    if (age >= SILENT_DAYS_FOR_QUIET) return { health: "quiet", label: "Nothing in 14 days", reason: `Nothing has come through since it was added ${plural(age, "day")} ago.` };
     if (age >= NEW_SOURCE_DAYS) return { health: "quiet", label: "Nothing yet", reason: `Added ${plural(age, "day")} ago and nothing has come through yet.` };
     return { health: "new", label: "Just added", reason: "Just added. The first stories usually arrive within a day." };
   }
   const silent = daysBetween(lastDay, i.today);
-  if (silent >= SILENT_DAYS_FOR_RED) {
-    return { health: "failing", label: `Nothing in ${silent} days`, reason: `Nothing has come through for ${plural(silent, "day")}.` };
+  if (silent >= SILENT_DAYS_FOR_QUIET) {
+    return { health: "quiet", label: `Nothing in ${silent} days`, reason: `Nothing has come through for ${plural(silent, "day")}.` };
   }
   const gap = typicalGapDays(i.arrivalDays);
   const quietAfter = gap === null ? FALLBACK_QUIET_DAYS : Math.max(MIN_QUIET_DAYS, QUIET_GAP_MULTIPLIER * gap);
@@ -89,14 +88,14 @@ export function newsSourceHealth(i: NewsHealthInput): HealthVerdict {
 }
 
 export interface EventsHealthInput {
-  consecutiveEmptyChecks?: number | null | undefined;
+  lastError?: string | null | undefined;
   lastCheckedAt?: string | null | undefined;
   upcoming: number;
 }
 
 export function eventSourceHealth(i: EventsHealthInput): HealthVerdict {
-  if ((Number(i.consecutiveEmptyChecks) || 0) >= 2) {
-    return { health: "failing", label: "No events found", reason: "No events found on the last two checks. The link may have moved." };
+  if (i.lastError) {
+    return { health: "failing", label: "Needs review", reason: sourceErrorMessage(i.lastError) };
   }
   if (!i.lastCheckedAt) return { health: "new", label: "Not checked yet", reason: "Not checked yet. It's read twice a day." };
   if (i.upcoming === 0) return { health: "quiet", label: "Nothing coming up", reason: "Nothing from here is in your feed right now." };

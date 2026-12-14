@@ -215,7 +215,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0, 
       ...s,
       upcoming: counts[s.id] ?? 0,
       dots: perDay[s.id] ?? Array(7).fill(0),
-      verdict: eventSourceHealth({ consecutiveEmptyChecks: s.consecutive_empty_checks, lastCheckedAt: s.last_checked_at, upcoming: counts[s.id] ?? 0 }),
+      verdict: eventSourceHealth({ lastError: s.last_error, lastCheckedAt: s.last_checked_at, upcoming: counts[s.id] ?? 0 }),
     })));
   }, [topicId]);
 
@@ -344,6 +344,11 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                     <RefreshCw className={`mr-2 h-4 w-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />{busy ? "Checking…" : "Gather now"}
                   </Button>
                 )}
+                {!archived && source.verdict.health === "failing" && (
+                  <Button variant="outline" asChild>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />Open page</a>
+                  </Button>
+                )}
               </div>
               {deck.checkResult?.id === source.id && <p role="status" className="text-sm text-muted-foreground">{deck.checkResult.message}</p>}
               {deck.deckError?.id === source.id && deck.deckError.area === "gather" && (
@@ -361,12 +366,6 @@ export function EventSourcePanel({ source, deck, onClose }: { source: EventSourc
                 Last checked: {source.last_checked_at ? formatDistanceToNow(new Date(source.last_checked_at), { addSuffix: true }) : "not yet"}
               </p>
             </PanelSection>
-
-            {source.last_error && (
-              <PanelSection title="Last problem">
-                <InlineError message={sourceErrorMessage(source.last_error)} actionLabel="Try again" onAction={() => void deck.gather(source)} />
-              </PanelSection>
-            )}
 
             <PanelSection title="Publishing">
               <div className="flex items-start justify-between gap-4">

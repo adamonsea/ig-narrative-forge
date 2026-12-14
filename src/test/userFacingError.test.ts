@@ -10,8 +10,14 @@ describe("source errors shown to owners", () => {
     expect(shown).not.toContain("constraint");
   });
 
-  it("distinguishes an unreachable site from a missing page", () => {
-    expect(sourceErrorMessage(new Error("fetch failed: 503"))).toBe("We couldn't reach this site.");
-    expect(sourceErrorMessage(new Error("HTTP 404"))).toContain("Check the link");
+  it("uses human wording for unreachable sites, missing pages and blocked visits", () => {
+    expect(sourceErrorMessage(new Error("fetch failed: 503"))).toBe("This site couldn't be reached. Curatr will check again automatically.");
+    expect(sourceErrorMessage(new Error("HTTP 404"))).toBe("This page couldn't be found. The link may have changed.");
+    expect(sourceErrorMessage(new Error("403 Forbidden"))).toBe("This site is blocking Curatr's visits.");
+  });
+
+  it("does not blame the site for Curatr's own storage or code failures", () => {
+    expect(sourceErrorMessage("permission denied for table events")).toBe("Curatr couldn't finish the last check. Try again.");
+    expect(sourceErrorMessage("TypeError: Cannot read properties of undefined")).toBe("Curatr couldn't finish the last check. Try again.");
   });
 });

@@ -152,6 +152,17 @@ const TopicDashboard = () => {
   });
   const [autoSuggestSources, setAutoSuggestSources] = useState(false);
   const [proGateOpen, setProGateOpen] = useState(false);
+  const reviewSourceId = searchParams.get('source');
+  const reviewSourceKind = searchParams.get('sourceKind');
+  const reviewSource = reviewSourceId && (reviewSourceKind === 'news' || reviewSourceKind === 'events')
+    ? { id: reviewSourceId, kind: reviewSourceKind }
+    : undefined;
+  const clearReviewSource = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('source');
+    nextParams.delete('sourceKind');
+    setSearchParams(nextParams, { replace: true });
+  };
   const { toast } = useToast();
   
   usePageFavicon();
@@ -688,6 +699,8 @@ const TopicDashboard = () => {
               if (settingsSection && slug) { navigate(`/dashboard/topic/${slug}?tab=${value}`); return; }
               const nextParams = new URLSearchParams(searchParams);
               nextParams.set('tab', value);
+              nextParams.delete('source');
+              nextParams.delete('sourceKind');
               if (value !== 'settings') nextParams.delete('section');
               setSearchParams(nextParams, { replace: true });
             }}
@@ -739,6 +752,8 @@ const TopicDashboard = () => {
                 topicType={topic.topic_type}
                 region={topic.region}
                 articleCount={stats?.articles || 0}
+                reviewSource={reviewSource}
+                onReviewClose={clearReviewSource}
               />
             </TabsContent>
 

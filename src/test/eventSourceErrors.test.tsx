@@ -17,7 +17,7 @@ const source: EventSourceCardData = {
   consecutive_empty_checks: 1,
   upcoming: 0,
   dots: [0, 0, 0, 0, 0, 0, 0],
-  verdict: { health: "quiet", label: "Quiet", reason: "Nothing came through." },
+  verdict: { health: "failing", label: "Needs review", reason: "This page couldn't be found. The link may have changed." },
 };
 
 describe("event source problem presentation", () => {
@@ -37,8 +37,9 @@ describe("event source problem presentation", () => {
     };
     render(<TooltipProvider><EventSourcePanel source={source} deck={deck as never} onClose={vi.fn()} /></TooltipProvider>);
 
-    expect(screen.getByText("We couldn't find this page. Check the link and try again.")).toBeVisible();
+    expect(screen.getByText("This page couldn't be found. The link may have changed.")).toBeVisible();
     expect(screen.queryByText(/secret-internal-path/)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open page" })).toHaveAttribute("href", source.url);
     expect(screen.getByText("Source Autopilot")).toBeVisible();
   });
 });

@@ -11,14 +11,17 @@ const errorText = (error: unknown): string => {
 /** Turn stored or service-side source failures into safe, useful owner language. */
 export function sourceErrorMessage(error: unknown): string {
   const message = errorText(error);
-  if (/401|403|forbidden|unauthori[sz]ed|permission denied|access denied/i.test(message)) {
-    return "This site won't allow Curatr to read it.";
+  if (/permission denied|pgrst|violates|relation .* does not exist|column .* does not exist|typeerror|referenceerror|syntaxerror|rangeerror|worker_limit|boot_error/i.test(message)) {
+    return "Curatr couldn't finish the last check. Try again.";
+  }
+  if (/401|403|forbidden|unauthori[sz]ed|access denied/i.test(message)) {
+    return "This site is blocking Curatr's visits.";
   }
   if (/404|not found/i.test(message)) {
-    return "We couldn't find this page. Check the link and try again.";
+    return "This page couldn't be found. The link may have changed.";
   }
   if (/500|502|503|504|timeout|timed out|network|failed to fetch|connection|econn/i.test(message)) {
-    return "We couldn't reach this site.";
+    return "This site couldn't be reached. Curatr will check again automatically.";
   }
-  return "We couldn't read events from this source. Check the link and try again.";
+  return "Curatr couldn't read this source. Check the link and try again.";
 }

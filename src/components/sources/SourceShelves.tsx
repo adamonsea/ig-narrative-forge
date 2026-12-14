@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Loader2, Play, RefreshCw, RotateCcw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +34,8 @@ export interface SourceShelvesProps {
   onSave: (s: NewsSourceView, settings: NewsSourceSettings) => Promise<void> | void;
   onTest: (s: NewsSourceView) => void;
   onBackfill: (s: NewsSourceView, days: number) => Promise<void> | void;
+  reviewSource?: { id: string; kind: "news" | "events" } | undefined;
+  onReviewClose?: (() => void) | undefined;
 }
 
 function Shelf({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -100,6 +102,7 @@ export function SourceShelves(p: SourceShelvesProps) {
       const arrivalDays = r?.arrival_days ?? [];
       const verdict = newsSourceHealth({
         consecutiveFailures: source.consecutive_failures,
+        lastError: source.last_failure_reason ?? source.last_error ?? null,
         arrivalDays,
         lastArrivalAt: r?.last_arrival_at ?? null,
         addedAt: r?.added_at ?? null,
@@ -121,6 +124,30 @@ export function SourceShelves(p: SourceShelvesProps) {
 
   const [openNews, setOpenNews] = useState<string | null>(null);
   const [openEvent, setOpenEvent] = useState<string | null>(null);
+  const reviewId = p.reviewSource?.id ?? null;
+  const reviewKind = p.reviewSource?.kind ?? null;
+
+  useEffect(() => {
+    setOpenNews(null);
+    setOpenEvent(null);
+  }, [p.topicId]);
+
+  useEffect(() => {
+    if (reviewKind === "news" && reviewId && cards.some((c) => c.source.id === reviewId)) {
+      setOpenEvent(null);
+      setOpenNews(reviewId);
+    }
+  }, [reviewId, reviewKind, cards]);
+
+  useEffect(() => {
+    if (reviewKind === "events" && reviewId && deck.sources.some((s) => s.id === reviewId)) {
+      setOpenNews(null);
+      setOpenEvent(reviewId);
+    }
+  }, [reviewId, reviewKind, deck.sources]);
+
+  const closeNews = () => { setOpenNews(null); p.onReviewClose?.(); };
+  const closeEvent = () => { setOpenEvent(null); p.onReviewClose?.(); };
   const newsOpen = cards.find((c) => c.source.id === openNews) ?? null;
   const eventOpen: EventSourceCardData | null = deck.sources.find((s) => s.id === openEvent) ?? null;
   const archivedCount = archivedNews.length + archivedEvents.length;
@@ -202,7 +229,7 @@ export function SourceShelves(p: SourceShelvesProps) {
         gathering={Boolean(newsOpen && p.gatheringId === newsOpen.source.id)} testing={Boolean(newsOpen && p.testingId === newsOpen.source.id)}
         gatherFeedback={newsOpen && p.gatherFeedback?.sourceId === newsOpen.source.id ? p.gatherFeedback : null}
         onRefresh={p.onRefresh}
-        onClose={() => setOpenNews(null)}
+        onClose={closeNews}
         onGather={() => newsOpen && p.onGather(newsOpen.source)}
         onBackfill={(days) => { if (newsOpen) { p.onBackfill(newsOpen.source, days); setOpenNews(null); } }}
         onArchive={() => newsOpen && p.onArchive(newsOpen.source)}
@@ -211,7 +238,7 @@ export function SourceShelves(p: SourceShelvesProps) {
         onSave={(settings) => newsOpen ? p.onSave(newsOpen.source, settings) : undefined}
         onTest={() => newsOpen && p.onTest(newsOpen.source)}
       />
-      <EventSourcePanel source={eventOpen} deck={deck} onClose={() => setOpenEvent(null)} />
+      <EventSourcePanel source={eventOpen} deck={deck} onClose={closeEvent} />
     </div>
   );
 }

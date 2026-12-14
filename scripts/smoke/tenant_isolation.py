@@ -104,5 +104,21 @@ except Exception as error:
 code = json.loads(body).get("code") if status != 200 else None
 check("retired story reader refuses anonymous callers", status in (401, 403, 404) and code in ("42501", "PGRST202"), str(status))
 
+# Desk health includes a review source id: neither health nor identity may leak anonymously.
+req = urllib.request.Request(
+    f"{SUPA}/rest/v1/rpc/get_feed_health",
+    data=json.dumps({"p_topic_id": FEED}).encode(),
+    headers={"Content-Type": "application/json", "apikey": ANON, "Authorization": f"Bearer {ANON}"},
+    method="POST",
+)
+try:
+    with urllib.request.urlopen(req, timeout=40) as response:
+        status, body = response.status, response.read().decode()
+except urllib.error.HTTPError as error:
+    status, body = error.code, error.read().decode()
+except Exception:
+    status, body = 0, "network error"
+check("Desk health and review source refuse anonymous callers", status in (401, 403) or (status == 200 and json.loads(body) == []), str(status))
+
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)

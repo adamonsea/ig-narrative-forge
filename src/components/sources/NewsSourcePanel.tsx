@@ -80,7 +80,6 @@ export function NewsSourcePanel({
     || (trust && trustDays !== (Number(source.scraping_config?.trusted_max_age_days) || 1))
     || (FEATURES.ownContent && (own !== Boolean(source.is_own) || (own && ownMode !== (source.own_mode ?? 'as_written')))));
   const archived = source?.is_active === false;
-  const problem = source?.last_failure_reason || source?.last_error;
 
   return (
     <Sheet open={Boolean(source)} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -91,7 +90,7 @@ export function NewsSourcePanel({
               <div className="flex items-center gap-3">
                 <SourceIcon domain={source.canonical_domain || ""} size="lg" />
                 <div className="min-w-0">
-                  <SheetTitle className="truncate text-lg leading-snug">{source.source_name}</SheetTitle>
+                  <SheetTitle className="truncate text-2xl font-semibold leading-snug">{source.source_name}</SheetTitle>
                   <SheetDescription asChild>
                     <p className="truncate text-sm text-muted-foreground">
                       {source.feed_url ? (
@@ -114,6 +113,11 @@ export function NewsSourcePanel({
                   <Button onClick={onGather} disabled={gathering || !source.feed_url}>
                     {gathering ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="mr-2 h-4 w-4" aria-hidden="true" />}
                     {gathering ? "Gathering…" : "Gather now"}
+                  </Button>
+                )}
+                {!archived && verdict.health === "failing" && source.feed_url && (
+                  <Button variant="outline" asChild>
+                    <a href={source.feed_url} target="_blank" rel="noopener noreferrer"><ExternalLink className="mr-2 h-4 w-4" aria-hidden="true" />Open page</a>
                   </Button>
                 )}
                 {!archived && verdict.health === "failing" && (Number(source.consecutive_failures) || 0) > 0 && (
@@ -157,12 +161,6 @@ export function NewsSourcePanel({
                 {typeof source.stories_published_total === "number" && <li>{source.stories_published_total} stories in the feed so far</li>}
               </ul>
             </PanelSection>
-
-            {problem && (
-              <PanelSection title="Last check">
-                <p className="rounded-lg bg-muted p-3 text-base text-muted-foreground">{problem}</p>
-              </PanelSection>
-            )}
 
             <PanelSection title="Settings">
               <div className="space-y-2">

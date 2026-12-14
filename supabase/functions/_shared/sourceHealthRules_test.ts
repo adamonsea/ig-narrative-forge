@@ -1,5 +1,5 @@
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { stoppedAfterChange, brokenKind, chunk, feedTemperature, judgeSource, medianGapDays, newAlertKeys } from './sourceHealthRules.ts';
+import { stoppedAfterChange, brokenKind, chunk, feedTemperature, judgeEventSource, judgeSource, medianGapDays, newAlertKeys } from './sourceHealthRules.ts';
 
 const DAY = 86_400_000;
 const now = Date.UTC(2026, 11, 5, 9);
@@ -36,6 +36,21 @@ Deno.test('Invalid URL from our seen-URL check is a Curatr bug', () => {
 
 Deno.test('new source with nothing yet is healthy', () => {
   assertEquals(judgeSource({ now, createdAt: daysAgo(2), arrivals: [], error: null, errorAt: null }).state, 'healthy');
+});
+
+Deno.test('event source with upcoming inventory is healthy without new arrivals', () => {
+  const v = judgeEventSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(20)], error: null, errorAt: null }, 19);
+  assertEquals([v.state, v.broken_kind], ['healthy', null]);
+});
+
+Deno.test('event read failure stays broken even with older upcoming inventory', () => {
+  const v = judgeEventSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(1)], error: 'HTTP 404', errorAt: daysAgo(0.1) }, 19);
+  assertEquals([v.state, v.broken_kind], ['broken', 'site']);
+});
+
+Deno.test('event source with no error and no upcoming inventory is quiet, not broken', () => {
+  const v = judgeEventSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(20)], error: null, errorAt: null }, 0);
+  assertEquals([v.state, v.broken_kind], ['quiet', null]);
 });
 
 Deno.test('feed below half its normal week is flagged', () => {

@@ -8467,6 +8467,8 @@ export type Database = {
         Returns: {
           checked_at: string
           owner_action: string
+          review_source_id: string
+          review_source_kind: string
           status: string
         }[]
       }

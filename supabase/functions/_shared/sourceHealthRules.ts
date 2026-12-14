@@ -92,6 +92,21 @@ export function judgeSource(s: SourceSignals): SourceVerdict {
   return { ...base, state: 'quiet', broken_kind: null, detail: gap ? `${silent} (normally every ${gap} days)` : silent };
 }
 
+/** Events have durable upcoming inventory: a current read error is broken, silence alone is quiet. */
+export function judgeEventSource(s: SourceSignals, upcoming: number): SourceVerdict {
+  const gap = medianGapDays(s.arrivals);
+  const last = s.arrivals.length ? Math.max(...s.arrivals) : null;
+  const recentError = !!s.error && s.errorAt !== null && (s.now - s.errorAt) / DAY <= RECENT_ERROR_DAYS;
+  if (recentError) {
+    const kind = brokenKind(s.error!);
+    return { normal_gap_days: gap, last_arrival_at: last, state: 'broken', broken_kind: kind, detail: s.error!.slice(0, 300) };
+  }
+  if (upcoming > 0) {
+    return { normal_gap_days: gap, last_arrival_at: last, state: 'healthy', broken_kind: null, detail: `${upcoming} upcoming in the feed` };
+  }
+  return judgeSource(s);
+}
+
 export interface FeedTemp {
   arrived_24h: number;
   arrived_7d: number;

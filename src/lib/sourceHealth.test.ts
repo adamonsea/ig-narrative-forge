@@ -23,14 +23,16 @@ describe("source health follows each source's own rhythm", () => {
     expect(newsSourceHealth({ arrivalDays: every4.slice(0, 5), today: "2026-11-15" }).health).toBe("quiet");
   });
 
-  it("red after 3 failed reads in a row, whatever the rhythm", () => {
-    expect(newsSourceHealth({ arrivalDays: daily.concat("2026-11-17"), consecutiveFailures: 3, today }).health).toBe("failing");
+  it("red after 3 failed reads in a row, with human wording and no technical detail", () => {
+    const verdict = newsSourceHealth({ arrivalDays: daily.concat("2026-11-17"), consecutiveFailures: 3, lastError: "HTTP 404 at /private-detail", today });
+    expect(verdict.health).toBe("failing");
+    expect(verdict.reason).toBe("This page couldn't be found. The link may have changed.");
     expect(newsSourceHealth({ arrivalDays: daily.concat("2026-11-17"), consecutiveFailures: 2, today }).health).toBe("healthy");
   });
 
-  it("red after nothing in 14 days, even for a weekly source", () => {
+  it("silence alone is amber, even after 14 days for a weekly source", () => {
     const weekly = ["2026-10-01", "2026-10-08", "2026-10-15", "2026-10-22", "2026-11-03"];
-    expect(newsSourceHealth({ arrivalDays: weekly, today }).health).toBe("failing");
+    expect(newsSourceHealth({ arrivalDays: weekly, today }).health).toBe("quiet");
     expect(newsSourceHealth({ arrivalDays: weekly, today: "2026-11-16" }).health).toBe("healthy");
   });
 
@@ -39,16 +41,22 @@ describe("source health follows each source's own rhythm", () => {
     expect(newsSourceHealth({ arrivalDays: ["2026-11-11"], today }).health).toBe("healthy");
   });
 
-  it("new sources: neutral for 3 days, amber until 14, then red", () => {
+  it("new sources: neutral for 3 days, then amber rather than broken", () => {
     expect(newsSourceHealth({ arrivalDays: [], addedAt: "2026-11-16T10:00:00Z", today }).health).toBe("new");
     expect(newsSourceHealth({ arrivalDays: [], addedAt: "2026-11-10T10:00:00Z", today }).health).toBe("quiet");
-    expect(newsSourceHealth({ arrivalDays: [], addedAt: "2026-11-01T10:00:00Z", today }).health).toBe("failing");
+    expect(newsSourceHealth({ arrivalDays: [], addedAt: "2026-11-01T10:00:00Z", today }).health).toBe("quiet");
   });
 
-  it("events sources: two empty checks red, nothing coming up amber", () => {
-    expect(eventSourceHealth({ consecutiveEmptyChecks: 2, lastCheckedAt: "x", upcoming: 5 }).health).toBe("failing");
-    expect(eventSourceHealth({ consecutiveEmptyChecks: 0, lastCheckedAt: "x", upcoming: 0 }).health).toBe("quiet");
-    expect(eventSourceHealth({ consecutiveEmptyChecks: 1, lastCheckedAt: "x", upcoming: 3 }).health).toBe("healthy");
+  it("events sources: upcoming inventory is healthy, empty inventory is quiet", () => {
+    expect(eventSourceHealth({ lastCheckedAt: "x", upcoming: 5 }).health).toBe("healthy");
+    expect(eventSourceHealth({ lastCheckedAt: "x", upcoming: 0 }).health).toBe("quiet");
+  });
+
+  it("a genuine event read failure needs review even with older upcoming events", () => {
+    const verdict = eventSourceHealth({ lastError: "HTTP 404 at /internal-path", lastCheckedAt: "x", upcoming: 5 });
+    expect(verdict.health).toBe("failing");
+    expect(verdict.reason).toBe("This page couldn't be found. The link may have changed.");
+    expect(verdict.reason).not.toContain("404");
   });
 
   it("sources needing attention are pinned first: red, amber, then the rest by name", () => {

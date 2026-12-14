@@ -1,3 +1,6 @@
+## Human source health and review (14 Dec)
+- [x] Empty event readings no longer count as broken; current read errors stay visible even with upcoming events. Desk Fix becomes Review and opens the affected loaded source panel; raw errors become plain language. Guarded health returns one exact target; wrong-feed ids open nothing. 28 focused rule/UI tests, real drawers at 1280/385/320, feed 15/15 and tenant 25/25 passed. Live health re-run: 63 healthy, 15 quiet, 7 site problems, 0 Curatr bugs; Discover Seaford healthy with 19 upcoming. Signed-in Desk click not browser-checked on the external backend. Backend deployed; frontend not published.
+
 ## Quiet event-source addition (14 Dec)
 - [x] Readable zero-event pages can be named and saved; failed reads stay errors. Six UI tests, 28 reader tests, desktop/385px/320px real-panel fixtures, feed 15/15 and tenant 24/24 passed. Hidden Beach live preview found 17 events; source not saved. Signed-in page not checked: local preview has an unrelated loading error.
 

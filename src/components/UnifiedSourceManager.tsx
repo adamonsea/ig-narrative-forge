@@ -122,6 +122,8 @@ interface UnifiedSourceManagerProps {
   topicType?: 'regional' | 'keyword' | undefined;
   // Stats for contextual prompts
   articleCount?: number | undefined;
+  reviewSource?: { id: string; kind: 'news' | 'events' } | undefined;
+  onReviewClose?: (() => void) | undefined;
 }
 
 export const UnifiedSourceManager = ({ 
@@ -135,7 +137,9 @@ export const UnifiedSourceManager = ({
   topicName,
   keywords,
   topicType,
-  articleCount = 0
+  articleCount = 0,
+  reviewSource,
+  onReviewClose,
 }: UnifiedSourceManagerProps) => {
   const { toast } = useToast();
   const [sources, setSources] = useState<ContentSource[]>([]);
@@ -1677,6 +1681,8 @@ export const UnifiedSourceManager = ({
           } as any)}
           onTest={(s) => handleTestSource(s as ContentSource)}
           onBackfill={(s, days) => handleBackfill(days, s.id)}
+          reviewSource={reviewSource}
+          onReviewClose={onReviewClose}
         />
       )}
 

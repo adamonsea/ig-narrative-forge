@@ -3,7 +3,7 @@ import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { feedTemperature, judgeSource, newAlertKeys, type SourceVerdict } from '../_shared/sourceHealthRules.ts';
+import { feedTemperature, judgeEventSource, judgeSource, newAlertKeys, type SourceVerdict } from '../_shared/sourceHealthRules.ts';
 import { probeSource } from '../_shared/sourceHealRuntime.ts';
 import { canHeal } from '../_shared/sourceHeal.ts';
 import { gatherChangeTimes } from '../_shared/gatherChanges.ts';
@@ -79,6 +79,10 @@ serve(async (req) => {
     // Live pipeline arrivals
     const arrivals = await pageAll(() => supabase.from('topic_articles').select('source_id, topic_id, created_at').gte('created_at', since).order('created_at'));
     const eventRows = await pageAll(() => supabase.from('events').select('event_source_id, created_at').gte('created_at', since).not('event_source_id', 'is', null).order('created_at'));
+    const londonToday = new Date(now).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+    const upcomingRows = await pageAll(() => supabase.from('events').select('event_source_id').eq('status', 'published').gte('start_date', londonToday).not('event_source_id', 'is', null));
+    const upcomingBySource = new Map<string, number>();
+    for (const e of upcomingRows) upcomingBySource.set(e.event_source_id, (upcomingBySource.get(e.event_source_id) ?? 0) + 1);
     const bySource = new Map<string, number[]>(); const byTopic = new Map<string, number[]>();
     for (const a of arrivals) {
       const t = Date.parse(a.created_at);
@@ -124,8 +128,8 @@ serve(async (req) => {
       const a = byEventSource.get(s.id) ?? [];
       let host: string | null = null; try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch { /* keep null */ }
       rows.push({ id: s.id, kind: 'events', name: s.name || host || 'Events source', domain: host, topic_id: s.topic_id,
-        v: judgeSource({ now, createdAt: s.created_at ? Date.parse(s.created_at) : null, arrivals: a.filter((t) => now - t <= 30 * DAY),
-          error: s.last_error ?? null, errorAt: s.last_error && s.last_checked_at ? Date.parse(s.last_checked_at) : null }),
+        v: judgeEventSource({ now, createdAt: s.created_at ? Date.parse(s.created_at) : null, arrivals: a.filter((t) => now - t <= 30 * DAY),
+          error: s.last_error ?? null, errorAt: s.last_error && s.last_checked_at ? Date.parse(s.last_checked_at) : null }, upcomingBySource.get(s.id) ?? 0),
         a24: a.filter((t) => now - t <= DAY).length, a7: a.filter((t) => now - t <= 7 * DAY).length });
     }
 

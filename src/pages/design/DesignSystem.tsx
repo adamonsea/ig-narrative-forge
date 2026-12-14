@@ -286,7 +286,7 @@ export default function DesignSystem() {
                   <p className="text-base font-medium">{{ healthy: "Bournefree", quiet: "Sussex Express", failing: "Eastbourne Herald", new: "Towner" }[h]}</p>
                   <p className={cn("mt-1 flex items-center gap-2 text-sm", HEALTH_TEXT[h])}>
                     <span className={cn("h-2 w-2 rounded-full", HEALTH_DOT[h])} />
-                    {{ healthy: "Flowing", quiet: "Quiet", failing: "Can't read", new: "New" }[h]}
+                    {{ healthy: "Flowing", quiet: "Quiet", failing: "Needs review", new: "New" }[h]}
                   </p>
                 </div>
               ))}

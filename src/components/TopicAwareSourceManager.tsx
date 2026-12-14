@@ -9,6 +9,8 @@ interface TopicAwareSourceManagerProps {
   topicType?: 'regional' | 'keyword' | undefined;
   region?: string | undefined;
   articleCount?: number | undefined;
+  reviewSource?: { id: string; kind: 'news' | 'events' } | undefined;
+  onReviewClose?: (() => void) | undefined;
 }
 
 export const TopicAwareSourceManager = ({ 
@@ -19,7 +21,9 @@ export const TopicAwareSourceManager = ({
   keywords,
   topicType,
   region,
-  articleCount = 0
+  articleCount = 0,
+  reviewSource,
+  onReviewClose,
 }: TopicAwareSourceManagerProps) => {
   if (selectedTopicId) {
     return (
@@ -33,6 +37,8 @@ export const TopicAwareSourceManager = ({
         topicType={topicType}
         region={region}
         articleCount={articleCount}
+        reviewSource={reviewSource}
+        onReviewClose={onReviewClose}
       />
     );
   }
@@ -45,6 +51,8 @@ export const TopicAwareSourceManager = ({
         onSourcesChange={onSourcesChange}
         title="Legacy Source Manager"
         description="Please use the topic-specific source management instead"
+        reviewSource={reviewSource}
+        onReviewClose={onReviewClose}
       />
     </div>
   );
