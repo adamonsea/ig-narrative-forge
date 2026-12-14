@@ -14,6 +14,12 @@ The three suspects:
 - Source picking skipping them: confirmed for bbc.co.uk only, and only because its feed link is off. Ruled out for the other three, which were read on 13 Dec.
 - Parser failing quietly: still open for the three Original Gravity sources. Zero arrivals with no error looks the same as a quiet publisher.
 
+## Fifth source check (done, read-only)
+I listed active sources that had arrivals on 3 or more days before 7 Dec and nothing since:
+- BBC News Science & Environment on Eastbourne Briefing: the same pattern as bbc.co.uk. Its link is off and it was last read at 16:41 on 7 Dec. That makes two BBC links on that feed, both off, both last read just before the gate went live. Before the gate, gathering ignored whether a link was on. So these links may have been off for a long time without it showing. No record shows when they were switched off.
+- GoNintendo on Pokémon Junior: still read (14 Dec 06:20, no failures) but nothing since 6 Dec. It is not flagged yet. Same read-but-empty question as the Original Gravity three.
+- Sussex Bylines: already in the report as a site problem, so left alone.
+
 ## Proposed fix scope
 A. Health check (the real defect, shared code):
 - Skip sources whose feed link is off, or show them as "Off for this feed", never broken.
@@ -21,9 +27,9 @@ A. Health check (the real defect, shared code):
 - Change the wording so a marker is never stated as the cause: "Went quiet after a gather change on <date>".
 - Add tests for each case: link off, setup batch only, and a genuine stop.
 
-B. bbc.co.uk: ask Adam whether Eastbourne Briefing should have it switched on. Do not switch it on without him.
+B. bbc.co.uk and BBC Science & Environment: ask Adam whether Eastbourne Briefing should have it switched on. Do not switch it on without him.
 
-C. Original Gravity three: a read-only check for each source. Read its feed or page now, list the items found, and for each one record whether it was a duplicate, too old, not relevant or failed to parse. Fix shared code only if this shows a parser fault.
+C. Original Gravity three and GoNintendo: a read-only check for each source. Read its feed or page now, list the items found, and for each one record whether it was a duplicate, too old, not relevant or failed to parse. Fix shared code only if this shows a parser fault.
 
 D. Fifth source check: list every active, linked source that arrived on 3+ distinct days before 7 Dec and has had nothing since. Then split them into errors, read-but-empty and link off.
 
