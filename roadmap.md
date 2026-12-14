@@ -1,3 +1,6 @@
+## Quiet event-source addition (14 Dec)
+- [x] Readable zero-event pages can be named and saved; failed reads stay errors. Six UI tests, 28 reader tests, desktop/385px/320px real-panel fixtures, feed 15/15 and tenant 24/24 passed. Hidden Beach live preview found 17 events; source not saved. Signed-in page not checked: local preview has an unrelated loading error.
+
 ## Gather health review (14 Dec)
 - [x] Diagnosis: no gather change stopped the four sources. Two BBC links on Eastbourne Briefing are switched off; the three Original Gravity sources arrived once, in their setup batch on 1 Dec. The health check took timing for cause.
 - [x] BBC check: the main BBC source (bbc.co.uk/news, national lookout) is on and was read today. Nothing new from it since 1 Dec, which is normal for national stories filtered by place.

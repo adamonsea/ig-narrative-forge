@@ -82,11 +82,11 @@ const CandidateSchema = z.object({
   })),
 });
 
-async function textCandidates(pageText: string, url: string): Promise<unknown[]> {
+async function textCandidates(pageText: string, url: string): Promise<unknown[] | null> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   if (!apiKey) {
     console.warn('Text fallback skipped: LOVABLE_API_KEY not configured');
-    return [];
+    return null;
   }
   try {
     const provider = createOpenAI({
@@ -117,10 +117,10 @@ async function textCandidates(pageText: string, url: string): Promise<unknown[]>
       },
     });
     const output = await result.output;
-    return (output?.events ?? []).slice(0, 60);
+    return output?.events ? output.events.slice(0, 60) : null;
   } catch (e) {
     console.warn('Text fallback failed', e instanceof Error ? e.message : e);
-    return [];
+    return null;
   }
 }
 
@@ -332,6 +332,7 @@ export async function readWhatsOn(pasted: string): Promise<ReadResult> {
   const text = htmlToText(html);
   if (text.length < 80) return { events: [], method: null, name };
   const candidates = await textCandidates(text, page.finalUrl);
+  if (candidates === null) return { events: [], method: null, name, error: 'This page could not be checked. Try again.' };
   const verified = verifyTextCandidates(candidates as never[], text, page.finalUrl, today, anchorLinks(html, page.finalUrl));
   const events = upcomingUnique(verified, today, DAYS_AHEAD);
   console.log(`text fallback ${page.finalUrl}: ${candidates.length} candidates, ${verified.length} verified, ${events.length} upcoming`);

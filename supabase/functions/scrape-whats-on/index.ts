@@ -109,7 +109,7 @@ function readShared(reader: EventReader, url: string, fallbackName: string): Pro
   if (hit) return hit.result;
   const result = readSafely(reader, url, fallbackName);
   recentReads.set(key, { at: now, result });
-  result.then((r) => { if (r.error || !r.events.length) recentReads.delete(key); });
+  result.then((r) => { if (r.error) recentReads.delete(key); });
   return result;
 }
 
@@ -744,7 +744,7 @@ Deno.serve(async (req) => {
 
     if (body.action === 'preview' || body.action === 'save') {
       if (!isSystem && !(await userOwnsTopic(supabase, user!.id, body.topicId))) return json({ error: 'Not your feed' }, 403);
-      if (await isArchivedFeed(supabase, body.topicId)) return json({ success: true, skipped: true, reason: 'Feed unavailable', found: 0, examples: [] });
+      if (await isArchivedFeed(supabase, body.topicId)) return json({ success: false, error: 'This feed is unavailable.' }, 409);
       const pasted = body.url.trim();
       const nudge = platformRootNudge(pasted);
       if (nudge) return json({ success: false, kind: 'whats_on_page', found: 0, error: nudge, examples: [] }, body.action === 'save' ? 422 : 200);
@@ -760,7 +760,7 @@ Deno.serve(async (req) => {
       const summary = summarise(kind, result, verdicts);
       if (body.action === 'preview') return json({ success: true, ...summary });
 
-      if (!result.events.length) return json({ success: false, ...summary, error: summary.error || 'No upcoming events found at this address.' }, 422);
+      if (result.error) return json({ success: false, ...summary }, 422);
       const name = body.name?.trim() || result.name;
       const { data: source, error } = await supabase.from('event_sources').upsert({
         topic_id: body.topicId, url, name, kind, method: result.method, is_active: true, created_by: user?.id ?? null,
@@ -801,11 +801,11 @@ Deno.serve(async (req) => {
         const reader = readerFor(kind);
         const result = await readSafely(reader, newUrl, hostOf(newUrl));
         const { verdicts, scores } = await judgeAndScore(supabase, profiles, source.topic_id, result.events, newUrl, body.name || source.name);
-        if (!result.events.length) return json({ success: false, ...summarise(kind, result, verdicts), error: result.error || 'No upcoming events found at this address.' }, 422);
+        if (result.error) return json({ success: false, ...summarise(kind, result, verdicts) }, 422);
         await mirrorLegacyCalendarUrl(supabase, source, kind === 'calendar_feed' ? newUrl : null);
         // Captions on: stored events are carried over to the new address (adopted by link), not wiped
         const { data: prof } = await supabase.from('feed_editorial_profiles').select('enabled').eq('topic_id', source.topic_id).maybeSingle();
-        if (!prof?.enabled) await deleteUpcoming(supabase, source);
+        if (!prof?.enabled && result.events.length) await deleteUpcoming(supabase, source);
         const updated = { ...source, url: newUrl, kind, name: body.name || source.name };
         await supabase.from('event_sources').update({
           url: newUrl, kind, name: updated.name, method: result.method, last_checked_at: new Date().toISOString(),

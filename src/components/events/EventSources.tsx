@@ -114,7 +114,7 @@ export function EventSourceAddPanel({ topicId, url, onSaved }: { topicId: string
   };
 
   const example = preview?.examples?.[0] ?? null;
-  const usable = preview && (preview.found > 0 || (preview.excluded ?? 0) > 0);
+  const usable = preview && !preview.error;
 
   if (!preview) {
     return (
@@ -139,11 +139,10 @@ export function EventSourceAddPanel({ topicId, url, onSaved }: { topicId: string
             ? previewSentence(preview.found, example)
             : (preview.excluded ?? 0) > 0
               ? "None of the events here are in your area."
-              : previewSentence(0)}
+              : "No upcoming dates found. You can add this source."}
         </p>
       )}
       {preview.found > 0 && hiddenSentence(preview.excluded) && <p className="text-sm text-muted-foreground">{hiddenSentence(preview.excluded)}</p>}
-      {!usable && !preview.error && <Button variant="outline" onClick={retryPreview}>Check again</Button>}
       {saveError && <InlineError message={saveError} actionLabel="Try again" onAction={() => void save()} />}
       {usable && (
         <>
