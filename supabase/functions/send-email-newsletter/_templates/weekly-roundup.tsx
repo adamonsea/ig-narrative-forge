@@ -33,6 +33,7 @@ interface EmailEvent {
   time_label: string;
   location: string | null;
   url: string | null;
+  also?: { name: string; url: string }[];
 }
 
 interface WeeklyRoundupEmailProps {
@@ -210,6 +211,13 @@ const renderEvents = (events: EmailEvent[], heading: string, first: boolean, rul
               <Text style={eventTitle}>{eventHeadline(event.title)}</Text>
             )}
             {event.location && <Text style={eventLocation}>{event.location}</Text>}
+            {event.also && event.also.length > 0 && (
+              <Text style={eventLocation}>
+                Also at {event.also.map((m, i) => (
+                  <React.Fragment key={m.url}>{i > 0 ? ', ' : ''}<Link href={m.url} target="_blank" style={{ color: 'inherit', textDecoration: 'underline' }}>{m.name}</Link></React.Fragment>
+                ))}
+              </Text>
+            )}
           </Section>
         ))}
       </Section>

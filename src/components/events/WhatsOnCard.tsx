@@ -1,3 +1,4 @@
+import { AlsoAt } from "@/components/events/AlsoAt";
 import { useState } from "react";
 import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -139,6 +140,7 @@ export function WhatsOnCard({ events, today, label = "Next 2 weeks", title = "Wh
               Swipe for {events.length} {events.length === 1 ? "event" : "events"}
             </span>
           )}
+          {current && <AlsoAt event={current} className="basis-full" />}
           {suggestTopicId && (slide === 0 || slide === events.length) && <SuggestEventButton topicId={suggestTopicId} />}
         </div>
       </div>

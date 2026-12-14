@@ -1770,6 +1770,69 @@ export type Database = {
           },
         ]
       }
+      event_duplicate_decisions: {
+        Row: {
+          created_at: string
+          decided_by: string | null
+          decision: string
+          event_id: string
+          id: string
+          other_event_id: string
+          topic_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_by?: string | null
+          decision: string
+          event_id: string
+          id?: string
+          other_event_id: string
+          topic_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          decided_by?: string | null
+          decision?: string
+          event_id?: string
+          id?: string
+          other_event_id?: string
+          topic_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_duplicate_decisions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_duplicate_decisions_other_event_id_fkey"
+            columns: ["other_event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_duplicate_decisions_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_duplicate_decisions_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_field_edits: {
         Row: {
           edited_at: string
@@ -8189,6 +8252,15 @@ export type Database = {
         Args: { p_reason?: string; p_topic_id: string }
         Returns: string
       }
+      decide_event_duplicate: {
+        Args: {
+          p_decision: string
+          p_event_id: string
+          p_other_event_id: string
+          p_topic_id: string
+        }
+        Returns: boolean
+      }
       deduct_user_credits: {
         Args: {
           p_credits_amount: number
@@ -8233,6 +8305,10 @@ export type Database = {
         Args: { p_source_id: string; p_source_kind: string; p_topic_id: string }
         Returns: Json
       }
+      event_merged_away: { Args: { p_event_id: string }; Returns: boolean }
+      event_more_sources: { Args: { p_event_id: string }; Returns: Json }
+      event_text_key: { Args: { t: string }; Returns: string }
+      events_same_place: { Args: { a: string; b: string }; Returns: boolean }
       feed_api_events: {
         Args: {
           p_category?: string
@@ -8453,6 +8529,22 @@ export type Database = {
           region: string
           slug: string
           topic_type: string
+        }[]
+      }
+      get_event_duplicate_checks: {
+        Args: { p_topic_id: string }
+        Returns: {
+          event_id: string
+          location: string
+          other_event_id: string
+          other_location: string
+          other_source_name: string
+          other_start_time: string
+          other_title: string
+          source_name: string
+          start_date: string
+          start_time: string
+          title: string
         }[]
       }
       get_event_editorial: { Args: { p_event_id: string }; Returns: Json }
@@ -8885,6 +8977,7 @@ export type Database = {
           image_path: string
           is_free: boolean
           location: string
+          more_sources: Json
           price: string
           source_name: string
           source_url: string
@@ -9116,6 +9209,7 @@ export type Database = {
           description: string
           id: string
           location: string
+          more_sources: Json
           source_name: string
           source_url: string
           start_date: string

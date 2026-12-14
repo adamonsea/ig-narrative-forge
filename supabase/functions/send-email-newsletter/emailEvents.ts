@@ -24,6 +24,7 @@ export interface BaseEmailEvent {
   time_label: string;
   location: string | null;
   url: string | null;
+  also?: { name: string; url: string }[];
 }
 
 export interface EventDetails {

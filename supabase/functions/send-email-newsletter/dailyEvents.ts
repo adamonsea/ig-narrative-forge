@@ -7,6 +7,8 @@
  * (UK dates), soonest first, up to DAILY_EVENTS_PER_DAY for each day so a
  * busy today never pushes tomorrow out.
  */
+import { eventMoreSources, type EventSourceCredit } from '../_shared/eventMoreSources.ts';
+
 export const DAILY_EVENTS_PER_DAY = 3;
 
 export interface WhatsOnRow {
@@ -17,6 +19,7 @@ export interface WhatsOnRow {
   location: string | null;
   source_url: string | null;
   source_name: string | null;
+  more_sources?: unknown;
 }
 
 export interface DailyEmailEvent {
@@ -26,6 +29,8 @@ export interface DailyEmailEvent {
   time_label: string;
   location: string | null;
   url: string | null;
+  /** Other sources that listed the same event, credited under it. */
+  also: EventSourceCredit[];
 }
 
 /** Today's date in the UK as YYYY-MM-DD. */
@@ -54,6 +59,7 @@ export function pickDailyEvents(rows: WhatsOnRow[], today: string, perDay = DAIL
       time_label: r.start_time ? r.start_time.slice(0, 5) : 'All day',
       location: r.location || r.source_name || null,
       url: r.source_url || null,
+      also: eventMoreSources(r, r.more_sources),
     }));
 }
 

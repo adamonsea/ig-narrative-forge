@@ -92,6 +92,8 @@ export interface WhatsOnFeedEvent {
   description?: string | null | undefined;
   /** Curatr's stored copy of the listing photo (topic-assets path); individual cards only. */
   image_path?: string | null | undefined;
+  /** Other sources that listed the same event, credited on the card (event_more_sources). */
+  more_sources?: unknown;
 }
 
 const DAY = 86_400_000;

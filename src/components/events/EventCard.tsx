@@ -1,3 +1,4 @@
+import { AlsoAt } from "@/components/events/AlsoAt";
 import { memo, useEffect, useRef, useState, type ComponentType } from "react";
 import { ArrowUpRight, CalendarPlus, Check, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -196,13 +197,14 @@ function EventCardView({ event: e, brandColor, isOwner = false, currency = null,
         <div className="relative min-h-0 flex-1 overflow-hidden">
           <EmblaSlideCarousel slides={[first, second]} height="100%" showDots dotStyle="instagram" ariaLabel={`Event: ${title}`} />
         </div>
-        <div className="flex min-h-[68px] items-center justify-center p-4">
+        <div className="flex min-h-[68px] flex-col items-center justify-center gap-2 p-4">
           {e.source_url && (
             <a href={e.source_url} target="_blank" rel="noopener noreferrer" className={PILL}
               onClick={() => { if (!isOwner) recordEventClick(e.id, eventLinkKind(e)); }}>
               More at {source}<ArrowUpRight className="h-4 w-4" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
             </a>
           )}
+          <AlsoAt event={e} />
         </div>
       </div>
     </Card>

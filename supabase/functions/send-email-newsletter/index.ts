@@ -1,3 +1,4 @@
+import { eventMoreSources, type EventSourceCredit } from '../_shared/eventMoreSources.ts';
 import React from 'npm:react@18.3.1'
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -48,6 +49,7 @@ interface EmailEvent {
   time_label: string;
   location: string | null;
   url: string | null;
+  also: EventSourceCredit[];
 }
 
 
@@ -480,6 +482,7 @@ serve(async (req) => {
           time_label: e.start_time ? e.start_time.slice(0, 5) : 'All day',
           location: e.location || e.source_name || null,
           url: e.source_url || null,
+          also: eventMoreSources(e, (e as WhatsOnRow).more_sources),
         }));
       }
       console.log(`🎪 Found ${upcomingEvents.length} events in the week ahead for the weekly email`);

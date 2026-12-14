@@ -270,3 +270,4 @@ Parked: audio briefings (already parked).
 - [x] Default suite 289/289, extra Vitest 5/5, Deno 234/234; isolated Bun 554 pass, one existing event-title assertion fails (unchanged). Feed smoke 15/15, isolation 24/24. Booking controls checked on phone; booking hand-off and pin picker tests pass. Build OK; no app publish.
 - [ ] Signed-in live generation/writing/publishing/Live now/Sources and actual scheduled reset/newsletter delivery await an available owner session or observed legitimate run; no test accounts, emails or production resets created.
 - Scene tap circles misaligned after mobile zoom (Editor, Publish): fixed; estimate <1 credit, actual: see meter.
+- [x] Duplicate events (14 Dec): one card, every source credited; near matches checked on the Desk.

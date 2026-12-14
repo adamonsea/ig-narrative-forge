@@ -18,6 +18,7 @@ import { DeskBadge, DeskCard, MetaLine } from "@/components/topic-pipeline/DeskC
 import { Textarea } from "@/components/ui/textarea";
 import { InlineError } from "@/components/ui/editorial";
 import { EventSocialPack } from "@/components/events/social/EventSocialPack";
+import { DuplicateChecks } from "@/components/events/DuplicateChecks";
 import { EventPictureEditor } from "@/components/picture-edit/EventPictureEditor";
 import { EventEditorialPanel } from "@/components/events/EventEditorialPanel";
 
@@ -506,6 +507,7 @@ export function ComingUpPanel({ toCheck = [], upcoming, leftOut, today, actions,
       {topicId && <CategorySuggestion topicId={topicId} />}
       {topicId && <ClusterSuggestion topicId={topicId} />}
       <ToCheckList events={toCheck} today={today} actions={actions} onOpen={(e) => setOpen({ ...e, state: "waiting" })} />
+      {topicId && <DuplicateChecks topicId={topicId} today={today} />}
       <FlaggedList events={upcoming.filter((e) => e.state === "live" && liveAreaFlag(e.exclusion_reason, e.area_confirmed))} today={today} actions={actions} onOpen={setOpen} />
       <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1" role="tablist" aria-label="Which events">
         {tabs.map((t) => (

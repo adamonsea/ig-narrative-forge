@@ -43,6 +43,13 @@ export const EventCards = ({ events, heading, brand }: { events: RichEmailEvent[
                 {e.source_name ? `More at ${e.source_name}` : 'More info'} →
               </Link>
             )}
+            {e.also && e.also.length > 0 && (
+              <Text style={factsStyle}>
+                Also at {e.also.map((m, i) => (
+                  <React.Fragment key={m.url}>{i > 0 ? ', ' : ''}<Link href={m.url} target="_blank" style={{ color: 'inherit', textDecoration: 'underline' }}>{m.name}</Link></React.Fragment>
+                ))}
+              </Text>
+            )}
           </Section>
         </Section>
       );
