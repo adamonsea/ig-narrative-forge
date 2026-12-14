@@ -37,6 +37,7 @@ export interface SourceSignals {
 
 /** Silence after a code change, beyond which a previously normal source counts as a Curatr bug. */
 export const AFTER_CHANGE_DAYS = 2;
+export const MIN_RHYTHM_DAYS = 3;
 
 /** The change after which a source that was arriving normally went silent for 2+ days, if any. */
 export function stoppedAfterChange(now: number, arrivals: number[], changes: number[] = []): number | null {
@@ -44,7 +45,8 @@ export function stoppedAfterChange(now: number, arrivals: number[], changes: num
     if ((now - c) / DAY <= AFTER_CHANGE_DAYS) continue;
     if (arrivals.some((t) => t >= c)) return null;
     const before = arrivals.filter((t) => t < c && c - t <= 14 * DAY);
-    if (before.length < 3) return null;
+    // A rhythm needs arrivals on 3+ separate days; one setup batch is not a rhythm.
+    if (new Set(before.map((t) => Math.floor(t / DAY))).size < MIN_RHYTHM_DAYS) return null;
     const gap = medianGapDays(before);
     const silent = (now - Math.max(...before)) / DAY;
     return silent > quietAfterDays(gap) && (c - Math.max(...before)) / DAY <= quietAfterDays(gap) ? c : null;
@@ -81,7 +83,7 @@ export function judgeSource(s: SourceSignals): SourceVerdict {
   }
   const change = arrivingAsNormal ? null : stoppedAfterChange(s.now, s.arrivals, s.codeChanges);
   if (change !== null) {
-    return { ...base, state: 'broken', broken_kind: 'curatr', detail: `Curatr bug: arriving normally until a gather change on ${new Date(change).toISOString().slice(0, 10)}, nothing since` };
+    return { ...base, state: 'broken', broken_kind: 'curatr', detail: `Went quiet after a gather change on ${new Date(change).toISOString().slice(0, 10)}; cause not yet checked` };
   }
   if (arrivingAsNormal || (last === null && isNew)) {
     return { ...base, state: 'healthy', broken_kind: null, detail: last === null ? 'New source' : 'Arriving as normal' };

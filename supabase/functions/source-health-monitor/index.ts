@@ -68,7 +68,11 @@ serve(async (req) => {
       supabase.from('event_sources').select('id, name, url, topic_id, created_at, last_error, last_checked_at').eq('is_active', true),
     ]);
     if (nErr) throw nErr; if (eErr) throw eErr;
-    const news = (newsAll || []).filter((s) => s.topic_id && liveIds.has(s.topic_id));
+    // Judge only sources switched on for a live feed; switched-off links are never broken.
+    const { data: links, error: lErr } = await supabase.from('topic_sources').select('topic_id, source_id').eq('is_active', true);
+    if (lErr) throw lErr;
+    const linkOn = new Set((links || []).map((l) => `${l.topic_id}:${l.source_id}`));
+    const news = (newsAll || []).filter((s) => s.topic_id && liveIds.has(s.topic_id) && linkOn.has(`${s.topic_id}:${s.id}`));
     const evs = (eventAll || []).filter((s) => liveIds.has(s.topic_id));
     const archivedSources = (newsAll || []).length - news.length + (eventAll || []).length - evs.length;
 
@@ -156,6 +160,11 @@ serve(async (req) => {
       })), { onConflict: 'source_id' });
       if (error) throw error;
     }
+    // Drop verdicts for sources no longer judged (switched off, archived or deleted).
+    if (!test) {
+      const { error: pruneErr } = await supabase.from('source_health_checks').delete().lt('checked_at', iso);
+      if (pruneErr) throw pruneErr;
+    }
 
     // Feed temperature
     // deno-lint-ignore no-explicit-any
@@ -210,10 +219,10 @@ serve(async (req) => {
       const showRows = kind === 'daily' ? broken.filter((r) => freshSet.has(`broken:${r.id}:${r.v.broken_kind}`)) : broken;
       const html = `<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;max-width:760px;margin:0 auto;color:#111">
         <p style="font-size:18px;font-weight:600">${esc(lead)}.</p>
-        <p style="color:#555">Sources on live feeds: ${counts.healthy} healthy, ${counts.quiet} quiet, ${counts.broken_site + counts.broken_curatr} broken (${counts.broken_site} site, ${counts.broken_curatr} Curatr bug).</p>
+        <p style="color:#555">Sources on live feeds: ${counts.healthy} healthy, ${counts.quiet} quiet, ${counts.broken_site + counts.broken_curatr} broken (${counts.broken_site} site, ${counts.broken_curatr} ours to check).</p>
         <h3>Feed temperature</h3>
         <table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="text-align:left;background:#fafafa"><th style="padding:6px 8px">Feed</th><th style="padding:6px 8px">Arrived 24h / 7d</th><th style="padding:6px 8px">Normal</th><th style="padding:6px 8px">Last published</th><th style="padding:6px 8px">Healthy · quiet · broken</th></tr></thead><tbody>${temps.map(feedLine).join('')}</tbody></table>
-        ${showRows.filter((r) => r.v.broken_kind === 'curatr').length ? `<h3>Curatr bugs (ours to fix)</h3><ul>${showRows.filter((r) => r.v.broken_kind === 'curatr').map(srcLine).join('')}</ul>` : ''}
+        ${showRows.filter((r) => r.v.broken_kind === 'curatr').length ? `<h3>Ours to check</h3><ul>${showRows.filter((r) => r.v.broken_kind === 'curatr').map(srcLine).join('')}</ul>` : ''}
         ${showRows.filter((r) => r.v.broken_kind === 'site').length ? `<h3>Site problems</h3><ul>${showRows.filter((r) => r.v.broken_kind === 'site').map(srcLine).join('')}</ul>` : ''}
         ${kind !== 'daily' && quiet.length ? `<h3>Quiet (low priority)</h3><ul>${quiet.map(srcLine).join('')}</ul>` : ''}
         <p style="color:#555">Not checked: ${counts.archived_sources} source${counts.archived_sources === 1 ? '' : 's'} on archived or switched-off feeds.</p>

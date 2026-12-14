@@ -72,3 +72,15 @@ Deno.test('a source already quiet before the change stays quiet', () => {
   const v = judgeSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(12), daysAgo(13), daysAgo(14)], error: null, errorAt: null, codeChanges: [daysAgo(3)] });
   assertEquals(v.state, 'quiet');
 });
+
+Deno.test('one setup batch is not a rhythm, so silence after a change stays quiet', () => {
+  const batch = [daysAgo(6), daysAgo(6.001), daysAgo(6.002), daysAgo(6.003)];
+  assertEquals(stoppedAfterChange(now, batch, [daysAgo(3)]), null);
+  assertEquals(judgeSource({ now, createdAt: daysAgo(8), arrivals: batch, error: null, errorAt: null, codeChanges: [daysAgo(3)] }).state, 'quiet');
+});
+
+Deno.test('a flagged stop names timing, never a cause', () => {
+  const v = judgeSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(3.2), daysAgo(4), daysAgo(5), daysAgo(6)], error: null, errorAt: null, codeChanges: [daysAgo(3)] });
+  assertEquals(v.detail.startsWith('Went quiet after a gather change'), true);
+  assertEquals(/bug/i.test(v.detail), false);
+});

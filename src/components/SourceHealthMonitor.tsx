@@ -88,7 +88,7 @@ export const SourceHealthMonitor = () => {
           <>
             {run && (
               <p className="text-sm">
-                {run.healthy} healthy · {run.quiet} quiet · {run.broken_site + run.broken_curatr} broken ({run.broken_site} site, {run.broken_curatr} Curatr bug) · {run.archived_sources} not checked on archived feeds
+                {run.healthy} healthy · {run.quiet} quiet · {run.broken_site + run.broken_curatr} broken ({run.broken_site} site, {run.broken_curatr} ours to check) · {run.archived_sources} not checked on archived feeds
               </p>
             )}
             <div className="flex gap-2" role="tablist" aria-label="Feeds">
@@ -123,7 +123,7 @@ export const SourceHealthMonitor = () => {
                     <p className="font-medium truncate">
                       {s.source_name}
                       <span className="ml-2 font-normal text-muted-foreground">
-                        {s.status === 'broken' ? (s.broken_kind === 'curatr' ? 'Curatr bug' : 'Site problem') : 'Quiet'} · {feedName.get(s.topic_id!)}{s.source_kind === 'events' ? ' · events' : ''}
+                        {s.status === 'broken' ? (s.broken_kind === 'curatr' ? 'Ours to check' : 'Site problem') : 'Quiet'} · {feedName.get(s.topic_id!)}{s.source_kind === 'events' ? ' · events' : ''}
                       </span>
                     </p>
                     {s.reason_detail && <p className="text-muted-foreground break-words">{s.reason_detail}</p>}
