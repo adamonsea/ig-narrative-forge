@@ -9,6 +9,7 @@ import { isBillingEnforced } from '../_shared/allowance.ts';
 import { normaliseEmail, hashEmail } from '../_shared/emailIdentity.ts';
 import { MONTHLY_PRO_CREDITS, WELCOME_CREDITS, planByPriceId } from '../_shared/plans.ts';
 import { grantOwnerTopUp } from '../_shared/ownerTopUp.ts';
+import { ownedCustomerByEmail, subscriptionIsFor } from '../_shared/stripeCustomer.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -123,10 +124,8 @@ Deno.serve(async (req) => {
     }
 
     let customerId = row?.stripe_customer_id as string | undefined;
-    if (!customerId) {
-      const found = await stripe.customers.list({ email: user.email, limit: 1 });
-      customerId = found.data[0]?.id;
-    }
+    // An email match only counts when Stripe records this account on the customer.
+    if (!customerId) customerId = await ownedCustomerByEmail(stripe, user);
 
     // Recover paid top-ups even if the customer closed Checkout before returning.
     if (customerId) {
@@ -150,7 +149,7 @@ Deno.serve(async (req) => {
         status: 'all',
         limit: 10,
       });
-      const sub = subs.data.find((candidate) => candidate.status === 'active' || candidate.status === 'trialing');
+      const sub = subs.data.find((candidate) => (candidate.status === 'active' || candidate.status === 'trialing') && subscriptionIsFor(user.id, candidate));
       if (sub) {
         subscribed = true;
         status = sub.status;

@@ -2,6 +2,7 @@ import { safeReturnOrigin } from '../_shared/returnOrigin.ts';
 // Starts a Stripe Checkout session for a Curatr plan.
 import Stripe from 'https://esm.sh/stripe@14.21.0';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { ownedCustomerByEmail, subscriptionIsFor } from '../_shared/stripeCustomer.ts';
 import { getUser } from '../_shared/auth.ts';
 import { handleAgencyBilling, isAgencyAction } from '../_shared/agencyBilling.ts';
 import { planById, priceIdFor, type BillingInterval } from '../_shared/plans.ts';
@@ -61,12 +62,13 @@ Deno.serve(async (req) => {
     if (existing?.stripe_customer_id) {
       customerId = existing.stripe_customer_id;
     } else {
-      const found = await stripe.customers.list({ email: user.email, limit: 1 });
-      customerId = found.data[0]?.id;
+      // An email match only counts when Stripe records this account on the customer;
+      // otherwise Checkout starts a new customer for this account.
+      customerId = await ownedCustomerByEmail(stripe, user);
     }
     if (!isTopUp && customerId) {
       const subscriptions = await stripe.subscriptions.list({ customer: customerId, status: 'all', limit: 10 });
-      if (subscriptions.data.some((item) => item.status === 'active' || item.status === 'trialing')) {
+      if (subscriptions.data.some((item) => (item.status === 'active' || item.status === 'trialing') && subscriptionIsFor(user.id, item))) {
         return json({ error: 'You already have Pro. Manage it from your dashboard.' }, 409);
       }
     }
