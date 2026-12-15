@@ -1867,6 +1867,7 @@ export type Database = {
         Row: {
           auto_publish: boolean
           consecutive_empty_checks: number
+          consecutive_failures: number
           created_at: string
           created_by: string | null
           id: string
@@ -1877,6 +1878,7 @@ export type Database = {
           last_event_count: number | null
           method: string | null
           name: string
+          next_check_after: string | null
           topic_id: string
           updated_at: string
           url: string
@@ -1885,6 +1887,7 @@ export type Database = {
         Insert: {
           auto_publish?: boolean
           consecutive_empty_checks?: number
+          consecutive_failures?: number
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1895,6 +1898,7 @@ export type Database = {
           last_event_count?: number | null
           method?: string | null
           name: string
+          next_check_after?: string | null
           topic_id: string
           updated_at?: string
           url: string
@@ -1902,6 +1906,7 @@ export type Database = {
         Update: {
           auto_publish?: boolean
           consecutive_empty_checks?: number
+          consecutive_failures?: number
           created_at?: string
           created_by?: string | null
           id?: string
@@ -1912,6 +1917,7 @@ export type Database = {
           last_event_count?: number | null
           method?: string | null
           name?: string
+          next_check_after?: string | null
           topic_id?: string
           updated_at?: string
           url?: string
@@ -8307,6 +8313,10 @@ export type Database = {
       }
       event_merged_away: { Args: { p_event_id: string }; Returns: boolean }
       event_more_sources: { Args: { p_event_id: string }; Returns: Json }
+      event_source_needs_review: {
+        Args: { p_error: string; p_failures: number; p_id: string }
+        Returns: boolean
+      }
       event_text_key: { Args: { t: string }; Returns: string }
       events_same_place: { Args: { a: string; b: string }; Returns: boolean }
       feed_api_events: {

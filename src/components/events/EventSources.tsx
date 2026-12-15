@@ -31,6 +31,7 @@ interface EventSource {
   last_checked_at: string | null;
   last_error: string | null;
   consecutive_empty_checks: number;
+  consecutive_failures?: number;
 }
 
 interface Preview {
@@ -197,7 +198,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0, 
     if (!topicId) return;
     const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
     const [{ data: rows }, { data: evs }, { data: fresh }] = await Promise.all([
-      supabase.from("event_sources").select("id, url, name, kind, auto_publish, is_active, last_checked_at, last_error, consecutive_empty_checks").eq("topic_id", topicId).order("created_at"),
+      supabase.from("event_sources").select("id, url, name, kind, auto_publish, is_active, last_checked_at, last_error, consecutive_empty_checks, consecutive_failures").eq("topic_id", topicId).order("created_at"),
       supabase.from("events").select("event_source_id").eq("topic_id", topicId).eq("status", "published").not("event_source_id", "is", null).gte("start_date", londonToday()).limit(2000),
       supabase.from("events").select("event_source_id, created_at").eq("topic_id", topicId).not("event_source_id", "is", null).gte("created_at", since).limit(2000),
     ]);
@@ -215,7 +216,7 @@ export function useEventSourcesDeck(topicId: string | undefined, reloadKey = 0, 
       ...s,
       upcoming: counts[s.id] ?? 0,
       dots: perDay[s.id] ?? Array(7).fill(0),
-      verdict: eventSourceHealth({ lastError: s.last_error, lastCheckedAt: s.last_checked_at, upcoming: counts[s.id] ?? 0 }),
+      verdict: eventSourceHealth({ lastError: s.last_error, lastCheckedAt: s.last_checked_at, consecutiveFailures: s.consecutive_failures, upcoming: counts[s.id] ?? 0 }),
     })));
   }, [topicId]);
 

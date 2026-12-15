@@ -65,7 +65,7 @@ serve(async (req) => {
     const [{ data: newsAll, error: nErr }, { data: eventAll, error: eErr }] = await Promise.all([
       supabase.from('content_sources').select('id, source_name, feed_url, canonical_domain, topic_id, created_at, last_failure_reason, last_failure_at, is_own')
         .eq('is_active', true).in('is_own', FEATURES.ownContent ? [false] : [false, true]),
-      supabase.from('event_sources').select('id, name, url, topic_id, created_at, last_error, last_checked_at').eq('is_active', true),
+      supabase.from('event_sources').select('id, name, url, topic_id, created_at, last_error, last_checked_at, consecutive_failures').eq('is_active', true),
     ]);
     if (nErr) throw nErr; if (eErr) throw eErr;
     // Judge only sources switched on for a live feed; switched-off links are never broken.
@@ -129,7 +129,7 @@ serve(async (req) => {
       let host: string | null = null; try { host = new URL(s.url).hostname.replace(/^www\./, ''); } catch { /* keep null */ }
       rows.push({ id: s.id, kind: 'events', name: s.name || host || 'Events source', domain: host, topic_id: s.topic_id,
         v: judgeEventSource({ now, createdAt: s.created_at ? Date.parse(s.created_at) : null, arrivals: a.filter((t) => now - t <= 30 * DAY),
-          error: s.last_error ?? null, errorAt: s.last_error && s.last_checked_at ? Date.parse(s.last_checked_at) : null }, upcomingBySource.get(s.id) ?? 0),
+          error: s.last_error ?? null, errorAt: s.last_error && s.last_checked_at ? Date.parse(s.last_checked_at) : null }, upcomingBySource.get(s.id) ?? 0, s.consecutive_failures ?? 0),
         a24: a.filter((t) => now - t <= DAY).length, a7: a.filter((t) => now - t <= 7 * DAY).length });
     }
 

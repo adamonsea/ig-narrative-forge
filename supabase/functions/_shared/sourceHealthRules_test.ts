@@ -43,9 +43,13 @@ Deno.test('event source with upcoming inventory is healthy without new arrivals'
   assertEquals([v.state, v.broken_kind], ['healthy', null]);
 });
 
-Deno.test('event read failure stays broken even with older upcoming inventory', () => {
-  const v = judgeEventSource({ now, createdAt: daysAgo(90), arrivals: [daysAgo(1)], error: 'HTTP 404', errorAt: daysAgo(0.1) }, 19);
-  assertEquals([v.state, v.broken_kind], ['broken', 'site']);
+Deno.test('one failed event check is not broken; three in a row are, or two with nothing upcoming', () => {
+  const sig = { now, createdAt: daysAgo(90), arrivals: [daysAgo(1)], error: 'HTTP 403', errorAt: daysAgo(0.1) };
+  assertEquals(judgeEventSource(sig, 19, 1).state, 'healthy');
+  assertEquals(judgeEventSource(sig, 19, 2).state, 'healthy');
+  assertEquals([judgeEventSource(sig, 19, 3).state, judgeEventSource(sig, 19, 3).broken_kind], ['broken', 'site']);
+  assertEquals(judgeEventSource(sig, 0, 1).state !== 'broken', true);
+  assertEquals(judgeEventSource(sig, 0, 2).state, 'broken');
 });
 
 Deno.test('event source with no error and no upcoming inventory is quiet, not broken', () => {

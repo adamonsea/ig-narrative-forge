@@ -43,3 +43,4 @@
 
 - Scheduled sweeps pace through `sweepPacing.ts` (jittered next runs, most overdue first, no new start after the budget); keeps feeds spread and every sweep inside the 150s gateway limit.
 - Capacity early warnings live only in `capacityWarnings.ts` (pure, tested), run by `queue-alert-monitor`; its Firecrawl cap is the one `firecrawl-scraper` enforces, so warning and limit never drift.
+- Failed event-source checks follow only `_shared/eventSourceFailures.ts` (re-exported in `src/lib`, mirrored by SQL `event_source_needs_review`): review threshold and blocked-site wait in one place, so the Sources tab, Desk notice, daily check and gatherer agree; scheduled runs skip `next_check_after`, owner Gather does not.

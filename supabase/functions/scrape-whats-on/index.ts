@@ -1,4 +1,5 @@
 import { isArchivedFeed } from '../_shared/liveFeeds.ts';
+import { failureStateAfterCheck } from '../_shared/eventSourceFailures.ts';
 import { categorizeEvent } from '../_shared/eventCategories.ts';
 import { eventHeadline, withEventHeadlines } from '../_shared/eventTitle.ts';
 import { factsHash } from '../_shared/editorial/caption.ts';
@@ -81,7 +82,7 @@ const Body = z.discriminatedUnion('action', [
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
-interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; auto_publish?: boolean }
+interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean }
 
 // ---------- reading ----------
 
@@ -499,6 +500,8 @@ async function checkSource(supabase: Db, profiles: Profiles, source: Source, pho
     last_event_count: result.events.length,
     consecutive_empty_checks: empty ? (source.consecutive_empty_checks || 0) + 1 : 0,
     last_error: result.error ?? storeError,
+    // One failed check is a blip; a site that blocks us is left alone for longer each time.
+    ...failureStateAfterCheck(source.consecutive_failures, result.error ?? storeError, Date.now()),
     method: result.method ?? source.method ?? null,
     updated_at: new Date().toISOString(),
   }).eq('id', source.id);
@@ -633,7 +636,9 @@ Deno.serve(async (req) => {
 
     if (body.action === 'refresh_all') {
       if (!isSystem) return json({ error: 'Unauthorized' }, 401);
-      const { data: sources, error } = await supabase.from('event_sources').select('id, topic_id').eq('is_active', true).order('last_checked_at', { ascending: true, nullsFirst: true }).limit(60);
+      const { data: sources, error } = await supabase.from('event_sources').select('id, topic_id').eq('is_active', true)
+        // Sources that blocked the last visit wait out their pause; the owner's own Gather still reads them.
+        .or(`next_check_after.is.null,next_check_after.lte.${new Date().toISOString()}`).order('last_checked_at', { ascending: true, nullsFirst: true }).limit(60);
       if (error) throw error;
       // Each source is read in its own request (its own CPU budget); photos run last, also on their own
       const self = `${Deno.env.get('SUPABASE_URL')}/functions/v1/scrape-whats-on`;
@@ -764,7 +769,7 @@ Deno.serve(async (req) => {
       const name = body.name?.trim() || result.name;
       const { data: source, error } = await supabase.from('event_sources').upsert({
         topic_id: body.topicId, url, name, kind, method: result.method, is_active: true, created_by: user?.id ?? null,
-        last_checked_at: new Date().toISOString(), last_event_count: result.events.length, consecutive_empty_checks: 0,
+        last_checked_at: new Date().toISOString(), last_event_count: result.events.length, consecutive_empty_checks: 0, consecutive_failures: 0, next_check_after: null,
         last_error: null, updated_at: new Date().toISOString(),
       }, { onConflict: 'topic_id,url' }).select('*').single();
       if (error) throw error;
@@ -809,7 +814,7 @@ Deno.serve(async (req) => {
         const updated = { ...source, url: newUrl, kind, name: body.name || source.name };
         await supabase.from('event_sources').update({
           url: newUrl, kind, name: updated.name, method: result.method, last_checked_at: new Date().toISOString(),
-          last_event_count: result.events.length, consecutive_empty_checks: 0, last_error: null, updated_at: new Date().toISOString(),
+          last_event_count: result.events.length, consecutive_empty_checks: 0, consecutive_failures: 0, next_check_after: null, last_error: null, updated_at: new Date().toISOString(),
         }).eq('id', source.id);
         await storeEvents(supabase, reader, updated, result.events, verdicts, scores);
         photosLater(supabase, source.id);

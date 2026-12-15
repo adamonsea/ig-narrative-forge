@@ -1,6 +1,8 @@
 // Pure rules for the daily source health check. No I/O, so every verdict is testable.
 // Measured only from the live pipeline (topic_articles for news, events for events sources).
 
+import { eventSourceNeedsReview } from './eventSourceFailures.ts';
+
 export type SourceState = 'healthy' | 'quiet' | 'broken';
 export type BrokenKind = 'site' | 'curatr';
 
@@ -92,19 +94,19 @@ export function judgeSource(s: SourceSignals): SourceVerdict {
   return { ...base, state: 'quiet', broken_kind: null, detail: gap ? `${silent} (normally every ${gap} days)` : silent };
 }
 
-/** Events have durable upcoming inventory: a current read error is broken, silence alone is quiet. */
-export function judgeEventSource(s: SourceSignals, upcoming: number): SourceVerdict {
+/** Events have durable upcoming inventory: repeated read errors are broken, one failed check or silence is not. */
+export function judgeEventSource(s: SourceSignals, upcoming: number, failures = 0): SourceVerdict {
   const gap = medianGapDays(s.arrivals);
   const last = s.arrivals.length ? Math.max(...s.arrivals) : null;
   const recentError = !!s.error && s.errorAt !== null && (s.now - s.errorAt) / DAY <= RECENT_ERROR_DAYS;
-  if (recentError) {
+  if (recentError && eventSourceNeedsReview(failures, upcoming, true)) {
     const kind = brokenKind(s.error!);
     return { normal_gap_days: gap, last_arrival_at: last, state: 'broken', broken_kind: kind, detail: s.error!.slice(0, 300) };
   }
   if (upcoming > 0) {
     return { normal_gap_days: gap, last_arrival_at: last, state: 'healthy', broken_kind: null, detail: `${upcoming} upcoming in the feed` };
   }
-  return judgeSource(s);
+  return judgeSource({ ...s, error: null, errorAt: null });
 }
 
 export interface FeedTemp {

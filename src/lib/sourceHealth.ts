@@ -1,9 +1,10 @@
+import { eventSourceNeedsReview } from "./eventSourceFailures";
 import { sourceErrorMessage } from "./userFacingError";
 
 /**
  * Source health on the Sources tab, judged against each source's own rhythm.
  *
- *   failing (red)  – recorded read failures, never silence alone
+ *   failing (red)  – repeated read failures, never silence or one failed check alone
  *   quiet (amber)  – unusually silent, or no upcoming events in the feed
  *   new (neutral)  – added under 3 days ago and nothing yet
  *   healthy (green)– otherwise
@@ -90,16 +91,21 @@ export function newsSourceHealth(i: NewsHealthInput): HealthVerdict {
 export interface EventsHealthInput {
   lastError?: string | null | undefined;
   lastCheckedAt?: string | null | undefined;
+  /** Failed checks in a row; one alone is a blip, not a broken source. */
+  consecutiveFailures?: number | null | undefined;
   upcoming: number;
 }
 
+export const RETRY_NOTE = "The last check didn't get through. Curatr will try again.";
+
 export function eventSourceHealth(i: EventsHealthInput): HealthVerdict {
-  if (i.lastError) {
+  if (eventSourceNeedsReview(i.consecutiveFailures, i.upcoming, !!i.lastError)) {
     return { health: "failing", label: "Needs review", reason: sourceErrorMessage(i.lastError) };
   }
+  const retry = i.lastError ? ` ${RETRY_NOTE}` : "";
   if (!i.lastCheckedAt) return { health: "new", label: "Not checked yet", reason: "Not checked yet. It's read twice a day." };
-  if (i.upcoming === 0) return { health: "quiet", label: "Nothing coming up", reason: "Nothing from here is in your feed right now." };
-  return { health: "healthy", label: "Flowing", reason: `${plural(i.upcoming, "event")} coming up in your feed.` };
+  if (i.upcoming === 0) return { health: "quiet", label: "Nothing coming up", reason: `Nothing from here is in your feed right now.${retry}` };
+  return { health: "healthy", label: "Flowing", reason: `${plural(i.upcoming, "event")} coming up in your feed.${retry}` };
 }
 
 const RANK: Record<SourceHealth, number> = { failing: 0, quiet: 1, new: 2, healthy: 3 };

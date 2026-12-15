@@ -52,8 +52,18 @@ describe("source health follows each source's own rhythm", () => {
     expect(eventSourceHealth({ lastCheckedAt: "x", upcoming: 0 }).health).toBe("quiet");
   });
 
-  it("a genuine event read failure needs review even with older upcoming events", () => {
-    const verdict = eventSourceHealth({ lastError: "HTTP 404 at /internal-path", lastCheckedAt: "x", upcoming: 5 });
+  it("one failed event check is a blip: the source stays healthy with a retry note", () => {
+    const verdict = eventSourceHealth({ lastError: "The page returned an error (403).", consecutiveFailures: 1, lastCheckedAt: "x", upcoming: 4 });
+    expect(verdict.health).toBe("healthy");
+    expect(verdict.reason).toBe("4 events coming up in your feed. The last check didn't get through. Curatr will try again.");
+    expect(eventSourceHealth({ lastError: "The page returned an error (403).", consecutiveFailures: 1, lastCheckedAt: "x", upcoming: 0 }).health).toBe("quiet");
+  });
+
+  it("an event source needs review after 3 failed checks in a row, or 2 with nothing coming up", () => {
+    const e = "HTTP 404 at /internal-path";
+    expect(eventSourceHealth({ lastError: e, consecutiveFailures: 2, lastCheckedAt: "x", upcoming: 5 }).health).toBe("healthy");
+    expect(eventSourceHealth({ lastError: e, consecutiveFailures: 2, lastCheckedAt: "x", upcoming: 0 }).health).toBe("failing");
+    const verdict = eventSourceHealth({ lastError: e, consecutiveFailures: 3, lastCheckedAt: "x", upcoming: 5 });
     expect(verdict.health).toBe("failing");
     expect(verdict.reason).toBe("This page couldn't be found. The link may have changed.");
     expect(verdict.reason).not.toContain("404");
