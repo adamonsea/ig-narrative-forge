@@ -153,7 +153,9 @@ Deno.serve(async (req) => {
       .from('stories')
       .select('id, title, slides(content), quality_score, created_at, topic_article_id, is_parliamentary, topic_articles!inner(topic_id)')
       .is('cover_illustration_url', null)
-      .in('status', ['ready', 'published'])
+      // Live stories only: a waiting story gets its picture when it is published.
+      .eq('status', 'published')
+      .eq('is_published', true)
       .neq('is_parliamentary', true)
       .gte('quality_score', minThreshold)
       .gte('created_at', sevenDaysAgo)

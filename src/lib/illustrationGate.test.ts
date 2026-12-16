@@ -1,6 +1,6 @@
 // run with: bun test ./src/lib/illustrationGate.test.ts
 import { describe, expect, it } from "bun:test";
-import { feedAllowsAutoPictures, isLiveStory, needsPublishIllustration } from "../../supabase/functions/_shared/illustration-gate.ts";
+import { automaticPictureBlock, feedAllowsAutoPictures, isLiveStory, needsPublishIllustration } from "../../supabase/functions/_shared/illustration-gate.ts";
 
 describe("paid pictures wait for publication", () => {
   it("a draft never gets an automatic picture", () => {
@@ -30,5 +30,21 @@ describe("owner's no-picture choices win on publish", () => {
   it("Autopilot with pictures on (or unset) still draws", () => {
     expect(feedAllowsAutoPictures({ automation_mode: "holiday", auto_illustrate_in_holiday: true })).toBe(true);
     expect(feedAllowsAutoPictures({ automation_mode: "holiday", auto_illustrate_in_holiday: null })).toBe(true);
+  });
+});
+
+describe("automatic pictures never run for a waiting story", () => {
+  it("a queued (ready) story is refused, even on a feed with pictures on", () => {
+    expect(automaticPictureBlock({ status: "ready", is_published: false }, { automation_mode: "holiday", auto_illustrate_in_holiday: true })).toBe("not_live");
+  });
+  it("a draft is refused", () => {
+    expect(automaticPictureBlock({ status: "draft", is_published: false }, null)).toBe("not_live");
+  });
+  it("a live story is allowed", () => {
+    expect(automaticPictureBlock({ status: "published", is_published: true }, null)).toBe(null);
+  });
+  it("owner choices still block a live story", () => {
+    expect(automaticPictureBlock({ status: "published", is_published: true, skip_auto_illustration: true }, null)).toBe("owner_opted_out");
+    expect(automaticPictureBlock({ status: "published", is_published: true }, { automation_mode: "holiday", auto_illustrate_in_holiday: false })).toBe("autopilot_pictures_off");
   });
 });

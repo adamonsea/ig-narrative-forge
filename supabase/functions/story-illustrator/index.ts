@@ -9,7 +9,7 @@ function imageTokenCostUsd(textIn: number, imageIn: number, out: number) {
   return (textIn * 5 + imageIn * 8 + out * 30) / 1_000_000
 }
 import { handleGroupArt } from './groupArt.ts'
-import { feedAllowsAutoPictures } from '../_shared/illustration-gate.ts'
+import { automaticPictureBlock } from '../_shared/illustration-gate.ts'
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { z } from 'https://deno.land/x/zod@v3.22.4/mod.ts'
@@ -479,12 +479,15 @@ serve(async (req) => {
           .maybeSingle()
         autoSettings = data
       }
-      const ownerSaidNo = (story as any).skip_auto_illustration === true
-      if (ownerSaidNo || !feedAllowsAutoPictures(autoSettings)) {
-        const reason = ownerSaidNo ? 'owner_opted_out' : 'autopilot_pictures_off'
+      // Waiting stories (draft, ready, queued) get no automatic picture until they are live.
+      const reason = automaticPictureBlock(story as any, autoSettings)
+      if (reason) {
         console.log(`Skipping automated illustration for story ${storyId}: ${reason}`)
+        const message = reason === 'not_live'
+          ? 'Automatic picture skipped: the story is not published yet.'
+          : 'Automatic picture skipped: the owner turned pictures off.'
         return new Response(
-          JSON.stringify({ success: true, skipped: true, reason, message: 'Automatic picture skipped: the owner turned pictures off.' }),
+          JSON.stringify({ success: true, skipped: true, reason, message }),
           { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         )
       }

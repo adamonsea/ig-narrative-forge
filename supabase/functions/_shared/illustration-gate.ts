@@ -34,5 +34,23 @@ export function feedAllowsAutoPictures(settings: AutoPictureSettings | null | un
   return !(settings?.automation_mode === "holiday" && settings?.auto_illustrate_in_holiday === false);
 }
 
+export type AutoPictureBlock = "not_live" | "owner_opted_out" | "autopilot_pictures_off";
+
+/**
+ * Why an automatic picture must not be drawn for this story, or null when it may.
+ * Checked inside story-illustrator for every automated call, so a waiting (draft, ready,
+ * queued) story never gets one whichever job asks. The owner's own picture button is
+ * not automated and is never blocked by this.
+ */
+export function automaticPictureBlock(
+  s: IllustrationGateStory,
+  settings: AutoPictureSettings | null | undefined,
+): AutoPictureBlock | null {
+  if (!isLiveStory(s)) return "not_live";
+  if (s.skip_auto_illustration === true) return "owner_opted_out";
+  if (!feedAllowsAutoPictures(settings)) return "autopilot_pictures_off";
+  return null;
+}
+
 /** Cheapest tier, the same one autopilot uses. */
 export const PUBLISH_ILLUSTRATION_MODEL = "gpt-image-2-low";
