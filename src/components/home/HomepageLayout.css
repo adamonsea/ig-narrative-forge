@@ -2,16 +2,23 @@
 .home-use-card { display: flex; flex-direction: column; }
 .home-use-card:focus-visible { outline: 2px solid hsl(var(--shop-mint)); outline-offset: -4px; }
 .home-use-icon { flex-shrink: 0; }
-.home-reader-scene { height: 340px; display: grid; place-items: center; }
-.home-reader-scene > div { width: 100%; zoom: .8; }
+/* Homepage scenes sit 10% smaller on desktop and 25% smaller on mobile.
+   zoom is the page-only lever: scene timing, markup and landing pages stay untouched. */
+.home-story-scene { zoom: .9; }
+.home-reader-scene { height: 306px; display: grid; place-items: center; }
+.home-reader-scene > div { width: 100%; zoom: .72; }
 .home-reader-scene .hs.mini { height: 420px; }
 
 @media (max-width: 767px) {
   .home-use-card { min-height: clamp(460px, 68svh, 580px); }
-  .home-story-scene { zoom: .74; }
+  .home-story-scene { zoom: .555; }
   .home-story-scene .hs { min-height: 0; padding: 24px 0; }
-  .home-reader-scene { height: 290px; }
-  .home-reader-scene > div { zoom: .7; }
+  /* The column is percentage-wide on phone, so zoom alone leaves its width untouched.
+     Narrowing it by the same 25% keeps the scene a uniform smaller copy of itself. */
+  .home-story-scene .hs .col { width: min(70.5%, 560px); }
+  .home-story-scene .hs .col.wide { width: min(72%, 820px); }
+  .home-reader-scene { height: 218px; }
+  .home-reader-scene > div { zoom: .525; }
   .home-reader-scene .hs.mini { height: 410px; }
 }
 /* Mobile: gentle proximity snap to each homepage section (homepage only). */
