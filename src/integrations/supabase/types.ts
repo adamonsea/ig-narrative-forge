@@ -2532,6 +2532,102 @@ export type Database = {
         }
         Relationships: []
       }
+      feed_link_arrivals: {
+        Row: {
+          arrival_date: string
+          created_at: string
+          id: number
+          link_id: string
+          topic_id: string
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          arrival_date: string
+          created_at?: string
+          id?: never
+          link_id: string
+          topic_id: string
+          visitor_id: string
+        }
+        Update: {
+          arrival_date?: string
+          created_at?: string
+          id?: never
+          link_id?: string
+          topic_id?: string
+          visitor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feed_link_arrivals_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "feed_links"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_link_arrivals_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_link_arrivals_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feed_links: {
+        Row: {
+          archived_at: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          tag: string
+          topic_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          tag: string
+          topic_id: string
+        }
+        Update: {
+          archived_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          tag?: string
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feed_links_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_links_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feed_temperature: {
         Row: {
           arrived_24h: number
@@ -9434,6 +9530,10 @@ export type Database = {
           p_user_agent?: string
           p_visitor_id: string
         }
+        Returns: undefined
+      }
+      record_link_arrival: {
+        Args: { p_feed: string; p_tag: string; p_visitor_id: string }
         Returns: undefined
       }
       record_newsletter_signup_attempt: {

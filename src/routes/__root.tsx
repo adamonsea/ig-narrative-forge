@@ -18,6 +18,7 @@ import { SystemErrorBoundary } from "@/components/SystemErrorBoundary";
 import { GlobalSEO } from "@/components/seo/GlobalSEO";
 import { useGoogleAnalytics } from "@/hooks/useGoogleAnalytics";
 import { useSiteVisitorTracking } from "@/hooks/useSiteVisitorTracking";
+import { startLinkArrival } from "@/lib/linkArrival";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { loadGoogleAnalyticsIfAllowed } from "@/lib/googleAnalyticsLoader";
 import { onReaderConsentChange } from "@/lib/readerConsent";
@@ -167,6 +168,7 @@ function SiteAnalyticsTracker() {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => startInstallTracking(), []);
+  useEffect(() => startLinkArrival(), []);
 
   // ported from main.tsx: notification service worker (hand-written /sw.js, push + click handling)
   useEffect(() => {
