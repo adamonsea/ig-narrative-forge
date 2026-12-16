@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Menu, X, HelpCircle, Filter, Calendar, CalendarDays, Archive } from 'lucide-react';
 import { Link } from '@/lib/router-compat';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -93,7 +94,9 @@ export const FeedHamburgerMenu = ({
         <Menu className="w-4 h-4" />
       </button>
 
-      {/* Full Screen Overlay */}
+      {/* Full screen overlay, rendered on the page body: the scrolled top bar is blurred,
+          which would otherwise trap a fixed overlay inside the bar. */}
+      {typeof document !== 'undefined' && createPortal(
       <AnimatePresence>
         {isOpen && (
           <>
@@ -183,7 +186,9 @@ export const FeedHamburgerMenu = ({
             </motion.div>
           </>
         )}
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body,
+      )}
     </>
   );
 };
