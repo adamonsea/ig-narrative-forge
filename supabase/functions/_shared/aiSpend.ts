@@ -23,6 +23,36 @@ export function gatewayCredits(model: string, inputTokens: number | null | undef
   return Math.round((inputTokens * p.input + outputTokens * p.output) * 1e6) / 1e6;
 }
 
+/** DeepSeek balance levels, in US dollars: warn below the first, urgent below the second. Change both here. */
+export const DEEPSEEK_BALANCE = { warnUsd: 10, urgentUsd: 5 };
+
+/** Why a call left DeepSeek for the Lovable gateway. */
+export type FallbackReason = 'insufficient_balance' | 'rate_limit' | 'timeout' | 'error';
+export function fallbackReason(status: number | null | undefined, detail = ''): FallbackReason {
+  if (status === 402 || /insufficient balance/i.test(detail)) return 'insufficient_balance';
+  if (status === 429 || /rate.?limit/i.test(detail)) return 'rate_limit';
+  if (status == null && /time(d)?.?out|abort/i.test(detail)) return 'timeout';
+  return 'error';
+}
+
+/** The dollar balance from DeepSeek's GET /user/balance reply, or null when it holds none. */
+export function parseDeepseekBalance(data: unknown): number | null {
+  const infos = (data as { balance_infos?: { currency?: string; total_balance?: string | number }[] } | null)?.balance_infos;
+  const usd = Array.isArray(infos) ? infos.find((b) => b?.currency === 'USD') : null;
+  const n = usd ? Number(usd.total_balance) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+
+export async function fetchDeepseekBalance(key: string | undefined): Promise<{ usd: number | null; error?: string }> {
+  if (!key) return { usd: null, error: 'no key' };
+  try {
+    const r = await fetch('https://api.deepseek.com/user/balance', { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) { await r.body?.cancel(); return { usd: null, error: `status ${r.status}` }; }
+    const usd = parseDeepseekBalance(await r.json());
+    return usd == null ? { usd, error: 'no dollar balance in reply' } : { usd };
+  } catch (e) { return { usd: null, error: String(e) }; }
+}
+
 export type AiOutcome = 'ok' | 'refused' | 'failed';
 /** Refused = the provider turned us away (no balance, spending limit, rate limit); anything else that isn't ok is a failure. */
 export function aiOutcome(status: number | null | undefined, detail = ''): AiOutcome {
@@ -41,6 +71,8 @@ export interface AiCall {
   outputTokens?: number | null;
   topicId?: string | null;
   userId?: string | null;
+  /** Set on the gateway call that ran because DeepSeek did not answer. */
+  fallbackReason?: FallbackReason | null;
 }
 
 export async function recordAiCall(call: AiCall): Promise<void> {
@@ -58,7 +90,7 @@ export async function recordAiCall(call: AiCall): Promise<void> {
         service_name: call.provider, operation: call.job.slice(0, 60), model: call.model, outcome: call.outcome,
         input_tokens: call.inputTokens ?? null, output_tokens: call.outputTokens ?? null,
         tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: 0, credits,
-        topic_id: call.topicId ?? null, user_id: call.userId ?? null,
+        topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null,
       }),
       signal: AbortSignal.timeout(3000),
     }).then((r) => r.body?.cancel());
@@ -82,7 +114,38 @@ export function jobName(job: string): string {
 /** One row of ai_spend_daily: a London day, a job, a provider and a model. */
 export interface SpendRow { day: string; job: string; provider: string; model: string; calls: number; refused: number; failed: number; credits: number; usd: number }
 
-export interface SpendAlert { key: string; title: string; detail: string }
+export interface SpendAlert { key: string; title: string; detail: string; urgent?: boolean }
+
+export function balanceAlert(usd: number | null | undefined, levels = DEEPSEEK_BALANCE): SpendAlert | null {
+  if (usd == null || usd >= levels.warnUsd) return null;
+  const urgent = usd < levels.urgentUsd;
+  return {
+    key: 'deepseek-balance', urgent,
+    title: `DeepSeek balance is $${usd.toFixed(2)}`,
+    detail: `Below $${urgent ? levels.urgentUsd : levels.warnUsd}. When it runs out, story writing moves to Lovable credits. Top up at platform.deepseek.com.`,
+  };
+}
+
+/** One row of ai_fallbacks_daily: a London day, a job, a reason. */
+export interface FallbackRow { day: string; job: string; reason: string; calls: number }
+const REASON_WORDS: Record<string, string> = { insufficient_balance: 'insufficient balance', rate_limit: 'rate limit', timeout: 'timeout', error: 'error' };
+
+/** Calls that moved from DeepSeek to the Lovable gateway on `day`. Any insufficient balance makes it urgent. */
+export function fallbackAlert(rows: FallbackRow[], day: string): SpendAlert | null {
+  const list = rows.filter((r) => r.day === day && r.calls > 0);
+  if (!list.length) return null;
+  const tally = (pick: (r: FallbackRow) => string) => {
+    const m = new Map<string, number>();
+    for (const r of list) m.set(pick(r), (m.get(pick(r)) ?? 0) + r.calls);
+    return [...m].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ');
+  };
+  const n = list.reduce((s, r) => s + r.calls, 0);
+  return {
+    key: 'deepseek-fallback', urgent: list.some((r) => r.reason === 'insufficient_balance'),
+    title: `${n} call${n === 1 ? '' : 's'} fell back from DeepSeek to the Lovable gateway`,
+    detail: `On ${day}. Jobs: ${tally((r) => jobName(r.job))}. Reason: ${tally((r) => REASON_WORDS[r.reason] ?? r.reason)}.`,
+  };
+}
 
 const round = (n: number) => Math.round(n * 10) / 10;
 

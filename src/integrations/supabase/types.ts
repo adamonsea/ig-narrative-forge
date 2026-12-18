@@ -431,11 +431,46 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_provider_daily: {
+        Row: {
+          calls: number
+          day: string
+          deepseek_balance_usd: number | null
+          fallbacks: number
+          provider: string
+          spend_credits: number | null
+          spend_usd: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          calls?: number
+          day: string
+          deepseek_balance_usd?: number | null
+          fallbacks?: number
+          provider: string
+          spend_credits?: number | null
+          spend_usd?: number | null
+          updated_at?: string
+        }
+        Update: {
+          calls?: number
+          day?: string
+          deepseek_balance_usd?: number | null
+          fallbacks?: number
+          provider?: string
+          spend_credits?: number | null
+          spend_usd?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       api_usage: {
         Row: {
           cost_usd: number | null
           created_at: string | null
           credits: number | null
+          fallback_reason: string | null
           id: string
           input_tokens: number | null
           job_run_id: string | null
@@ -454,6 +489,7 @@ export type Database = {
           cost_usd?: number | null
           created_at?: string | null
           credits?: number | null
+          fallback_reason?: string | null
           id?: string
           input_tokens?: number | null
           job_run_id?: string | null
@@ -471,6 +507,7 @@ export type Database = {
           cost_usd?: number | null
           created_at?: string | null
           credits?: number | null
+          fallback_reason?: string | null
           id?: string
           input_tokens?: number | null
           job_run_id?: string | null
@@ -8247,6 +8284,15 @@ export type Database = {
           topic_id: string
         }[]
       }
+      ai_fallbacks_daily: {
+        Args: { p_days?: number }
+        Returns: {
+          calls: number
+          day: string
+          job: string
+          reason: string
+        }[]
+      }
       ai_spend_daily: {
         Args: { p_days?: number }
         Returns: {
@@ -9635,6 +9681,10 @@ export type Database = {
       redeem_free_access_voucher: {
         Args: { p_code: string; p_email: string; p_user_id: string }
         Returns: Json
+      }
+      refresh_ai_provider_daily: {
+        Args: { p_deepseek_balance?: number }
+        Returns: undefined
       }
       release_credit_reservation: {
         Args: {

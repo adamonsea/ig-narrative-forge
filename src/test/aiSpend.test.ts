@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiOutcome, gatewayCredits, jobName, spendAlerts, type SpendRow } from "../../supabase/functions/_shared/aiSpend";
+import { aiOutcome, balanceAlert, DEEPSEEK_BALANCE, fallbackAlert, fallbackReason, gatewayCredits, jobName, parseDeepseekBalance, spendAlerts, type SpendRow } from "../../supabase/functions/_shared/aiSpend";
 
 const row = (day: string, job: string, credits: number, extra: Partial<SpendRow> = {}): SpendRow =>
   ({ day, job, provider: "gateway", model: "openai/gpt-6-astra", calls: 10, refused: 0, failed: 0, credits, usd: 0, ...extra });
@@ -45,5 +45,43 @@ describe("daily AI spend check", () => {
     expect(aiOutcome(402)).toBe("refused");
     expect(aiOutcome(500, "upstream error")).toBe("failed");
     expect(aiOutcome(200)).toBe("ok");
+  });
+});
+
+describe("DeepSeek watch", () => {
+  it("reads the dollar balance from DeepSeek's reply", () => {
+    expect(parseDeepseekBalance({ is_available: true, balance_infos: [{ currency: "CNY", total_balance: "70.00" }, { currency: "USD", total_balance: "8.42" }] })).toBe(8.42);
+    expect(parseDeepseekBalance({ balance_infos: [] })).toBeNull();
+    expect(parseDeepseekBalance(null)).toBeNull();
+  });
+  it("warns below $10 and is urgent below $5, from one setting", () => {
+    expect(DEEPSEEK_BALANCE).toEqual({ warnUsd: 10, urgentUsd: 5 });
+    expect(balanceAlert(10)).toBeNull();
+    expect(balanceAlert(null)).toBeNull();
+    expect(balanceAlert(9.99)).toEqual(expect.objectContaining({ title: "DeepSeek balance is $9.99", urgent: false }));
+    expect(balanceAlert(5)!.urgent).toBe(false);
+    expect(balanceAlert(4.99)!.urgent).toBe(true);
+    expect(balanceAlert(0)!.urgent).toBe(true);
+    expect(balanceAlert(15, { warnUsd: 20, urgentUsd: 5 })!.urgent).toBe(false);
+  });
+  it("names why a call left DeepSeek", () => {
+    expect(fallbackReason(402, '{"error":{"message":"Insufficient Balance"}}')).toBe("insufficient_balance");
+    expect(fallbackReason(429, "")).toBe("rate_limit");
+    expect(fallbackReason(null, "TimeoutError: Signal timed out.")).toBe("timeout");
+    expect(fallbackReason(500, "upstream")).toBe("error");
+    expect(fallbackReason(null, "TypeError: error sending request")).toBe("error");
+  });
+  it("reports a day's fallbacks with count, jobs and reason; insufficient balance is urgent", () => {
+    const rows = [
+      { day: DAY, job: "slide-generation", reason: "insufficient_balance", calls: 40 },
+      { day: DAY, job: "tagging", reason: "error", calls: 2 },
+      { day: "2026-12-16", job: "slide-generation", reason: "timeout", calls: 9 },
+    ];
+    const alert = fallbackAlert(rows, DAY)!;
+    expect(alert.title).toBe("42 calls fell back from DeepSeek to the Lovable gateway");
+    expect(alert.detail).toBe("On 2026-12-17. Jobs: Stories 40, Sorting and tags 2. Reason: insufficient balance 40, error 2.");
+    expect(alert.urgent).toBe(true);
+    expect(fallbackAlert(rows, "2026-12-16")).toEqual(expect.objectContaining({ urgent: false, title: "9 calls fell back from DeepSeek to the Lovable gateway" }));
+    expect(fallbackAlert(rows, "2026-12-15")).toBeNull();
   });
 });

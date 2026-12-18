@@ -12,7 +12,7 @@
 // DeepSeek/OpenAI chat-completions call would use and returns a normal
 // `Response`, so existing parsing code is unchanged.
 
-import { aiOutcome, recordAiCall } from './aiSpend.ts';
+import { aiOutcome, fallbackReason, recordAiCall, type FallbackReason } from './aiSpend.ts';
 
 const GATEWAY_URL = 'https://ai.gateway.lovable.dev/v1/chat/completions';
 const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions';
@@ -110,12 +110,17 @@ export async function llmFetch(
 
   let lastError: unknown = null;
   // Our own record of each attempt (job, provider, model, tokens, refused or not), for the daily spend check.
+  // Set when DeepSeek did not answer and the gateway takes the call, so the fallback and its reason are on record.
+  let fellBack: FallbackReason | null = null;
   const note = async (name: string, status: number | null, detail: string, resp?: Response) => {
     const provider = name === 'DeepSeek' ? 'deepseek' : 'gateway';
+    const ok = status != null && status >= 200 && status < 300;
+    const reason = provider === 'gateway' ? fellBack : null;
+    if (provider === 'deepseek' && !ok) fellBack = fallbackReason(status, detail);
     const model = provider === 'deepseek' ? String(body.model ?? 'deepseek-v4-flash') : mapModel(body.model);
     let usage: { prompt_tokens?: number; completion_tokens?: number } | null = null;
     if (resp && !body.stream) usage = await resp.clone().json().then((d) => d?.usage ?? null).catch(() => null);
-    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null });
+    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null, fallbackReason: reason });
   };
 
   for (let i = 0; i < available.length; i++) {

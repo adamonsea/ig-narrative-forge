@@ -6,7 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
-import { spendAlerts, spendBreakdown, type SpendRow } from "../_shared/aiSpend.ts";
+import { balanceAlert, fallbackAlert, fetchDeepseekBalance, spendAlerts, spendBreakdown, type FallbackRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -141,9 +141,46 @@ async function checkCapacity(supabase: any, resendApiKey: string | undefined) {
 
 // Daily AI spend check, from our own api_usage records: once a day after 07:00 London, about the day before.
 // Emails only when a rule fires (a job 50%+ above its 7-day average, the month heading over 80% of the limit, refused calls).
-async function checkAiSpend(supabase: any, resendApiKey: string | undefined) {
+const londonDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+const fallbackRows = async (supabase: any): Promise<FallbackRow[]> => {
+  const { data, error } = await supabase.rpc("ai_fallbacks_daily", { p_days: 3 });
+  if (error) throw error;
+  return ((data ?? []) as any[]).map((r) => ({ day: String(r.day), job: r.job, reason: r.reason, calls: Number(r.calls) }));
+};
+
+/**
+ * Every run: read the DeepSeek balance, refresh the per-provider daily table, and email straight away
+ * (once a day at most) when calls are falling back because DeepSeek has run out.
+ */
+async function watchDeepseek(supabase: any, resendApiKey: string | undefined) {
   try {
-    const london = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+    const balance = await fetchDeepseekBalance(Deno.env.get("DEEPSEEK_API_KEY"));
+    if (balance.error) console.warn("DeepSeek balance not read:", balance.error);
+    const { error } = await supabase.rpc("refresh_ai_provider_daily", { p_deepseek_balance: balance.usd });
+    if (error) throw error;
+    const today = londonDay(new Date());
+    const alert = fallbackAlert(await fallbackRows(supabase), today);
+    let emailed = false;
+    if (alert?.urgent && resendApiKey) {
+      const key = `deepseek-urgent:${today}`;
+      const { data: done } = await supabase.from("queue_alert_log").select("alert_key").eq("alert_key", key).limit(1);
+      if (!done?.length) {
+        await new Resend(resendApiKey).emails.send({
+          from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
+          subject: "Urgent: DeepSeek has run out, story writing is on Lovable credits",
+          html: `<p><strong>${escapeHtml(alert.title)}</strong><br>${escapeHtml(alert.detail)}</p><p>DeepSeek balance: ${balance.usd == null ? "not read" : `$${balance.usd.toFixed(2)}`}. Top up at platform.deepseek.com.</p>`,
+        });
+        await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
+        emailed = true;
+      }
+    }
+    return { balanceUsd: balance.usd, balanceError: balance.error ?? null, fallbackToday: alert, emailed };
+  } catch (e) { console.error("DeepSeek watch failed", e); return null; }
+}
+
+async function checkAiSpend(supabase: any, resendApiKey: string | undefined, deepseekUsd: number | null = null) {
+  try {
+    const london = londonDay;
     const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hour12: false }).format(new Date()));
     if (hour < 7) return null;
     const day = london(new Date(Date.now() - 24 * 3600 * 1000));
@@ -157,15 +194,19 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined) {
       calls: Number(r.calls), refused: Number(r.refused), failed: Number(r.failed), credits: Number(r.credits), usd: Number(r.usd),
     }));
     const [y, m] = london(new Date()).split("-").map(Number);
-    const alerts = spendAlerts(rows, day, new Date(Date.UTC(y!, m!, 0)).getUTCDate());
+    const alerts = [
+      balanceAlert(deepseekUsd),
+      fallbackAlert(await fallbackRows(supabase), day),
+      ...spendAlerts(rows, day, new Date(Date.UTC(y!, m!, 0)).getUTCDate()),
+    ].filter((a): a is SpendAlert => !!a).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent));
     if (alerts.length && resendApiKey) {
       const items = alerts.map((a) => `<li><strong>${escapeHtml(a.title)}</strong><br>${escapeHtml(a.detail)}</li>`).join("");
       const lines = spendBreakdown(rows, day).map((b) =>
         `<tr><td>${escapeHtml(b.job)}</td><td>${escapeHtml(b.model)}</td><td align="right">${b.calls}</td><td align="right">${b.credits ? b.credits.toFixed(1) : b.usd ? `$${b.usd.toFixed(2)}` : "0"}</td><td align="right">${b.refused || ""}</td></tr>`).join("");
       await new Resend(resendApiKey).emails.send({
         from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
-        subject: `AI spend check: ${alerts[0]!.title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`,
-        html: `<p>AI use on ${day}, from Curatr's own records.</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>`,
+        subject: `${alerts[0]!.urgent ? "Urgent: " : "AI spend check: "}${alerts[0]!.title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`,
+        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>`,
       });
     }
     await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
@@ -188,7 +229,8 @@ serve(async (req) => {
   try {
     await emailRedFeeds(supabase, resendApiKey);
     const capacity = await checkCapacity(supabase, resendApiKey);
-    const aiSpend = await checkAiSpend(supabase, resendApiKey);
+    const deepseek = await watchDeepseek(supabase, resendApiKey);
+    const aiSpend = await checkAiSpend(supabase, resendApiKey, deepseek?.balanceUsd ?? null);
     if (aiSpend) console.log('AI spend check', JSON.stringify(aiSpend));
     let force = false;
     try {
@@ -217,7 +259,7 @@ serve(async (req) => {
     }
 
     if (flagged.length === 0) {
-      return new Response(JSON.stringify({ success: true, flagged: 0, emailed: 0, capacity }), {
+      return new Response(JSON.stringify({ success: true, flagged: 0, emailed: 0, capacity, deepseek }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
