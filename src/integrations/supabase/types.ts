@@ -779,6 +779,34 @@ export type Database = {
           },
         ]
       }
+      billing_exempt_changes: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          exempt: boolean
+          id: string
+          note: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          exempt: boolean
+          id?: string
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          exempt?: boolean
+          id?: string
+          note?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       carousel_exports: {
         Row: {
           created_at: string
@@ -8063,6 +8091,10 @@ export type Database = {
         }
         Returns: string
       }
+      admin_set_billing_exempt: {
+        Args: { p_exempt: boolean; p_user: string }
+        Returns: Json
+      }
       agencies_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
       agency_allocate: {
         Args: {
@@ -8253,6 +8285,7 @@ export type Database = {
         Returns: boolean
       }
       can_manage_topic: { Args: { p_topic_id: string }; Returns: boolean }
+      can_publish_publicly: { Args: { p_owner: string }; Returns: boolean }
       can_view_source_repairs: {
         Args: { p_topic_id: string }
         Returns: boolean

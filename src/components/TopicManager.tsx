@@ -20,6 +20,7 @@ import { ConfirmationDialog } from "@/components/ui/confirmation-dialog";
 import { FeedStatsBody, FeedStatus, type FeedCardStats } from "@/components/dashboard/FeedStatsCard";
 import { readPendingBlueprint, clearPendingBlueprint, type PendingBlueprint } from "@/lib/feedBlueprint";
 import { getOptimizedIconUrl } from "@/lib/brandingImageUtils";
+import { ProGateDialog } from "@/components/billing/ProGateDialog";
 
 interface Topic {
   id: string;
@@ -60,6 +61,7 @@ export const TopicManager = () => {
   const [safetyTarget, setSafetyTarget] = useState<{ id: string; name: string } | null>(null);
   const [backupsTarget, setBackupsTarget] = useState<{ id: string; name: string } | null>(null);
   const [unpublishTarget, setUnpublishTarget] = useState<Topic | null>(null);
+  const [proGateOpen, setProGateOpen] = useState(false);
   const [cardStats, setCardStats] = useState<Map<string, FeedCardStats>>(new Map());
   const [pendingBlueprint, setPendingBlueprint] = useState<PendingBlueprint | null>(null);
 
@@ -175,11 +177,11 @@ export const TopicManager = () => {
   const setPublishState = async (topicId: string, isPublic: boolean) => {
     setPublishError(null);
     try {
-      const { error } = await supabase
-        .from('topics')
-        .update({ is_public: isPublic, is_active: isPublic })
-        .eq('id', topicId);
+      const { data, error } = await supabase.rpc('set_topic_distribution' as never, { p_topic_id: topicId, p_field: 'is_public', p_enabled: isPublic } as never);
       if (error) throw error;
+      const result = data as { success?: boolean; error?: string } | null;
+      if (result?.error === 'pro_required') { setProGateOpen(true); return; }
+      if (!result?.success) throw new Error(result?.error || 'Not saved');
       setTopics(prev => prev.map(t => t.id === topicId ? { ...t, is_public: isPublic, is_active: isPublic } : t));
     } catch (error) {
       console.error('Error toggling publish:', error);
@@ -376,6 +378,8 @@ export const TopicManager = () => {
         confirmText="Take offline"
         variant="destructive"
       />
+
+      <ProGateDialog open={proGateOpen} onOpenChange={setProGateOpen} returnTo="/dashboard" />
 
       {safetyTarget && (
         <FeedSafetyDialog
