@@ -1,7 +1,4 @@
 /** Fetching and reading a what's-on page (network side). Rules live in extract.ts. */
-import { z } from 'npm:zod@3';
-import { createOpenAI } from 'npm:@ai-sdk/openai@4';
-import { streamText, Output } from 'npm:ai@7';
 import {
   type WhatsOnEvent, type WhatsOnMethod, extractJsonLdEvents, findCalendarFeedLinks, parseIcs, googleCalendarFeedUrl,
   parseJsonFeed, htmlToText, verifyTextCandidates, anchorLinks, upcomingUnique, robotsAllows,
@@ -9,16 +6,14 @@ import {
 } from './extract.ts';
 import { siteScriptUrls, inlineScripts, findDataEndpoints, wpRestBase, wpEventLists } from './pageData.ts';
 import { englishEdition, mergeEnglishEdition } from './translations.ts';
-import { READER_FAILED, readerFaultMessage } from '../_shared/eventSourceFailures.ts';
-import { aiOutcome, recordAiCall } from '../_shared/aiSpend.ts';
+import { textCandidates, READER_MAX_CHARS, type ReadMeta } from './textReader.ts';
+import { CHEAPER_READERS, DEFAULT_READER, chooseReader, eventDifferences, isReaderModel, type ListedEvent, type ReaderModel } from './readerChoice.ts';
 import { canSkipRead, pageFingerprint, type PriorRead } from './pageFingerprint.ts';
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)';
 const FETCH_TIMEOUT_MS = 15000;
 const MAX_BYTES = 4_000_000;
 export const DAYS_AHEAD = 90;
-const AI_BASE_URL = 'https://ai.gateway.lovable.dev/v1';
-const AI_MODEL = 'openai/gpt-6-astra';
 
 // ---------- fetching ----------
 
@@ -76,89 +71,58 @@ export async function allowedByRobots(url: string): Promise<boolean> {
 
 // ---------- text fallback ----------
 
-const CandidateSchema = z.object({
-  events: z.array(z.object({
-    title: z.string(),
-    date_text: z.string(),
-    time_text: z.string().nullable(),
-    venue: z.string().nullable(),
-  })),
-});
+export { faultDetail } from './textReader.ts';
 
-/** Status and reason from a failed model call, wherever the SDK tucked them (the error, its cause or its retries). */
-export function faultDetail(e: unknown): { status: number | null; detail: string } {
-  const seen: unknown[] = [];
-  const walk = (x: unknown) => {
-    if (!x || typeof x !== 'object' || seen.includes(x) || seen.length > 8) return;
-    seen.push(x);
-    const o = x as Record<string, unknown>;
-    walk(o['cause']); walk(o['lastError']);
-    if (Array.isArray(o['errors'])) o['errors'].forEach(walk);
-  };
-  walk(e);
-  let status: number | null = null;
-  const parts: string[] = [];
-  for (const x of seen) {
-    const o = x as Record<string, unknown>;
-    const s = Number(o['statusCode'] ?? o['status']);
-    if (status === null && Number.isInteger(s) && s >= 400) status = s;
-    for (const k of ['message', 'responseBody']) if (typeof o[k] === 'string') parts.push(o[k] as string);
-  }
-  if (typeof e === 'string') parts.push(e);
-  return { status, detail: [...new Set(parts)].join(' | ').slice(0, 400) };
+/** One reading of a page's text by one reader, checked against the whole page. */
+async function listEvents(html: string, text: string, url: string, today: string, model: ReaderModel, meta: ReadMeta): Promise<{ events: WhatsOnEvent[]; candidates: number } | { fault: string }> {
+  const candidates = await textCandidates(text, url, model, meta);
+  if (!Array.isArray(candidates)) return candidates;
+  const verified = verifyTextCandidates(candidates as never[], text, url, today, anchorLinks(html, url));
+  const events = upcomingUnique(verified, today, DAYS_AHEAD);
+  console.log(`text reader (${model}) ${url}: ${candidates.length} candidates, ${verified.length} verified, ${events.length} upcoming`);
+  return { events, candidates: candidates.length };
 }
 
-/** The page's events as the model lists them, or the reason our own reading step could not run. */
-async function textCandidates(pageText: string, url: string): Promise<unknown[] | { fault: string }> {
-  const apiKey = Deno.env.get('LOVABLE_API_KEY');
-  if (!apiKey) {
-    console.warn('Text fallback skipped: LOVABLE_API_KEY not configured');
-    return { fault: READER_FAILED };
+export interface ReaderComparison {
+  chosen: ReaderModel;
+  /** Characters of page text sent to each reader. */
+  chars: number;
+  reference: ListedEvent[];
+  tries: { model: ReaderModel; count: number | null; differences: string[] }[];
+  error?: string;
+}
+
+/**
+ * Read one text page with the reference reader and the cheaper ones, and pick the cheapest that
+ * lists exactly the same events. Nothing is saved; the caller stores the choice.
+ */
+export async function compareReaders(url: string, meta: ReadMeta = {}): Promise<ReaderComparison> {
+  const none = (error: string): ReaderComparison => ({ chosen: DEFAULT_READER, chars: 0, reference: [], tries: [], error });
+  if (!isPublicHttpUrl(url) || !(await allowedByRobots(url))) return none('not readable');
+  let page;
+  try { page = await fetchText(url, 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5'); } catch { return none('no response'); }
+  if (!page.ok) return none(`status ${page.status}`);
+  const today = londonToday();
+  const text = htmlToText(page.text);
+  const chars = Math.min(text.length, READER_MAX_CHARS);
+  const listed = (r: Awaited<ReturnType<typeof listEvents>>): ListedEvent[] | null =>
+    'fault' in r ? null : r.events.map((e) => ({ title: e.title, start_date: e.start_date, start_time: e.start_time, venue: e.venue }));
+  // The first cheaper reader runs alongside the reference; the next only if the first doesn't match
+  const [ref, first] = await Promise.all([
+    listEvents(page.text, text, page.finalUrl, today, DEFAULT_READER, meta),
+    listEvents(page.text, text, page.finalUrl, today, CHEAPER_READERS[0]!, meta),
+  ]);
+  const reference = listed(ref);
+  if (!reference) return { ...none('reference reader failed'), chars };
+  const tries: { model: ReaderModel; events: ListedEvent[] | null }[] = [{ model: CHEAPER_READERS[0]!, events: listed(first) }];
+  for (const model of CHEAPER_READERS.slice(1)) {
+    if (!reference.length || chooseReader(reference, tries) !== DEFAULT_READER) break;
+    tries.push({ model, events: listed(await listEvents(page.text, text, page.finalUrl, today, model, meta)) });
   }
-  let streamError: unknown = null;
-  const fault = (e: unknown) => {
-    const { status, detail } = faultDetail(e);
-    console.warn(`Text fallback failed: status=${status ?? 'none'} ${detail}`);
-    void recordAiCall({ job: 'events_reading', provider: 'gateway', model: AI_MODEL, outcome: aiOutcome(status ?? 0, detail) });
-    return { fault: readerFaultMessage(status, detail) };
+  return {
+    chosen: chooseReader(reference, tries), chars, reference,
+    tries: tries.map((t) => ({ model: t.model, count: t.events?.length ?? null, differences: t.events ? eventDifferences(reference, t.events) : ['failed'] })),
   };
-  try {
-    const provider = createOpenAI({
-      baseURL: AI_BASE_URL,
-      apiKey,
-      headers: { 'Lovable-API-Key': apiKey, 'X-Lovable-AIG-SDK': 'vercel-ai-sdk' },
-    });
-    const result = streamText({
-      model: provider.responses(AI_MODEL),
-      system:
-        'You list the events shown in the text of a venue or "what\'s on" web page, as JSON. ' +
-        'Copy title, date_text, time_text and venue EXACTLY as they appear in the text, character for character. ' +
-        'Never reformat, complete, translate or guess. date_text is the date written next to that event ' +
-        '(for example "Thu 4 Dec", "4th December 2026", a run like "18 Nov – 13 Dec", or a weekly line like "every Monday"). ' +
-        'Leave out any event that has no date or weekly day written in the text. ' +
-        'time_text and venue are null when not written. At most 60 events. If there are none, return an empty list.',
-      prompt: `URL: ${url}\n\nPAGE TEXT:\n${pageText.slice(0, 24000)}`,
-      output: Output.object({ schema: CandidateSchema }),
-      onError: ({ error }) => { streamError = error; },
-      providerOptions: {
-        openai: {
-          store: false,
-          forceReasoning: true,
-          reasoningEffort: 'low',
-          reasoningSummary: 'auto',
-          include: ['reasoning.encrypted_content'],
-          strictJsonSchema: true,
-        },
-      },
-    });
-    const output = await result.output;
-    if (!output?.events) return fault(streamError ?? 'no output');
-    const usage = await Promise.resolve(result.usage).catch(() => null);
-    await recordAiCall({ job: 'events_reading', provider: 'gateway', model: AI_MODEL, outcome: 'ok', inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null });
-    return output.events.slice(0, 60);
-  } catch (e) {
-    return fault(streamError ?? e);
-  }
 }
 
 // ---------- the page's own calendar data ----------
@@ -229,7 +193,7 @@ const WP_MAX_EVENTS_BILINGUAL = 600;
 /** Reads that stopped early (a page failed): the store step then keeps what it didn't see. */
 export const partialReads = new WeakSet<WhatsOnEvent[]>();
 
-async function readWpList(list: string, pageUrl: string, name: string, maxPages: number, paced = false): Promise<{ events: WhatsOnEvent[]; complete: boolean }> {
+async function readWpList(list: string, pageUrl: string, name: string, maxPages: number, paced = false, needFirst = false): Promise<{ events: WhatsOnEvent[]; complete: boolean }> {
   if (!(await allowedByRobots(list))) return { events: [], complete: false };
   const all: WhatsOnEvent[] = [];
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -245,6 +209,8 @@ async function readWpList(list: string, pageUrl: string, name: string, maxPages:
     }
     if (data === null) return { events: all, complete: page > 1 ? false : false };
     all.push(...parseJsonFeed(data, pageUrl, name, { startOnly: true }));
+    // A list that might not carry event dates at all is dropped after one page
+    if (needFirst && page === 1 && !all.length) return { events: [], complete: true };
     if (!Array.isArray(data) || data.length < 50) return { events: all, complete: true };
   }
   return { events: all, complete: false };
@@ -278,6 +244,17 @@ async function readWordPressEvents(html: string, pageUrl: string, name: string, 
     if (bilingual && !complete) partialReads.add(events);
     if (events.length) return events;
   }
+  // The site's own "event" post list, kept only when its entries carry a start date of their own
+  // (a start field, never the publish date); read after the named lists above found nothing.
+  const core = Object.keys(index?.routes ?? {}).find((r) => /^\/wp\/v2\/events?$/i.test(r));
+  if (core) {
+    const u = new URL(base + core.replace(/^\//, ''));
+    u.searchParams.set('per_page', '50');
+    const read = await readWpList(u.toString(), pageUrl, name, WP_MAX_PAGES, false, true);
+    const events = upcomingUnique(read.events, today, DAYS_AHEAD);
+    console.log(`wordpress event posts ${u}: ${events.length} upcoming`);
+    if (events.length) return events;
+  }
   return [];
 }
 
@@ -297,6 +274,9 @@ export interface ReadResult {
   fingerprint?: string;
 }
 
+/** `model` is the reader chosen for this source (empty = the reference reader). */
+export interface ReadOptions extends ReadMeta { model?: string | null }
+
 async function readFeed(url: string, text: string, type: string, today: string): Promise<{ events: WhatsOnEvent[]; method: WhatsOnMethod } | null> {
   if (/text\/calendar/i.test(type) || /^\s*BEGIN:VCALENDAR/i.test(text)) {
     return { events: upcomingUnique(parseIcs(text, url), today, DAYS_AHEAD), method: 'ical' };
@@ -311,7 +291,7 @@ async function readFeed(url: string, text: string, type: string, today: string):
   return null;
 }
 
-export async function readWhatsOn(pasted: string, prior?: PriorRead | null): Promise<ReadResult> {
+export async function readWhatsOn(pasted: string, prior?: PriorRead | null, opts: ReadOptions = {}): Promise<ReadResult> {
   // A Google Calendar link (embed, share or ical) reads from that calendar's public feed
   const url = googleCalendarFeedUrl(pasted) ?? pasted;
   const isGoogle = url !== pasted || /calendar\.google\.com\/calendar\/ical\//.test(url);
@@ -377,11 +357,16 @@ export async function readWhatsOn(pasted: string, prior?: PriorRead | null): Pro
     console.log(`text fallback ${page.finalUrl}: unchanged since today's read, skipped`);
     return { events: [], method: 'text', name, unchanged: true, fingerprint };
   }
-  const candidates = await textCandidates(text, page.finalUrl);
-  if (!Array.isArray(candidates)) return { events: [], method: null, name, error: candidates.fault };
-  const verified = verifyTextCandidates(candidates as never[], text, page.finalUrl, today, anchorLinks(html, page.finalUrl));
-  const events = upcomingUnique(verified, today, DAYS_AHEAD);
-  console.log(`text fallback ${page.finalUrl}: ${candidates.length} candidates, ${verified.length} verified, ${events.length} upcoming`);
-  return { events, method: events.length ? 'text' : null, name, candidates: candidates.length, fingerprint };
+  const meta = { sourceId: opts.sourceId ?? null, topicId: opts.topicId ?? null };
+  let model: ReaderModel = isReaderModel(opts.model) ? opts.model : DEFAULT_READER;
+  let read = await listEvents(html, text, page.finalUrl, today, model, meta);
+  // A cheaper reader that fails or finds nothing hands the page to the reference reader
+  if (model !== DEFAULT_READER && ('fault' in read || !read.events.length)) {
+    console.log(`text reader ${page.finalUrl}: ${model} ${'fault' in read ? 'failed' : 'found nothing'}, reading with ${DEFAULT_READER}`);
+    model = DEFAULT_READER;
+    read = await listEvents(html, text, page.finalUrl, today, model, meta);
+  }
+  if ('fault' in read) return { events: [], method: null, name, error: read.fault };
+  return { events: read.events, method: read.events.length ? 'text' : null, name, candidates: read.candidates, fingerprint };
 }
 

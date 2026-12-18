@@ -14,8 +14,8 @@ export const whatsOnPageReader: EventReader = {
   externalId: (sourceId, key) => `${sourceId}:${key}`,
   detect: () => Promise.resolve(true), // the catch-all reader
 
-  async read(url, prior): Promise<ReaderResult> {
-    const r = await readWhatsOn(url, prior);
+  async read(url, prior, opts): Promise<ReaderResult> {
+    const r = await readWhatsOn(url, prior, opts);
     const events = await Promise.all(r.events.map(async (e) => ({
       key: await sha1(`${normaliseForMatch(e.title)}|${e.start_date}|${e.start_time ?? ''}`),
       title: e.title,

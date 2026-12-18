@@ -48,6 +48,11 @@ export interface LlmFetchOptions {
   context?: string;
   /** Skip DeepSeek entirely and call the Lovable AI Gateway (used for escalation). */
   gatewayOnly?: boolean;
+  /** DeepSeek or nothing: the caller has its own, tested fallback (the events reader). */
+  deepseekOnly?: boolean;
+  /** Recorded with the call, so spend can be read per feed and per events source. */
+  topicId?: string | null;
+  sourceId?: string | null;
 }
 
 /**
@@ -99,7 +104,7 @@ export async function llmFetch(
         ];
   if (gatewayFirst && providers.length > 1) providers.reverse();
 
-  const available = providers.filter((p) => p.key);
+  const available = providers.filter((p) => p.key && (!options.deepseekOnly || p.name === 'DeepSeek'));
 
   if (available.length === 0) {
     return new Response(
@@ -120,7 +125,7 @@ export async function llmFetch(
     const model = provider === 'deepseek' ? String(body.model ?? 'deepseek-v4-flash') : mapModel(body.model);
     let usage: { prompt_tokens?: number; completion_tokens?: number } | null = null;
     if (resp && !body.stream) usage = await resp.clone().json().then((d) => d?.usage ?? null).catch(() => null);
-    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null, fallbackReason: reason });
+    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null, fallbackReason: reason, topicId: options.topicId ?? null, sourceId: options.sourceId ?? null });
   };
 
   for (let i = 0; i < available.length; i++) {

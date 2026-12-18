@@ -1,5 +1,7 @@
 ## AI cost cut (18 Dec)
 - [x] Reader model: Gemini and DeepSeek both re-tested read-only on 9 sources against GPT-6 Astra; neither matched (Gemini unstable counts and changed titles; DeepSeek wrong venues on Signature Brew, one-off count and time errors). Reader stays on Astra.
+- [x] Events reading cost (18 Dec): reader chosen per source by a like-for-like test against Astra (10 DeepSeek, 7 Gemini, 12 stay Astra); The Rose Hill moved to its own event list; exempt feeds get event descriptions metered, not charged. Page trimming dropped: 3% saving and a venue changed on 2 sources. Actual: see meter. Not published.
+- [ ] Adam to decide: DICE via its page data (15 more events, times added, re-keys 9 Lisbon events); weekly re-test of chosen readers.
 - [x] Skip unchanged pages: scheduled checks skip the model when a text-read page is unchanged since that London day's full read. Live run: 50 checked, 0 errors, 26 of 30 text-read sources skipped, 4 re-read. Scheduled run paced (2 sources per 5s, refused calls retried) after the first fast run tripped the platform rate limit.
 - [x] Event writing: charge reserved before the model call; Eastbourne (no credits to charge) no longer spends calls on copy that was thrown away. Live check: refused in 2.5s, no model call recorded.
 - [x] Daily AI spend check in the 15-minute alert job, from our own api_usage records (job, provider, model, tokens, credits, refused). Live run OK, no alert for 17 Dec (no records yet).

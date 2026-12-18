@@ -4,7 +4,8 @@ import { categorizeEvent } from '../_shared/eventCategories.ts';
 import { eventHeadline, withEventHeadlines } from '../_shared/eventTitle.ts';
 import { factsHash } from '../_shared/editorial/caption.ts';
 import { cutOff, fetchEventPageExtras, fetchFullDescriptions } from './detailPage.ts';
-import { allowedByRobots } from './read.ts';
+import { allowedByRobots, compareReaders } from './read.ts';
+import type { ReadOptions } from './readers/types.ts';
 import { generateEventCopy } from '../_shared/editorial/generate.ts';
 import { currencyFromUrls } from '../_shared/currency.ts';
 import { checkOtherCategories, inBackground, suggestEventClusters, tagThenSuggest, tagUpcomingEvents } from './categoryCheck.ts';
@@ -20,6 +21,7 @@ import { cleanupPhotos, removePhotosOf, savePhotos } from './eventPhotos.ts';
  *   { action: 'save', topicId, url, name?, kind? }         owner: save the source and store its events
  *   { action: 'update', sourceId, name?, url? }            owner: rename and/or change the address
  *   { action: 'refresh', sourceId }                        owner: re-check one source
+ *   { action: 'pick_reader', sourceId }                    system: re-test which reader a text-read source uses
  *   { action: 'remove', sourceId }                         owner: remove a source and its upcoming events
  *   { action: 'find', name, region?, topicType? }         owner (create-a-feed): what's-on addresses with upcoming events, nothing saved
  *   { action: 'discover', topicId, url? }                  owner: organiser ticket shop addresses for this feed (platforms.ts), unread
@@ -68,6 +70,7 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('tag'), topicId: z.string().uuid().optional() }),
   z.object({ action: z.literal('clusters'), topicId: z.string().uuid().optional() }),
   z.object({ action: z.literal('remove'), sourceId: z.string().uuid() }),
+  z.object({ action: z.literal('pick_reader'), sourceId: z.string().uuid() }),
   z.object({ action: z.literal('refresh_all') }),
   z.object({ action: z.literal('discover'), topicId: z.string().uuid(), url: Url.optional() }),
   z.object({ action: z.literal('find'), name: z.string().trim().min(2).max(120), region: z.string().trim().max(120).nullable().optional(), topicType: z.enum(['regional', 'keyword']).optional() }),
@@ -83,15 +86,15 @@ const Body = z.discriminatedUnion('action', [
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
-interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean; last_event_count?: number | null; page_fingerprint?: string | null; page_read_at?: string | null }
+interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean; last_event_count?: number | null; page_fingerprint?: string | null; page_read_at?: string | null; reader_model?: string | null }
 
 // ---------- reading ----------
 
-async function readSafely(reader: EventReader, url: string, fallbackName: string, prior?: PriorRead | null): Promise<ReaderResult> {
+async function readSafely(reader: EventReader, url: string, fallbackName: string, prior?: PriorRead | null, opts?: ReadOptions): Promise<ReaderResult> {
   // Syntax check, then a DNS check that every resolved address is public (owner-entered and stored links alike).
   if (!isPublicHttpUrl(url) || !(await resolvesPublic(url))) return { events: [], method: null, name: fallbackName, error: 'That address can’t be read.' };
   try {
-    return await reader.read(url, prior);
+    return await reader.read(url, prior, opts);
   } catch (e) {
     return { events: [], method: null, name: fallbackName, error: e instanceof Error ? e.message : 'Read failed' };
   }
@@ -482,11 +485,24 @@ async function mirrorLegacyCalendarUrl(supabase: Db, source: Source, newUrl: str
 const photosLater = (supabase: Db, sourceId: string) =>
   inBackground(savePhotos(supabase, { sourceId }).catch((e) => console.warn('event photos failed:', e instanceof Error ? e.message : e)));
 
+/**
+ * Test which reader a text-read source can use (astra against the cheaper ones on today's page)
+ * and remember the answer. Run when a source is added or its address changes, and on request.
+ */
+async function pickReader(supabase: Db, source: { id: string; topic_id: string; url: string }) {
+  const result = await compareReaders(source.url, { sourceId: source.id, topicId: source.topic_id });
+  // A test that could not run (page down, reference reader failed) leaves the source as it was
+  if (!result.error) {
+    await supabase.from('event_sources').update({ reader_model: result.chosen, reader_model_checked_at: new Date().toISOString() }).eq('id', source.id);
+  }
+  return result;
+}
+
 async function checkSource(supabase: Db, profiles: Profiles, source: Source, photos = true, noCopy = false, scheduled = false) {
   const reader = readerFor(source.kind);
   // Scheduled checks may skip a page that hasn't changed since today's full read; an owner's own Gather always reads.
   const prior = scheduled ? { fingerprint: source.page_fingerprint ?? null, readAt: source.page_read_at ?? null } : null;
-  const result = await readSafely(reader, source.url, source.name, prior);
+  const result = await readSafely(reader, source.url, source.name, prior, { model: source.reader_model ?? null, sourceId: source.id, topicId: source.topic_id });
   if (result.unchanged) {
     const kept = source.last_event_count || 0;
     await supabase.from('event_sources').update({
@@ -804,6 +820,7 @@ Deno.serve(async (req) => {
       if (error) throw error;
       await storeEvents(supabase, reader, source, result.events, verdicts, scores);
       photosLater(supabase, source.id);
+      if (result.method === 'text') inBackground(pickReader(supabase, source).catch((e) => console.warn('reader test failed', e)));
       return json({ success: true, ...summary, name, sourceId: source.id, autoPublish: Boolean(source.auto_publish) });
     }
 
@@ -842,11 +859,12 @@ Deno.serve(async (req) => {
         if (!prof?.enabled && result.events.length) await deleteUpcoming(supabase, source);
         const updated = { ...source, url: newUrl, kind, name: body.name || source.name };
         await supabase.from('event_sources').update({
-          url: newUrl, kind, name: updated.name, method: result.method, last_checked_at: new Date().toISOString(),
+          url: newUrl, kind, name: updated.name, method: result.method, reader_model: null, reader_model_checked_at: null, page_fingerprint: null, last_checked_at: new Date().toISOString(),
           last_event_count: result.events.length, consecutive_empty_checks: 0, consecutive_failures: 0, next_check_after: null, last_error: null, updated_at: new Date().toISOString(),
         }).eq('id', source.id);
         await storeEvents(supabase, reader, updated, result.events, verdicts, scores);
         photosLater(supabase, source.id);
+        if (result.method === 'text') inBackground(pickReader(supabase, updated).catch((e) => console.warn('reader test failed', e)));
         return json({ success: true, ...summarise(kind, result, verdicts), name: updated.name });
       }
       if (body.name && body.name !== source.name) {
@@ -855,6 +873,13 @@ Deno.serve(async (req) => {
         await supabase.from('events').update({ source_name: body.name }).eq('event_source_id', source.id).eq('source_name', source.name);
       }
       return json({ success: true, name: body.name ?? source.name });
+    }
+
+    // Re-test which reader this source can use (system only; reads the page, saves no events)
+    if (body.action === 'pick_reader') {
+      if (!isSystem) return json({ error: 'Unauthorized' }, 401);
+      if (source.method !== 'text') return json({ success: true, skipped: true, reason: 'not text-read' });
+      return json({ success: true, ...(await pickReader(supabase, source)) });
     }
 
     // Billing gate for automatic gathers: skip (never fail); shadow mode only logs.

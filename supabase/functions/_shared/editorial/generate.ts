@@ -3,7 +3,7 @@
  * Code copies/converts every fact and assembles captions; the model only writes the synopsis
  * per language and suggests subtitle, festival, extra facts, genre, hashtags and ticket facts,
  * each checked against the source. Hand-edited fields are never touched.
- * Charged 1 credit per event, once per source-facts fingerprint. dryRun: no writes, no charge.
+ * Charged 1 credit per event, once per source-facts fingerprint; billing-exempt owners are metered, never charged. dryRun: no writes, no charge.
  * Callers authorise first; `db` is a service-role client.
  */
 import { aiOutcome, recordAiCall } from '../aiSpend.ts';
@@ -136,11 +136,16 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
   const key = `event-copy:${event_id}:${hash}`;
   let reserved = false;
   let agency = false;
+  let exempt = false; // billing-exempt owners: written, metered, never charged
   if (!dryRun) {
     const agencyState = await agencyFeedState(db, e.topic_id);
     if (agencyState.agency && agencyState.pause) return { error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused' };
     agency = Boolean(agencyState.agency);
     if (!agency) {
+      const { data: owner } = await db.from('user_credits').select('billing_exempt').eq('user_id', topic!.created_by).maybeSingle();
+      exempt = owner?.billing_exempt === true;
+    }
+    if (!agency && !exempt) {
       const { data: reserve, error: rErr } = await db.rpc('reserve_user_credits', { p_user_id: topic!.created_by, p_amount: EVENT_COPY_CREDITS, p_idempotency_key: key, p_description: 'Event copy', p_story_id: null });
       if (rErr || !reserve?.success) return { error: 'Not enough credits' };
       reserved = true;
@@ -212,8 +217,8 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
     if (w2.error) throw w2.error;
     const capUp = Object.entries(captions).filter(([p]) => !caps.get(p)?.edited_at).map(([platform, text]) => ({ event_id, platform, language: '', text, source_hash: hash }));
     if (capUp.length) { const w3 = await db.from('event_captions').upsert(capUp, { onConflict: 'event_id,platform,language' }); if (w3.error) throw w3.error; }
-    if (!agency) await db.rpc('settle_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
-    await meterUsage(db, { payerId: topic!.created_by, topicId: e.topic_id, actor: 'system', kind: 'event_copy', credits: EVENT_COPY_CREDITS, refId: event_id, charged: true });
+    if (reserved) await db.rpc('settle_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
+    await meterUsage(db, { payerId: topic!.created_by, topicId: e.topic_id, actor: 'system', kind: 'event_copy', credits: EVENT_COPY_CREDITS, refId: event_id, charged: reserved });
     await logApiUsage(db, { service_name: 'llm', operation: 'event_copy', user_id: topic!.created_by, topic_id: e.topic_id });
     return out;
   } catch (err) {

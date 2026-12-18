@@ -71,6 +71,8 @@ export interface AiCall {
   outputTokens?: number | null;
   topicId?: string | null;
   userId?: string | null;
+  /** The events source a reading call was for. */
+  sourceId?: string | null;
   /** Set on the gateway call that ran because DeepSeek did not answer. */
   fallbackReason?: FallbackReason | null;
 }
@@ -90,7 +92,7 @@ export async function recordAiCall(call: AiCall): Promise<void> {
         service_name: call.provider, operation: call.job.slice(0, 60), model: call.model, outcome: call.outcome,
         input_tokens: call.inputTokens ?? null, output_tokens: call.outputTokens ?? null,
         tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: 0, credits,
-        topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null,
+        topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null, source_id: call.sourceId ?? null,
       }),
       signal: AbortSignal.timeout(3000),
     }).then((r) => r.body?.cancel());

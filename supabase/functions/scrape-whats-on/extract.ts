@@ -624,12 +624,12 @@ function pick(o: Record<string, unknown>, keys: string[]): unknown {
 
 const TITLE_KEYS = ['title.rendered', 'EventNameOverride', 'eventName', 'event_name', 'name', 'title', 'summary', 'headline'];
 const DATE_KEYS = [
-  'startDate', 'start_date', 'start.dateTime', 'start.date', 'start', 'dtstart', 'startDateTime', 'start_datetime',
+  'startDate', 'start_date', 'meta.event_start_date', 'start.dateTime', 'start.date', 'start', 'dtstart', 'startDateTime', 'start_datetime',
   'EventDates.EventDate', 'eventDate', 'event_date', 'FirstDate', 'InstanceDate', 'date', 'datetime', 'dateTime', 'start_time',
 ];
 const END_KEYS = ['endDate', 'end_date', 'end.dateTime', 'end.date', 'dtend', 'endDateTime', 'end_datetime', 'LastDate'];
 const START_KEYS = DATE_KEYS.filter((k) => /start|first/i.test(k));
-const TIME_KEYS = ['EventTime', 'eventTime', 'startTime', 'start_time', 'time', 'doors'];
+const TIME_KEYS = ['meta.event_start_time', 'EventTime', 'eventTime', 'startTime', 'start_time', 'time', 'doors'];
 const URL_KEYS = ['url', 'link', 'permalink', 'htmlLink', 'eventUrl', 'event_url', 'pageUrl', 'BookingLink', 'bookingUrl', 'ticketUrl'];
 const VENUE_KEYS = ['venue.venue', 'venue.name', 'location.name', 'venueName', 'venue_name', 'venue', 'location'];
 

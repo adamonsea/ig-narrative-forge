@@ -5,6 +5,8 @@
  * edit and removal are shared and need no changes.
  */
 import type { PriorRead } from '../pageFingerprint.ts';
+/** The reader chosen for this source, and what the reading call is recorded against. */
+export interface ReadOptions { model?: string | null; sourceId?: string | null; topicId?: string | null }
 export type EventSourceKind = 'whats_on_page' | 'calendar_feed' | 'ticket_shop';
 
 export interface ReaderEvent {
@@ -69,5 +71,5 @@ export interface EventReader {
   /** Does this address look like this kind of source? (cheap; may do one small fetch) */
   detect(url: string): Promise<boolean>;
   /** `prior` is this source's last full read; a reader may answer `unchanged` instead of reading again. */
-  read(url: string, prior?: PriorRead | null): Promise<ReaderResult>;
+  read(url: string, prior?: PriorRead | null, opts?: ReadOptions): Promise<ReaderResult>;
 }

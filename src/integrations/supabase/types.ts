@@ -480,6 +480,7 @@ export type Database = {
           output_tokens: number | null
           region: string | null
           service_name: string
+          source_id: string | null
           tokens_used: number | null
           topic_id: string | null
           user_id: string | null
@@ -499,6 +500,7 @@ export type Database = {
           output_tokens?: number | null
           region?: string | null
           service_name: string
+          source_id?: string | null
           tokens_used?: number | null
           topic_id?: string | null
           user_id?: string | null
@@ -517,6 +519,7 @@ export type Database = {
           output_tokens?: number | null
           region?: string | null
           service_name?: string
+          source_id?: string | null
           tokens_used?: number | null
           topic_id?: string | null
           user_id?: string | null
@@ -1961,6 +1964,8 @@ export type Database = {
           next_check_after: string | null
           page_fingerprint: string | null
           page_read_at: string | null
+          reader_model: string | null
+          reader_model_checked_at: string | null
           topic_id: string
           updated_at: string
           url: string
@@ -1983,6 +1988,8 @@ export type Database = {
           next_check_after?: string | null
           page_fingerprint?: string | null
           page_read_at?: string | null
+          reader_model?: string | null
+          reader_model_checked_at?: string | null
           topic_id: string
           updated_at?: string
           url: string
@@ -2004,6 +2011,8 @@ export type Database = {
           next_check_after?: string | null
           page_fingerprint?: string | null
           page_read_at?: string | null
+          reader_model?: string | null
+          reader_model_checked_at?: string | null
           topic_id?: string
           updated_at?: string
           url?: string

@@ -1,0 +1,32 @@
+/**
+ * Which reader a text-read source uses (pure). A cheaper reader is only chosen when it lists
+ * exactly what the reference reader (astra) lists on the same page: same events, titles,
+ * dates, times and venues. Tried cheapest first; no match → astra.
+ */
+import { normaliseForMatch } from './extract.ts';
+
+export type ReaderModel = 'astra' | 'deepseek' | 'gemini';
+export const DEFAULT_READER: ReaderModel = 'astra';
+/** Cheapest first. */
+export const CHEAPER_READERS: ReaderModel[] = ['deepseek', 'gemini'];
+export const isReaderModel = (m: unknown): m is ReaderModel => m === 'astra' || m === 'deepseek' || m === 'gemini';
+
+export interface ListedEvent { title: string; start_date: string; start_time: string | null; venue: string | null }
+
+const key = (e: ListedEvent) => `${normaliseForMatch(e.title)}|${e.start_date}|${(e.start_time ?? '').slice(0, 5)}|${normaliseForMatch(e.venue ?? '')}`;
+
+/** What differs between two readings of one page, as short lines (empty = identical). */
+export function eventDifferences(reference: ListedEvent[], other: ListedEvent[]): string[] {
+  const a = new Set(reference.map(key));
+  const b = new Set(other.map(key));
+  return [...[...a].filter((k) => !b.has(k)).map((k) => `missing ${k}`), ...[...b].filter((k) => !a.has(k)).map((k) => `extra ${k}`)];
+}
+
+export const sameEvents = (reference: ListedEvent[], other: ListedEvent[]) =>
+  reference.length === other.length && eventDifferences(reference, other).length === 0;
+
+/** `tries` in cheapest-first order; null events = that reader failed. An empty reference proves nothing. */
+export function chooseReader(reference: ListedEvent[], tries: { model: ReaderModel; events: ListedEvent[] | null }[]): ReaderModel {
+  if (!reference.length) return DEFAULT_READER;
+  return tries.find((t) => t.events && sameEvents(reference, t.events))?.model ?? DEFAULT_READER;
+}
