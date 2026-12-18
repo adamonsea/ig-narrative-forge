@@ -320,7 +320,7 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
           </button>
 
           <div className="flex h-full flex-col">
-            <div className="flex-1 overflow-y-auto px-6">
+            <div className="min-h-0 flex-1 overflow-y-auto px-6">
               <div className={cn("mx-auto pb-32", step === "preview" ? "max-w-xl pt-14" : "max-w-lg pt-20 md:pt-28")}>
                 <AnimatePresence mode="wait">
                   {step === "about" && (

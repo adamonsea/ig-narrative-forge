@@ -1,3 +1,6 @@
+## Setup continuation (18 Dec)
+- [x] Keep Open the Desk above the assembling preview from the start; cap waiting at 90 seconds; show plain failures; do not launch writing after a timed-out gather. Four regression tests, stalled-response phone/desktop browser checks, feed smoke 15/15. No feed data or billing changes. Website not published; live affected account continuation not checked.
+
 ## AI cost cut (18 Dec)
 - [x] Reader model: Gemini and DeepSeek both re-tested read-only on 9 sources against GPT-6 Astra; neither matched (Gemini unstable counts and changed titles; DeepSeek wrong venues on Signature Brew, one-off count and time errors). Reader stays on Astra.
 - [x] Events reading cost (18 Dec): reader chosen per source by a like-for-like test against Astra (10 DeepSeek, 7 Gemini, 12 stay Astra); The Rose Hill moved to its own event list; exempt feeds get event descriptions metered, not charged. Page trimming dropped: 3% saving and a venue changed on 2 sources. Actual: see meter. Not published.
