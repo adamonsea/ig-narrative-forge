@@ -1,7 +1,7 @@
 // Pure rules for the daily source health check. No I/O, so every verdict is testable.
 // Measured only from the live pipeline (topic_articles for news, events for events sources).
 
-import { eventSourceNeedsReview } from './eventSourceFailures.ts';
+import { eventSourceNeedsReview, isReaderFault } from './eventSourceFailures.ts';
 
 export type SourceState = 'healthy' | 'quiet' | 'broken';
 export type BrokenKind = 'site' | 'curatr';
@@ -14,15 +14,15 @@ export const NEW_SOURCE_GRACE_DAYS = 7;
 export function medianGapDays(arrivals: number[]): number {
   const days = [...new Set(arrivals.map((t) => Math.floor(t / DAY)))].sort((a, b) => a - b);
   if (days.length < 2) return 0;
-  const gaps = days.slice(1).map((d, i) => d - days[i]).sort((a, b) => a - b);
+  const gaps = days.slice(1).map((d, i) => d - days[i]!).sort((a, b) => a - b);
   const m = gaps.length >> 1;
-  return gaps.length % 2 ? gaps[m] : (gaps[m - 1] + gaps[m]) / 2;
+  return gaps.length % 2 ? gaps[m]! : (gaps[m - 1]! + gaps[m]!) / 2;
 }
 
 /** Our own code faults, as opposed to the site being down, blocked or changed. */
 const CURATR_BUG = /(typeerror|referenceerror|syntaxerror|rangeerror|invalid url|is not a function|cannot read propert|undefined is not|is not defined|failed to check seen urls|relation .* does not exist|column .* does not exist|permission denied|pgrst|violates|worker_limit|boot_error|internal server error from curatr)/i;
 export function brokenKind(error: string): BrokenKind {
-  return CURATR_BUG.test(error) ? 'curatr' : 'site';
+  return isReaderFault(error) || CURATR_BUG.test(error) ? 'curatr' : 'site';
 }
 
 export interface SourceSignals {
@@ -99,6 +99,10 @@ export function judgeEventSource(s: SourceSignals, upcoming: number, failures = 
   const gap = medianGapDays(s.arrivals);
   const last = s.arrivals.length ? Math.max(...s.arrivals) : null;
   const recentError = !!s.error && s.errorAt !== null && (s.now - s.errorAt) / DAY <= RECENT_ERROR_DAYS;
+  // Our reader failing is ours to check from the first time, whatever the source's own failure count.
+  if (recentError && isReaderFault(s.error)) {
+    return { normal_gap_days: gap, last_arrival_at: last, state: 'broken', broken_kind: 'curatr', detail: s.error!.slice(0, 300) };
+  }
   if (recentError && eventSourceNeedsReview(failures, upcoming, true)) {
     const kind = brokenKind(s.error!);
     return { normal_gap_days: gap, last_arrival_at: last, state: 'broken', broken_kind: kind, detail: s.error!.slice(0, 300) };

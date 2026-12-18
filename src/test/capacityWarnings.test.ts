@@ -26,6 +26,10 @@ describe("capacity warnings fire before limits", () => {
     expect(keys({ oldestWaitingJobMinutes: { writing: 30 } })).toEqual(["backlog:writing:warn"]);
     expect(keys({ oldestWaitingJobMinutes: { writing: 95 } })).toEqual(["backlog:writing:urgent"]);
   });
+  it("warns when our own reader fails on three or more events sources", () => {
+    expect(keys({ readerFaultSources: 2 })).toEqual([]);
+    expect(keys({ readerFaultSources: 30 })).toEqual(["reader:urgent"]);
+  });
   it("recognises block replies only", () => {
     expect(isBlockedReason("HTTP 403 Forbidden")).toBe(true);
     expect(isBlockedReason("429 Too Many Requests")).toBe(true);

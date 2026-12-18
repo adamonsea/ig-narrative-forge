@@ -10,6 +10,7 @@ export const SWEEP_INTERVAL_MIN = 120; // automation cron runs every 2 hours
 export const STARVED_AFTER_MIN = SWEEP_INTERVAL_MIN * 1.5; // overdue past one missed sweep
 export const BACKLOG_WARN_MIN = 30; // oldest waiting job older than this
 export const BACKLOG_URGENT_MIN = 90;
+export const READER_FAULT_MIN_SOURCES = 3; // one or two failed reads are a blip
 
 export interface CapacityMetrics {
   firecrawlUsedToday: number;
@@ -17,6 +18,8 @@ export interface CapacityMetrics {
   blockedSources: number;
   overdueFeedMinutes: number[]; // minutes each due active feed is past its next run
   oldestWaitingJobMinutes: Record<string, number | null>; // per queue name
+  /** Events sources whose latest check (last 24h) failed in our own reading step, not at the site. */
+  readerFaultSources?: number;
 }
 
 export interface CapacityWarning {
@@ -64,6 +67,15 @@ export function capacityWarnings(m: CapacityMetrics): CapacityWarning[] {
       key: `starved:${level}`, level,
       title: `${starved.length} feed(s) missed a scheduled gather`,
       detail: `Most overdue: ${Math.round(worst)} minutes past due. Sweeps run every ${SWEEP_INTERVAL_MIN} minutes.`,
+    });
+  }
+
+  const faults = m.readerFaultSources ?? 0;
+  if (faults >= READER_FAULT_MIN_SOURCES) {
+    out.push({
+      key: "reader:urgent", level: "urgent",
+      title: `Our reader could not read ${faults} events sources`,
+      detail: "The sites answered normally; our reading step was refused or failed. Check the workspace AI spending limit and credits first. No new events arrive from these sources until it reads again.",
     });
   }
 

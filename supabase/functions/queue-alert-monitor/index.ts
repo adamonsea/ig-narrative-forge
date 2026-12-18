@@ -5,6 +5,7 @@ import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
+import { isReaderFault } from "../_shared/eventSourceFailures.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -92,11 +93,12 @@ async function checkCapacity(supabase: any, resendApiKey: string | undefined) {
   try {
     const now = Date.now();
     const today = new Date().toISOString().split("T")[0];
-    const [fc, srcs, topics, oldest] = await Promise.all([
+    const [fc, srcs, topics, oldest, evs] = await Promise.all([
       supabase.from("api_usage").select("tokens_used").eq("service_name", "firecrawl").gte("created_at", `${today}T00:00:00Z`),
       supabase.from("content_sources").select("consecutive_failures,last_failure_reason").eq("is_active", true).not("topic_id", "is", null),
       supabase.from("topics").select("id, topic_automation_settings(is_active,next_run_at)").eq("is_active", true).eq("is_archived", false),
       supabase.from("content_generation_queue").select("created_at").eq("status", "pending").order("created_at", { ascending: true }).limit(1),
+      supabase.from("event_sources").select("last_error").eq("is_active", true).not("last_error", "is", null).gte("last_checked_at", new Date(now - 24 * 3600 * 1000).toISOString()),
     ]);
     const sources = (srcs.data ?? []) as any[];
     const overdue: number[] = [];
@@ -113,6 +115,7 @@ async function checkCapacity(supabase: any, resendApiKey: string | undefined) {
       blockedSources: sources.filter((r) => (r.consecutive_failures ?? 0) >= 2 && isBlockedReason(r.last_failure_reason)).length,
       overdueFeedMinutes: overdue,
       oldestWaitingJobMinutes: { "Story writing": oldestAt ? (now - Date.parse(oldestAt)) / 60000 : null },
+      readerFaultSources: ((evs.data ?? []) as any[]).filter((r) => isReaderFault(r.last_error)).length,
     });
     if (!warnings.length) return warnings;
     const cutoff = new Date(now - 24 * 3600 * 1000).toISOString();

@@ -9,6 +9,7 @@ import {
 } from './extract.ts';
 import { siteScriptUrls, inlineScripts, findDataEndpoints, wpRestBase, wpEventLists } from './pageData.ts';
 import { englishEdition, mergeEnglishEdition } from './translations.ts';
+import { READER_FAILED, readerFaultMessage } from '../_shared/eventSourceFailures.ts';
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)';
 const FETCH_TIMEOUT_MS = 15000;
@@ -82,12 +83,42 @@ const CandidateSchema = z.object({
   })),
 });
 
-async function textCandidates(pageText: string, url: string): Promise<unknown[] | null> {
+/** Status and reason from a failed model call, wherever the SDK tucked them (the error, its cause or its retries). */
+export function faultDetail(e: unknown): { status: number | null; detail: string } {
+  const seen: unknown[] = [];
+  const walk = (x: unknown) => {
+    if (!x || typeof x !== 'object' || seen.includes(x) || seen.length > 8) return;
+    seen.push(x);
+    const o = x as Record<string, unknown>;
+    walk(o['cause']); walk(o['lastError']);
+    if (Array.isArray(o['errors'])) o['errors'].forEach(walk);
+  };
+  walk(e);
+  let status: number | null = null;
+  const parts: string[] = [];
+  for (const x of seen) {
+    const o = x as Record<string, unknown>;
+    const s = Number(o['statusCode'] ?? o['status']);
+    if (status === null && Number.isInteger(s) && s >= 400) status = s;
+    for (const k of ['message', 'responseBody']) if (typeof o[k] === 'string') parts.push(o[k] as string);
+  }
+  if (typeof e === 'string') parts.push(e);
+  return { status, detail: [...new Set(parts)].join(' | ').slice(0, 400) };
+}
+
+/** The page's events as the model lists them, or the reason our own reading step could not run. */
+async function textCandidates(pageText: string, url: string): Promise<unknown[] | { fault: string }> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   if (!apiKey) {
     console.warn('Text fallback skipped: LOVABLE_API_KEY not configured');
-    return null;
+    return { fault: READER_FAILED };
   }
+  let streamError: unknown = null;
+  const fault = (e: unknown) => {
+    const { status, detail } = faultDetail(e);
+    console.warn(`Text fallback failed: status=${status ?? 'none'} ${detail}`);
+    return { fault: readerFaultMessage(status, detail) };
+  };
   try {
     const provider = createOpenAI({
       baseURL: AI_BASE_URL,
@@ -105,6 +136,7 @@ async function textCandidates(pageText: string, url: string): Promise<unknown[] 
         'time_text and venue are null when not written. At most 60 events. If there are none, return an empty list.',
       prompt: `URL: ${url}\n\nPAGE TEXT:\n${pageText.slice(0, 24000)}`,
       output: Output.object({ schema: CandidateSchema }),
+      onError: ({ error }) => { streamError = error; },
       providerOptions: {
         openai: {
           store: false,
@@ -117,10 +149,9 @@ async function textCandidates(pageText: string, url: string): Promise<unknown[] 
       },
     });
     const output = await result.output;
-    return output?.events ? output.events.slice(0, 60) : null;
+    return output?.events ? output.events.slice(0, 60) : fault(streamError ?? 'no output');
   } catch (e) {
-    console.warn('Text fallback failed', e instanceof Error ? e.message : e);
-    return null;
+    return fault(streamError ?? e);
   }
 }
 
@@ -332,7 +363,7 @@ export async function readWhatsOn(pasted: string): Promise<ReadResult> {
   const text = htmlToText(html);
   if (text.length < 80) return { events: [], method: null, name };
   const candidates = await textCandidates(text, page.finalUrl);
-  if (candidates === null) return { events: [], method: null, name, error: 'This page could not be checked. Try again.' };
+  if (!Array.isArray(candidates)) return { events: [], method: null, name, error: candidates.fault };
   const verified = verifyTextCandidates(candidates as never[], text, page.finalUrl, today, anchorLinks(html, page.finalUrl));
   const events = upcomingUnique(verified, today, DAYS_AHEAD);
   console.log(`text fallback ${page.finalUrl}: ${candidates.length} candidates, ${verified.length} verified, ${events.length} upcoming`);

@@ -1,3 +1,4 @@
+import { isReaderFault } from "./eventSourceFailures";
 const errorText = (error: unknown): string => {
   if (typeof error === "string") return error;
   if (error instanceof Error) return error.message;
@@ -11,6 +12,7 @@ const errorText = (error: unknown): string => {
 /** Turn stored or service-side source failures into safe, useful owner language. */
 export function sourceErrorMessage(error: unknown): string {
   const message = errorText(error);
+  if (isReaderFault(message)) return "Curatr couldn't finish the last check. Try again.";
   if (/permission denied|pgrst|violates|relation .* does not exist|column .* does not exist|typeerror|referenceerror|syntaxerror|rangeerror|worker_limit|boot_error/i.test(message)) {
     return "Curatr couldn't finish the last check. Try again.";
   }

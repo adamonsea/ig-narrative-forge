@@ -30,3 +30,36 @@ describe("failed event-source checks", () => {
     expect(failureStateAfterCheck(2, null, now)).toEqual({ consecutive_failures: 0, next_check_after: null });
   });
 });
+
+import { READER_FAILED, READER_PAUSED, isReaderFault, readerFaultMessage } from "@/lib/eventSourceFailures";
+import { brokenKind, judgeEventSource } from "../../supabase/functions/_shared/sourceHealthRules";
+
+describe("our own reader failing is never blamed on the site", () => {
+  const now = Date.parse("2026-12-18T07:00:00Z");
+  it("a refused reading service is paused, anything else failed", () => {
+    expect(readerFaultMessage(403, "credit_hard_block_workspace")).toBe(READER_PAUSED);
+    expect(readerFaultMessage(402, "")).toBe(READER_PAUSED);
+    expect(readerFaultMessage(null, "workspace spending limit reached")).toBe(READER_PAUSED);
+    expect(readerFaultMessage(500, "upstream error")).toBe(READER_FAILED);
+    expect(readerFaultMessage(null, "no output")).toBe(READER_FAILED);
+  });
+  it("adds no failure and no back-off, so the owner is never asked to review", () => {
+    expect(failureStateAfterCheck(0, READER_PAUSED, now)).toEqual({ consecutive_failures: 0, next_check_after: null });
+    expect(failureStateAfterCheck(2, READER_FAILED, now)).toEqual({ consecutive_failures: 2, next_check_after: null });
+    expect(isBlockedRead(READER_PAUSED)).toBe(false);
+  });
+  it("reports as ours to check from the first time, including rows with the old wording", () => {
+    const old = "This page could not be checked. Try again.";
+    expect(isReaderFault(old)).toBe(true);
+    for (const error of [READER_PAUSED, READER_FAILED, old]) {
+      expect(brokenKind(error)).toBe("curatr");
+      const v = judgeEventSource({ now, createdAt: null, arrivals: [], error, errorAt: now - 3_600_000 }, 12, 0);
+      expect([v.state, v.broken_kind]).toEqual(["broken", "curatr"]);
+    }
+  });
+  it("real site trouble still needs three failed checks and stays a site problem", () => {
+    const site = { now, createdAt: null, arrivals: [], error: "The page didn’t respond.", errorAt: now - 3_600_000 };
+    expect(judgeEventSource(site, 12, 1).state).toBe("healthy");
+    expect([judgeEventSource(site, 12, 3).state, judgeEventSource(site, 12, 3).broken_kind]).toEqual(["broken", "site"]);
+  });
+});
