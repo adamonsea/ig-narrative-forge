@@ -4,6 +4,7 @@
  * EventReader and registering it in readers/index.ts — storage, status, refresh,
  * edit and removal are shared and need no changes.
  */
+import type { PriorRead } from '../pageFingerprint.ts';
 export type EventSourceKind = 'whats_on_page' | 'calendar_feed' | 'ticket_shop';
 
 export interface ReaderEvent {
@@ -53,6 +54,10 @@ export interface ReaderResult {
   error?: string | null;
   /** The read stopped early (a page failed): stored events it didn't see are kept. */
   partial?: boolean;
+  /** Page unchanged since today's full read: no events returned, stored ones stand. */
+  unchanged?: boolean;
+  /** Fingerprint to remember after a successful text read. */
+  fingerprint?: string | null;
 }
 
 export interface EventReader {
@@ -63,5 +68,6 @@ export interface EventReader {
   externalId(sourceId: string, key: string): string;
   /** Does this address look like this kind of source? (cheap; may do one small fetch) */
   detect(url: string): Promise<boolean>;
-  read(url: string): Promise<ReaderResult>;
+  /** `prior` is this source's last full read; a reader may answer `unchanged` instead of reading again. */
+  read(url: string, prior?: PriorRead | null): Promise<ReaderResult>;
 }

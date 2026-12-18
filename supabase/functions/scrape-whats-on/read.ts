@@ -10,6 +10,8 @@ import {
 import { siteScriptUrls, inlineScripts, findDataEndpoints, wpRestBase, wpEventLists } from './pageData.ts';
 import { englishEdition, mergeEnglishEdition } from './translations.ts';
 import { READER_FAILED, readerFaultMessage } from '../_shared/eventSourceFailures.ts';
+import { aiOutcome, recordAiCall } from '../_shared/aiSpend.ts';
+import { canSkipRead, pageFingerprint, type PriorRead } from './pageFingerprint.ts';
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)';
 const FETCH_TIMEOUT_MS = 15000;
@@ -117,6 +119,7 @@ async function textCandidates(pageText: string, url: string): Promise<unknown[] 
   const fault = (e: unknown) => {
     const { status, detail } = faultDetail(e);
     console.warn(`Text fallback failed: status=${status ?? 'none'} ${detail}`);
+    void recordAiCall({ job: 'events_reading', provider: 'gateway', model: AI_MODEL, outcome: aiOutcome(status ?? 0, detail) });
     return { fault: readerFaultMessage(status, detail) };
   };
   try {
@@ -149,7 +152,10 @@ async function textCandidates(pageText: string, url: string): Promise<unknown[] 
       },
     });
     const output = await result.output;
-    return output?.events ? output.events.slice(0, 60) : fault(streamError ?? 'no output');
+    if (!output?.events) return fault(streamError ?? 'no output');
+    const usage = await Promise.resolve(result.usage).catch(() => null);
+    await recordAiCall({ job: 'events_reading', provider: 'gateway', model: AI_MODEL, outcome: 'ok', inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null });
+    return output.events.slice(0, 60);
   } catch (e) {
     return fault(streamError ?? e);
   }
@@ -285,6 +291,10 @@ export interface ReadResult {
   candidates?: number;
   /** The read stopped early; events it didn't see are kept, not dropped. */
   partial?: boolean;
+  /** The page text is the same as at today's earlier full read: nothing was read, stored events stand. */
+  unchanged?: boolean;
+  /** Fingerprint of the cleaned page text after a successful text read. */
+  fingerprint?: string;
 }
 
 async function readFeed(url: string, text: string, type: string, today: string): Promise<{ events: WhatsOnEvent[]; method: WhatsOnMethod } | null> {
@@ -301,7 +311,7 @@ async function readFeed(url: string, text: string, type: string, today: string):
   return null;
 }
 
-export async function readWhatsOn(pasted: string): Promise<ReadResult> {
+export async function readWhatsOn(pasted: string, prior?: PriorRead | null): Promise<ReadResult> {
   // A Google Calendar link (embed, share or ical) reads from that calendar's public feed
   const url = googleCalendarFeedUrl(pasted) ?? pasted;
   const isGoogle = url !== pasted || /calendar\.google\.com\/calendar\/ical\//.test(url);
@@ -362,11 +372,16 @@ export async function readWhatsOn(pasted: string): Promise<ReadResult> {
   // 4. plain-text fallback: keep only events whose date text is on the page
   const text = htmlToText(html);
   if (text.length < 80) return { events: [], method: null, name };
+  const fingerprint = await pageFingerprint(text);
+  if (canSkipRead(prior, fingerprint)) {
+    console.log(`text fallback ${page.finalUrl}: unchanged since today's read, skipped`);
+    return { events: [], method: 'text', name, unchanged: true, fingerprint };
+  }
   const candidates = await textCandidates(text, page.finalUrl);
   if (!Array.isArray(candidates)) return { events: [], method: null, name, error: candidates.fault };
   const verified = verifyTextCandidates(candidates as never[], text, page.finalUrl, today, anchorLinks(html, page.finalUrl));
   const events = upcomingUnique(verified, today, DAYS_AHEAD);
   console.log(`text fallback ${page.finalUrl}: ${candidates.length} candidates, ${verified.length} verified, ${events.length} upcoming`);
-  return { events, method: events.length ? 'text' : null, name, candidates: candidates.length };
+  return { events, method: events.length ? 'text' : null, name, candidates: candidates.length, fingerprint };
 }
 

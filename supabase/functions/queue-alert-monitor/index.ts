@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
+import { spendAlerts, spendBreakdown, type SpendRow } from "../_shared/aiSpend.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -138,6 +139,40 @@ async function checkCapacity(supabase: any, resendApiKey: string | undefined) {
   } catch (e) { console.error("capacity check failed", e); return []; }
 }
 
+// Daily AI spend check, from our own api_usage records: once a day after 07:00 London, about the day before.
+// Emails only when a rule fires (a job 50%+ above its 7-day average, the month heading over 80% of the limit, refused calls).
+async function checkAiSpend(supabase: any, resendApiKey: string | undefined) {
+  try {
+    const london = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/London" }).format(d);
+    const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", hour12: false }).format(new Date()));
+    if (hour < 7) return null;
+    const day = london(new Date(Date.now() - 24 * 3600 * 1000));
+    const key = `ai-spend:${day}`;
+    const { data: done } = await supabase.from("queue_alert_log").select("alert_key").eq("alert_key", key).limit(1);
+    if (done?.length) return null;
+    const { data, error } = await supabase.rpc("ai_spend_daily", { p_days: 9 });
+    if (error) throw error;
+    const rows: SpendRow[] = ((data ?? []) as any[]).map((r) => ({
+      day: String(r.day), job: r.job, provider: r.provider, model: r.model,
+      calls: Number(r.calls), refused: Number(r.refused), failed: Number(r.failed), credits: Number(r.credits), usd: Number(r.usd),
+    }));
+    const [y, m] = london(new Date()).split("-").map(Number);
+    const alerts = spendAlerts(rows, day, new Date(Date.UTC(y!, m!, 0)).getUTCDate());
+    if (alerts.length && resendApiKey) {
+      const items = alerts.map((a) => `<li><strong>${escapeHtml(a.title)}</strong><br>${escapeHtml(a.detail)}</li>`).join("");
+      const lines = spendBreakdown(rows, day).map((b) =>
+        `<tr><td>${escapeHtml(b.job)}</td><td>${escapeHtml(b.model)}</td><td align="right">${b.calls}</td><td align="right">${b.credits ? b.credits.toFixed(1) : b.usd ? `$${b.usd.toFixed(2)}` : "0"}</td><td align="right">${b.refused || ""}</td></tr>`).join("");
+      await new Resend(resendApiKey).emails.send({
+        from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
+        subject: `AI spend check: ${alerts[0]!.title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`,
+        html: `<p>AI use on ${day}, from Curatr's own records.</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>`,
+      });
+    }
+    await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
+    return { day, alerts };
+  } catch (e) { console.error("AI spend check failed", e); return null; }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -153,6 +188,8 @@ serve(async (req) => {
   try {
     await emailRedFeeds(supabase, resendApiKey);
     const capacity = await checkCapacity(supabase, resendApiKey);
+    const aiSpend = await checkAiSpend(supabase, resendApiKey);
+    if (aiSpend) console.log('AI spend check', JSON.stringify(aiSpend));
     let force = false;
     try {
       const body = await req.json();

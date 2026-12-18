@@ -47,6 +47,7 @@ import { addDays, londonToday } from './extract.ts';
 import { isPublicHttpUrl } from './read.ts';
 import { isPublicHttpUrl as resolvesPublic, fetchPublic } from '../_shared/safeUrl.ts';
 import { listingUrlOk, suggestionDateOk, suggestionStatus, SUGGEST_PER_FEED_PER_DAY, SUGGEST_PER_READER_PER_DAY } from './suggestion.ts';
+import type { PriorRead } from './pageFingerprint.ts';
 import { detectKind, isEventSourceKind, readerFor, type EventReader, type ReaderEvent, type ReaderResult } from './readers/index.ts';
 import { buildPlaceProfile, hasLocalEvidence, judgeEvents, type PlaceProfile, type Verdict } from './locality.ts';
 import { baseEventScore, combineRelevance, isOutOfArea, placeEvent } from './relevance.ts';
@@ -82,15 +83,15 @@ const Body = z.discriminatedUnion('action', [
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
-interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean }
+interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean; last_event_count?: number | null; page_fingerprint?: string | null; page_read_at?: string | null }
 
 // ---------- reading ----------
 
-async function readSafely(reader: EventReader, url: string, fallbackName: string): Promise<ReaderResult> {
+async function readSafely(reader: EventReader, url: string, fallbackName: string, prior?: PriorRead | null): Promise<ReaderResult> {
   // Syntax check, then a DNS check that every resolved address is public (owner-entered and stored links alike).
   if (!isPublicHttpUrl(url) || !(await resolvesPublic(url))) return { events: [], method: null, name: fallbackName, error: 'That address can’t be read.' };
   try {
-    return await reader.read(url);
+    return await reader.read(url, prior);
   } catch (e) {
     return { events: [], method: null, name: fallbackName, error: e instanceof Error ? e.message : 'Read failed' };
   }
@@ -481,9 +482,22 @@ async function mirrorLegacyCalendarUrl(supabase: Db, source: Source, newUrl: str
 const photosLater = (supabase: Db, sourceId: string) =>
   inBackground(savePhotos(supabase, { sourceId }).catch((e) => console.warn('event photos failed:', e instanceof Error ? e.message : e)));
 
-async function checkSource(supabase: Db, profiles: Profiles, source: Source, photos = true, noCopy = false) {
+async function checkSource(supabase: Db, profiles: Profiles, source: Source, photos = true, noCopy = false, scheduled = false) {
   const reader = readerFor(source.kind);
-  const result = await readSafely(reader, source.url, source.name);
+  // Scheduled checks may skip a page that hasn't changed since today's full read; an owner's own Gather always reads.
+  const prior = scheduled ? { fingerprint: source.page_fingerprint ?? null, readAt: source.page_read_at ?? null } : null;
+  const result = await readSafely(reader, source.url, source.name, prior);
+  if (result.unchanged) {
+    const kept = source.last_event_count || 0;
+    await supabase.from('event_sources').update({
+      last_checked_at: new Date().toISOString(),
+      consecutive_empty_checks: kept === 0 ? (source.consecutive_empty_checks || 0) + 1 : 0,
+      last_error: null,
+      ...failureStateAfterCheck(source.consecutive_failures, null, Date.now()),
+      updated_at: new Date().toISOString(),
+    }).eq('id', source.id);
+    return { sourceId: source.id, name: source.name, kind: reader.kind, found: kept, excluded: 0, method: result.method, error: null, unchanged: true };
+  }
   const profile = await placeProfileFor(supabase, profiles, source.topic_id);
   const { verdicts, scores } = await judgeAndScore(supabase, profiles, source.topic_id, result.events, source.url, source.name);
   const excluded = verdicts.filter(isOutOfArea).length;
@@ -503,6 +517,8 @@ async function checkSource(supabase: Db, profiles: Profiles, source: Source, pho
     // One failed check is a blip; a site that blocks us is left alone for longer each time.
     ...failureStateAfterCheck(source.consecutive_failures, result.error ?? storeError, Date.now()),
     method: result.method ?? source.method ?? null,
+    // Remembered only after a clean text read and save, so a failed run is never skipped next time.
+    ...(result.fingerprint && !result.error && !storeError ? { page_fingerprint: result.fingerprint, page_read_at: new Date().toISOString() } : {}),
     updated_at: new Date().toISOString(),
   }).eq('id', source.id);
   return { sourceId: source.id, name: source.name, kind: reader.kind, found: result.events.length - excluded, excluded, method: result.method, error: result.error ?? storeError };
@@ -649,12 +665,25 @@ Deno.serve(async (req) => {
       for (const s of (sources || []) as { id: string; topic_id: string }[]) if (!(await isArchivedFeed(supabase, s.topic_id))) ids.push(s.id);
       inBackground((async () => {
         const failed: string[] = [];
+        // Calls from one run are rate limited by the platform. Skipped (unchanged) pages answer in under a second,
+        // so the run is paced to two sources every 5 seconds, and a refused call waits and tries again.
+        const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+        const refused = (o: { ok: boolean; status: number }) => !o.ok && (o.status === 0 || o.status === 429);
         for (let i = 0; i < ids.length; i += 2) {
-          const out = await Promise.all(ids.slice(i, i + 2).map((id: string) => call({ action: 'refresh', sourceId: id, quiet: true })));
-          out.forEach((o, j) => { if (!o.ok) failed.push(`${ids[i + j]}:${o.status}`); });
+          const started = Date.now();
+          const pair = ids.slice(i, i + 2);
+          let out = await Promise.all(pair.map((id: string) => call({ action: 'refresh', sourceId: id, quiet: true })));
+          for (let attempt = 0; attempt < 2 && out.some(refused); attempt++) {
+            await wait(30000);
+            out = await Promise.all(pair.map((id: string, j: number) => (refused(out[j]!) ? call({ action: 'refresh', sourceId: id, quiet: true }) : out[j]!)));
+          }
+          out.forEach((o, j) => { if (!o.ok) failed.push(`${pair[j]}:${o.status}`); });
+          const spent = Date.now() - started;
+          if (spent < 5000 && i + 2 < ids.length) await wait(5000 - spent);
         }
         console.log(`refresh_all: ${ids.length} sources, ${failed.length} failed`, failed.join(' '));
-        const photos = await call({ action: 'photos' });
+        let photos = await call({ action: 'photos' });
+        if (refused(photos)) { await wait(30000); photos = await call({ action: 'photos' }); }
         console.log('refresh_all photos:', photos.status, photos.body.slice(0, 300));
       })());
       return json({ success: true, queued: ids.length });
@@ -836,7 +865,7 @@ Deno.serve(async (req) => {
     const quiet = isSystem && 'quiet' in body && body.quiet === true;
     // System-only trial gathers can skip writing copy (no credits)
     const noCopy = isSystem && 'noCopy' in body && body.noCopy === true;
-    return json({ success: true, ...(await checkSource(supabase, profiles, source, !quiet, noCopy)) });
+    return json({ success: true, ...(await checkSource(supabase, profiles, source, !quiet, noCopy, quiet)) });
   } catch (error) {
     console.error('scrape-whats-on failed:', error instanceof Error ? error.message : error);
     return json({ error: 'Something went wrong reading that address.' }, 500);

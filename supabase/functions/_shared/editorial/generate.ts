@@ -6,6 +6,7 @@
  * Charged 1 credit per event, once per source-facts fingerprint. dryRun: no writes, no charge.
  * Callers authorise first; `db` is a service-role client.
  */
+import { aiOutcome, recordAiCall } from '../aiSpend.ts';
 import { meterUsage, logApiUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../allowance.ts';
 import { z } from 'npm:zod@3';
 import { createOpenAI } from 'npm:@ai-sdk/openai@4';
@@ -75,7 +76,16 @@ async function suggest(e: Row, profile: Row, sourceText: string, postDate: strin
     output: Output.object({ schema: schema(languages) }),
     providerOptions: { openai: { store: false, forceReasoning: true, reasoningEffort: 'low', reasoningSummary: 'auto', include: ['reasoning.encrypted_content'], strictJsonSchema: true } },
   });
-  return await result.output;
+  try {
+    const output = await result.output;
+    const usage = await Promise.resolve(result.usage).catch(() => null);
+    await recordAiCall({ job: 'event_writing', provider: 'gateway', model: AI_MODEL, outcome: 'ok', inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null, topicId: e.topic_id });
+    return output;
+  } catch (err) {
+    const o = err as { statusCode?: number; status?: number; message?: string; cause?: { statusCode?: number } };
+    await recordAiCall({ job: 'event_writing', provider: 'gateway', model: AI_MODEL, outcome: aiOutcome(o?.statusCode ?? o?.status ?? o?.cause?.statusCode ?? 0, String(o?.message ?? err)), topicId: e.topic_id });
+    throw err;
+  }
 }
 
 export interface EventCopyResult {
@@ -121,6 +131,22 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
   const sourceText = [`Title: ${e.title}`, e.location && `Venue: ${e.location}`, e.start_time && `Time: ${e.start_time}`,
     e.is_free ? 'Price: free' : e.price && `Price: ${e.price}`, e.source_tags?.length && `Tags: ${e.source_tags.join(', ')}`,
     e.source_subtitle && `Other-language title: ${e.source_subtitle}`, e.category && `Category: ${e.category}`, e.description && `Description: ${e.description}`].filter(Boolean).join('\n');
+  // The charge is reserved before the model is asked, so a feed that can't be charged never spends a model call
+  // on copy that would be thrown away. Preview (dryRun) is never charged.
+  const key = `event-copy:${event_id}:${hash}`;
+  let reserved = false;
+  let agency = false;
+  if (!dryRun) {
+    const agencyState = await agencyFeedState(db, e.topic_id);
+    if (agencyState.agency && agencyState.pause) return { error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused' };
+    agency = Boolean(agencyState.agency);
+    if (!agency) {
+      const { data: reserve, error: rErr } = await db.rpc('reserve_user_credits', { p_user_id: topic!.created_by, p_amount: EVENT_COPY_CREDITS, p_idempotency_key: key, p_description: 'Event copy', p_story_id: null });
+      if (rErr || !reserve?.success) return { error: 'Not enough credits' };
+      reserved = true;
+    }
+  }
+  try {
   const ai = await suggest(e, profile, sourceText, postDate);
   if (!ai) throw new Error('No AI output');
 
@@ -172,14 +198,6 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
   const out: EventCopyResult = { event_id, title: e.title, captions, synopsis, subtitle, festival, genre, flags: evFlags, event_hashtags: tags, ticket_note, age_limit, extra_facts, review_flags };
   if (dryRun) return out;
 
-  const key = `event-copy:${event_id}:${hash}`;
-  const agencyState = await agencyFeedState(db, e.topic_id);
-  if (agencyState.agency && agencyState.pause) return { error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused' };
-  if (!agencyState.agency) {
-    const { data: reserve, error: rErr } = await db.rpc('reserve_user_credits', { p_user_id: topic!.created_by, p_amount: EVENT_COPY_CREDITS, p_idempotency_key: key, p_description: 'Event copy', p_story_id: null });
-    if (rErr || !reserve?.success) return { error: 'Not enough credits' };
-  }
-  try {
     const now = new Date().toISOString();
     const upd: Record<string, unknown> = { review_flags, approved_at: e.approved_at ?? now };
     for (const [k, v] of Object.entries({ festival, genre, flags: evFlags, event_hashtags: tags, ticket_note, age_limit })) if (!locked.has(k)) upd[k] = v;
@@ -194,12 +212,12 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
     if (w2.error) throw w2.error;
     const capUp = Object.entries(captions).filter(([p]) => !caps.get(p)?.edited_at).map(([platform, text]) => ({ event_id, platform, language: '', text, source_hash: hash }));
     if (capUp.length) { const w3 = await db.from('event_captions').upsert(capUp, { onConflict: 'event_id,platform,language' }); if (w3.error) throw w3.error; }
-    if (!agencyState.agency) await db.rpc('settle_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
+    if (!agency) await db.rpc('settle_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
     await meterUsage(db, { payerId: topic!.created_by, topicId: e.topic_id, actor: 'system', kind: 'event_copy', credits: EVENT_COPY_CREDITS, refId: event_id, charged: true });
     await logApiUsage(db, { service_name: 'llm', operation: 'event_copy', user_id: topic!.created_by, topic_id: e.topic_id });
+    return out;
   } catch (err) {
-    if (!agencyState.agency) await db.rpc('release_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
+    if (reserved) await db.rpc('release_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
     throw err;
   }
-  return out;
 }

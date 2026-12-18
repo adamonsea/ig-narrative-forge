@@ -1,3 +1,11 @@
+## AI cost cut (18 Dec)
+- [x] Reader model: Gemini and DeepSeek both re-tested read-only on 9 sources against GPT-6 Astra; neither matched (Gemini unstable counts and changed titles; DeepSeek wrong venues on Signature Brew, one-off count and time errors). Reader stays on Astra.
+- [x] Skip unchanged pages: scheduled checks skip the model when a text-read page is unchanged since that London day's full read. Live run: 50 checked, 0 errors, 26 of 30 text-read sources skipped, 4 re-read. Scheduled run paced (2 sources per 5s, refused calls retried) after the first fast run tripped the platform rate limit.
+- [x] Event writing: charge reserved before the model call; Eastbourne (no credits to charge) no longer spends calls on copy that was thrown away. Live check: refused in 2.5s, no model call recorded.
+- [x] Daily AI spend check in the 15-minute alert job, from our own api_usage records (job, provider, model, tokens, credits, refused). Live run OK, no alert for 17 Dec (no records yet).
+- [ ] Decision for Adam: should billing-exempt feeds (Eastbourne) get event descriptions without a charge? Today they get none.
+- [ ] Not recorded yet: extract-content-from-upload and animate-illustration direct gateway calls; router calls without a job name show as "Other".
+
 ## Human source health and review (14 Dec)
 - [x] Empty event readings no longer count as broken; current read errors stay visible even with upcoming events. Desk Fix becomes Review and opens the affected loaded source panel; raw errors become plain language. Guarded health returns one exact target; wrong-feed ids open nothing. 28 focused rule/UI tests, real drawers at 1280/385/320, feed 15/15 and tenant 25/25 passed. Live health re-run: 63 healthy, 15 quiet, 7 site problems, 0 Curatr bugs; Discover Seaford healthy with 19 upcoming. Signed-in Desk click not browser-checked on the external backend. Backend deployed; frontend not published.
 

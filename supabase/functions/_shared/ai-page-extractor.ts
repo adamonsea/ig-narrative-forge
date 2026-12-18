@@ -9,6 +9,7 @@ import { fetchPublic } from './safeUrl.ts';
 
 const GATEWAY_URL = 'https://ai.gateway.lovable.dev/v1/chat/completions';
 import { findPhotoCredit } from './photoCredit.ts';
+import { aiOutcome, recordAiCall } from './aiSpend.ts';
 const MODEL = 'google/gemini-3.8-flash';
 const FETCH_TIMEOUT_MS = 10000;
 
@@ -112,11 +113,13 @@ export async function extractArticleWithAi(url: string): Promise<AiExtractedArti
   if (!response.ok) {
     const body = await response.text().catch(() => '');
     console.warn(`AI extraction gateway error [${response.status}] for ${url}: ${body.slice(0, 300)}`);
+    await recordAiCall({ job: 'page-extraction', provider: 'gateway', model: MODEL, outcome: aiOutcome(response.status, body) });
     return null;
   }
 
   try {
     const data = await response.json();
+    await recordAiCall({ job: 'page-extraction', provider: 'gateway', model: MODEL, outcome: 'ok', inputTokens: data?.usage?.prompt_tokens ?? null, outputTokens: data?.usage?.completion_tokens ?? null });
     const raw = data?.choices?.[0]?.message?.content;
     if (!raw) return null;
     const parsed = JSON.parse(stripFences(String(raw)));

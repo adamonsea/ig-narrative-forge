@@ -12,6 +12,8 @@
 // DeepSeek/OpenAI chat-completions call would use and returns a normal
 // `Response`, so existing parsing code is unchanged.
 
+import { aiOutcome, recordAiCall } from './aiSpend.ts';
+
 const GATEWAY_URL = 'https://ai.gateway.lovable.dev/v1/chat/completions';
 const DEEPSEEK_URL = 'https://api.deepseek.com/chat/completions';
 
@@ -107,6 +109,14 @@ export async function llmFetch(
   }
 
   let lastError: unknown = null;
+  // Our own record of each attempt (job, provider, model, tokens, refused or not), for the daily spend check.
+  const note = async (name: string, status: number | null, detail: string, resp?: Response) => {
+    const provider = name === 'DeepSeek' ? 'deepseek' : 'gateway';
+    const model = provider === 'deepseek' ? String(body.model ?? 'deepseek-v4-flash') : mapModel(body.model);
+    let usage: { prompt_tokens?: number; completion_tokens?: number } | null = null;
+    if (resp && !body.stream) usage = await resp.clone().json().then((d) => d?.usage ?? null).catch(() => null);
+    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null });
+  };
 
   for (let i = 0; i < available.length; i++) {
     const provider = available[i];
@@ -114,14 +124,16 @@ export async function llmFetch(
 
     try {
       const resp = await provider.call();
-      if (resp.ok) return resp;
+      if (resp.ok) { await note(provider.name, resp.status, '', resp); return resp; }
 
       const detail = await resp.clone().text().catch(() => '');
+      await note(provider.name, resp.status, detail);
       console.warn(`⚠️ [${context}] ${provider.name} ${resp.status}: ${detail.slice(0, 300)}`);
       if (isLast) return resp;
       console.log(`↩️ [${context}] Falling back to ${available[i + 1].name}`);
     } catch (err) {
       lastError = err;
+      await note(provider.name, null, String(err));
       console.warn(`⚠️ [${context}] ${provider.name} request failed:`, err);
       if (isLast) throw err;
       console.log(`↩️ [${context}] Falling back to ${available[i + 1].name}`);

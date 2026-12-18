@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { aiOutcome, gatewayCredits, jobName, spendAlerts, type SpendRow } from "../../supabase/functions/_shared/aiSpend";
+
+const row = (day: string, job: string, credits: number, extra: Partial<SpendRow> = {}): SpendRow =>
+  ({ day, job, provider: "gateway", model: "openai/gpt-6-astra", calls: 10, refused: 0, failed: 0, credits, usd: 0, ...extra });
+const week = (job: string, perDay: number) => ["2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16"].map((d) => row(d, job, perDay));
+const DAY = "2026-12-17";
+
+describe("daily AI spend check", () => {
+  it("flags a job 50% or more above its 7-day average, and names the model", () => {
+    const alerts = spendAlerts([...week("events_reading", 10), row(DAY, "events_reading", 15)], DAY, 31, 100000);
+    expect(alerts.map((a) => a.key)).toEqual(["spike:Events reading"]);
+    expect(alerts[0]!.title).toBe("Events reading spend is up 50%");
+    expect(alerts[0]!.detail).toContain("openai/gpt-6-astra");
+  });
+  it("stays quiet below 50%, with too little history, or for tiny amounts", () => {
+    expect(spendAlerts([...week("events_reading", 10), row(DAY, "events_reading", 14.9)], DAY, 31, 100000)).toEqual([]);
+    expect(spendAlerts([row("2026-12-15", "events_reading", 1), row("2026-12-16", "events_reading", 1), row(DAY, "events_reading", 9)], DAY, 31, 100000)).toEqual([]);
+    expect(spendAlerts([...week("tagging", 0.1), row(DAY, "tagging", 0.9)], DAY, 31, 100000)).toEqual([]);
+  });
+  it("warns when the month is heading over 80% of the 1,200 limit", () => {
+    // 31 a day over a 31-day month = 961, just over 80% of 1,200 (960)
+    const heading = spendAlerts([...week("slide-generation", 31), row(DAY, "slide-generation", 31)], DAY, 31);
+    expect(heading.map((a) => a.key)).toEqual(["month"]);
+    expect(heading[0]!.title).toBe("AI use is heading for 80% of the monthly limit");
+    expect(spendAlerts([...week("slide-generation", 30), row(DAY, "slide-generation", 30)], DAY, 31)).toEqual([]);
+  });
+  it("notes a job whose calls are being refused, and by whom", () => {
+    const alerts = spendAlerts([row(DAY, "slide-generation", 0, { provider: "deepseek", model: "deepseek-v4-flash", refused: 42 })], DAY, 31);
+    expect(alerts).toEqual([expect.objectContaining({ key: "refused:Stories", title: "Stories: 42 AI calls refused" })]);
+    expect(alerts[0]!.detail).toContain("DeepSeek");
+  });
+  it("judges jobs billed elsewhere (pictures) in dollars", () => {
+    const pics = (d: string, usd: number) => row(d, "image_generation", 0, { provider: "openai", model: "", usd });
+    const alerts = spendAlerts([...["2026-12-14", "2026-12-15", "2026-12-16"].map((d) => pics(d, 2)), pics(DAY, 4)], DAY, 31);
+    expect(alerts.map((a) => a.key)).toEqual(["spike:Pictures"]);
+    expect(alerts[0]!.detail).toContain("dollars");
+  });
+  it("groups jobs under plain names and prices gateway calls", () => {
+    expect(jobName("events_reading")).toBe("Events reading");
+    expect(jobName("slide-humanise")).toBe("Stories");
+    expect(jobName("llm")).toBe("Other");
+    expect(gatewayCredits("openai/gpt-6-astra", 829, 306)).toBeCloseTo(0.09436, 5);
+    expect(gatewayCredits("deepseek-v4-flash", 100, 100)).toBeNull();
+    expect(aiOutcome(402)).toBe("refused");
+    expect(aiOutcome(500, "upstream error")).toBe("failed");
+    expect(aiOutcome(200)).toBe("ok");
+  });
+});

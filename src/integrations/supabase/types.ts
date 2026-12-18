@@ -435,9 +435,14 @@ export type Database = {
         Row: {
           cost_usd: number | null
           created_at: string | null
+          credits: number | null
           id: string
+          input_tokens: number | null
           job_run_id: string | null
+          model: string | null
           operation: string
+          outcome: string | null
+          output_tokens: number | null
           region: string | null
           service_name: string
           tokens_used: number | null
@@ -448,9 +453,14 @@ export type Database = {
         Insert: {
           cost_usd?: number | null
           created_at?: string | null
+          credits?: number | null
           id?: string
+          input_tokens?: number | null
           job_run_id?: string | null
+          model?: string | null
           operation: string
+          outcome?: string | null
+          output_tokens?: number | null
           region?: string | null
           service_name: string
           tokens_used?: number | null
@@ -460,9 +470,14 @@ export type Database = {
         Update: {
           cost_usd?: number | null
           created_at?: string | null
+          credits?: number | null
           id?: string
+          input_tokens?: number | null
           job_run_id?: string | null
+          model?: string | null
           operation?: string
+          outcome?: string | null
+          output_tokens?: number | null
           region?: string | null
           service_name?: string
           tokens_used?: number | null
@@ -1907,6 +1922,8 @@ export type Database = {
           method: string | null
           name: string
           next_check_after: string | null
+          page_fingerprint: string | null
+          page_read_at: string | null
           topic_id: string
           updated_at: string
           url: string
@@ -1927,6 +1944,8 @@ export type Database = {
           method?: string | null
           name: string
           next_check_after?: string | null
+          page_fingerprint?: string | null
+          page_read_at?: string | null
           topic_id: string
           updated_at?: string
           url: string
@@ -1946,6 +1965,8 @@ export type Database = {
           method?: string | null
           name?: string
           next_check_after?: string | null
+          page_fingerprint?: string | null
+          page_read_at?: string | null
           topic_id?: string
           updated_at?: string
           url?: string
@@ -8224,6 +8245,20 @@ export type Database = {
           feed_name: string
           spend_kind: string
           topic_id: string
+        }[]
+      }
+      ai_spend_daily: {
+        Args: { p_days?: number }
+        Returns: {
+          calls: number
+          credits: number
+          day: string
+          failed: number
+          job: string
+          model: string
+          provider: string
+          refused: number
+          usd: number
         }[]
       }
       approve_article_for_generation: {

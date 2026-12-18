@@ -32,7 +32,7 @@ Deno.test('an unavailable text reader is not mistaken for an empty calendar', as
   try {
     const result = await withPage('https://text-reader.example/events', `<html><body>${'Venue calendar information. '.repeat(10)}</body></html>`);
     assertEquals(result.events, []);
-    assertEquals(result.error, 'This page could not be checked. Try again.');
+    assertEquals(result.error, 'Our reader failed. Nothing is wrong with this page.');
   } finally {
     if (key !== undefined) Deno.env.set('LOVABLE_API_KEY', key);
   }
