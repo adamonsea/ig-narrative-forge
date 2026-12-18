@@ -1,46 +1,78 @@
-# Gather "regression since 7 Dec": findings and fix plan
+# Paid-publishing gate and Billing exempt switch
 
-## What the evidence shows
-There is no single gather change that stopped these four. The "7 Dec" in the report comes from the health check itself, not from the sources.
+Goal: when billing is switched on, only paid or exempt owners can make a feed public, and a super admin can set "Billing exempt" per account. Out of scope: prices, the credit meter, what exempt means for charging.
 
-1. The date is a marker, not a cause. The health check keeps a hand-written list of gather change dates (6 Dec, 7 Dec 15:00, 13 Dec). Any source whose last arrival falls shortly before a marker and has gone quiet since is labelled "Curatr bug: … gather change on <marker>". It shows timing, not cause.
+How we will know it works: a non-exempt, unpaid account is refused when it tries to go public (only with enforcement on) and sees the upgrade box; an exempt account goes public; the toggle appears in Admin > Customers and only a super admin can flip it.
 
-2. bbc.co.uk on Eastbourne Briefing is switched off for that feed. Its link to the feed is set to inactive. Last story 7 Dec 13:20, last read 7 Dec 16:41. At 16:57 that day the change "Stop gathering sources for unavailable feeds" started refusing sources whose link to the feed is off. So the gate is doing its job. The health check is wrong to call it a bug, because it still checks sources that are switched off. What I cannot see yet is who or what switched the link off, or when. No record keeps link changes.
+## What I found (checked in the live database and code today)
 
-3. The three Original Gravity Dispatch sources (Morning Advertiser, Hopculture, Pete Brown) did not stop on 7 Dec. Each last arrived on 1 Dec, in the single batch when they were added (4 or 5 stories each, all within minutes). They are still read: last read 13 Dec 23:20, no errors, no failures. The feed as a whole got stories on 13 Dec. The health check took one setup batch as a "normal rhythm" and matched it to the 7 Dec marker. Most likely they are slow publishers, or their new stories are filtered out by the feed's relevance or age rules. Not proven yet.
+- Billing enforcement is off (`billing_enforce` = false), so nothing is blocked today.
+- A server-side publish gate already exists in two places, but it only accepts a paid plan. It ignores `billing_exempt`:
+  - `set_topic_distribution` (the publish and channel switches) returns `pro_required`.
+  - The `enforce_paid_distribution` rule on the feeds table refuses any direct change that turns a feed or channel on, and forces new feeds to start private.
+- So today, if enforcement went on, an exempt account that is not a super admin would be blocked. That is the real gap.
+- The gate only stops switching on. Nothing takes an already-public feed offline when enforcement starts.
+- The dashboard feed list publishes by a direct save, not the guarded call. The server would still refuse it, but the owner would see "couldn't save" rather than the upgrade box.
+- 14 accounts exist. 1 is exempt (Adam). 2 are on a paid plan. 9 have no credits record yet.
+- Of the 7 unpaid public feeds you listed, only pokemon-junior is actually live. The other 6 are archived or switched off.
+- New accounts default to not exempt already. No change needed.
+- No audit record exists for exempt changes.
 
-The three suspects:
-- Link safety refusing their URLs: ruled out for all four. It went live on 13 Dec, after they went quiet, and they show no failures.
-- Source picking skipping them: confirmed for bbc.co.uk only, and only because its feed link is off. Ruled out for the other three, which were read on 13 Dec.
-- Parser failing quietly: still open for the three Original Gravity sources. Zero arrivals with no error looks the same as a quiet publisher.
+## Plan
 
-## Fifth source check (done, read-only)
-I listed active sources that had arrivals on 3 or more days before 7 Dec and nothing since:
-- BBC News Science & Environment on Eastbourne Briefing: the same pattern as bbc.co.uk. Its link is off and it was last read at 16:41 on 7 Dec. That makes two BBC links on that feed, both off, both last read just before the gate went live. Before the gate, gathering ignored whether a link was on. So these links may have been off for a long time without it showing. No record shows when they were switched off.
-- GoNintendo on Pokémon Junior: still read (14 Dec 06:20, no failures) but nothing since 6 Dec. It is not flagged yet. Same read-but-empty question as the Original Gravity three.
-- Sussex Bylines: already in the report as a site problem, so left alone.
+### 1. One rule for "may publish"
+- Add one database function, `can_publish_publicly(owner)`: true when enforcement is off for that owner, or the owner is paid, or the owner is exempt.
+- Use it in both existing gates in place of the paid-only check. No new gate, no new place to keep in step.
+- Scope stays as now: it guards turning on the feed and its channels (email, RSS, widget, ChatGPT & Claude). Turning things off is never blocked.
 
-## Proposed fix scope
-A. Health check (the real defect, shared code):
-- Skip sources whose feed link is off, or show them as "Off for this feed", never broken.
-- Call something a gather bug only with a rhythm from real repeated arrivals (for example 3+ arrivals across 3+ different days), not one setup batch.
-- Change the wording so a marker is never stated as the cause: "Went quiet after a gather change on <date>".
-- Add tests for each case: link off, setup batch only, and a genuine stop.
+### 2. What a blocked owner sees
+- The existing upgrade box ("Ready to share this feed?" with "Unlock with Pro"), everywhere.
+- Fix the dashboard feed list so its publish switch uses the guarded call and opens the same box, not a generic error.
+- A new feed made by a blocked owner starts private, as it does now.
 
-B. bbc.co.uk and BBC Science & Environment: ask Adam whether Eastbourne Briefing should have it switched on. Do not switch it on without him.
+### 3. One-off backfill
+- Set `billing_exempt = true` for existing accounts, creating the missing credits record with a zero balance where there is none. Runs once, keyed to accounts created before the change, so later sign-ups are untouched.
+- Count: 11 accounts by default (13 not yet exempt, minus the 2 paying accounts; see Decision 1). 9 of them need a new record.
+- Each backfilled account gets an audit line: "set by backfill", with the date.
 
-C. Original Gravity three and GoNintendo: a read-only check for each source. Read its feed or page now, list the items found, and for each one record whether it was a duplicate, too old, not relevant or failed to parse. Fix shared code only if this shows a parser fault.
+### 4. Super admin toggle and audit trail
+- New small table `billing_exempt_changes`: account, new value, who, when, note. No direct access for anyone; read and written only through guarded functions.
+- New function `admin_set_billing_exempt(account, on)`: refuses anyone who is not a super admin, updates the flag, writes the audit line. Ordinary admins are refused too.
+- The customers search result gains `billing_exempt`, `exempt_changed_by` and `exempt_changed_at`.
+- Admin > Customers: one "Billing exempt" switch per account, with a single small line under it: "Changed by name, date". Quiet save indicator, inline error with retry. Admins who are not super admins see the value but no switch.
 
-D. Fifth source check: list every active, linked source that arrived on 3+ distinct days before 7 Dec and has had nothing since. Then split them into errors, read-but-empty and link off.
+### 5. Checks (no test accounts created, no emails sent)
+All run as SQL with simulated sign-ins inside a transaction that is rolled back, using the per-account test switch `billing_enforce_test`, so the global flag is never touched.
+- Non-exempt, unpaid account, enforcement off: can publish. Pass expected.
+- Same account, enforcement on for it: refused via the guarded call, and refused via a direct save.
+- Exempt account, enforcement on: can publish.
+- Paid account, enforcement on: can publish.
+- Non-super-admin calling the toggle: refused, flag unchanged, no audit line.
+- Super admin calling the toggle: flag changes, one audit line with their id and time.
+- Backfill counts before and after; confirm nothing else on those rows changed.
+- Unit tests for the rule, customer separation tests, feed smoke test, build.
+- Preview: open Admin > Customers, flip a switch on and back, check phone width and console.
 
-## How we'll verify
-- Health rule tests pass. Re-running the health check no longer flags bbc.co.uk or the Original Gravity three as Curatr bugs, unless check C finds a real parser fault.
-- For each Original Gravity source, show the items found and where each one stopped. If there are fresh relevant items, one Gather on that source must store them, with the time and count shown.
-- bbc.co.uk: if Adam switches it back on, one Gather stores new stories, with the time and count shown.
-- Feed smoke and tenant checks still pass. Queue work stays on hold until this is reported.
+## Decisions for Adam
+
+1. Paying accounts in the backfill. Exempt means "metered, never charged", so making the 2 paying accounts exempt would stop charging them for pictures once billing goes on. Recommendation: leave those 2 out (they pass the gate anyway). Say if you want all 13.
+2. Channels for exempt accounts. RSS, the widget, ChatGPT & Claude and audio briefings check for a paid plan at read time, even with enforcement off. So an exempt account could switch them on and they still would not serve. Recommendation: leave as is in this change, and treat it as a separate small job, since it changes what readers get today.
+3. Agency feeds. The paid check does not recognise agency membership. No agency members exist yet, so nothing is affected now. Recommendation: handle before the first agency goes live, not here.
 
 ## Technical details
-- Marker list: supabase/functions/_shared/gatherChanges.ts. Rule: stoppedAfterChange and judgeSource in _shared/sourceHealthRules.ts. Caller: source-health-monitor/index.ts.
-- Gate: canGatherSource in _shared/liveFeeds.ts (commit 245ff298, 7 Dec 16:57) needs topic_sources.is_active = true.
-- bbc.co.uk source 7bc110f6: topic_sources.is_active = false for feed d224e606.
-- Original Gravity sources 8c5f7fdf, 46d93986, 44773dff: topic_articles last created 1 Dec, about 16:20; content_sources.last_scraped_at 13 Dec, about 23:20; consecutive_failures 0.
+
+- Migration 1: `can_publish_publicly(uuid)` (security definer, not callable by app roles), swap into `set_topic_distribution` and `enforce_paid_distribution`; table `billing_exempt_changes` with row-level security on and no policies; `admin_set_billing_exempt`; extend `admin_customer_directory`.
+- Migration 2 (data): backfill `user_credits` with `on conflict (user_id) do update`, plus audit rows.
+- Code: `src/components/admin/CustomersDirectory.tsx` (switch and line), `src/components/TopicManager.tsx` (guarded call and `ProGateDialog`), one test file for the rule.
+- AGENTS.md: one line, "who may publish is decided only by `can_publish_publicly`".
+- Not touched: `allowance.ts`, `automation_pause_reason`, charging, reader functions, feed layout, Desk.
+
+## Risks
+
+- Low for readers: with enforcement off, the new rule returns true for everyone, so behaviour is identical.
+- The feeds-table rule runs on every feed save that touches those switches; the new function adds one small lookup.
+- Exempt already bypasses the story limits, trial end and one-feed limit. The backfill therefore gives existing accounts those too. That matches "nobody is cut off", but is worth knowing.
+
+## Estimate
+
+5 to 8 credits: gate and rule 1 to 2, backfill 1, toggle and audit 2 to 3, checks 1 to 2.
