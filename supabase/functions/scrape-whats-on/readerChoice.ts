@@ -1,15 +1,17 @@
 /**
  * Which reader a text-read source uses (pure). A cheaper reader is only chosen when it lists
  * exactly what the reference reader (astra) lists on the same page: same events, titles,
- * dates, times and venues. Tried cheapest first; no match → astra.
+ * dates, times and venues, on two readings running. Tried cheapest first; no match → astra.
  */
 import { normaliseForMatch } from './extract.ts';
 
-export type ReaderModel = 'astra' | 'deepseek' | 'gemini';
+export type ReaderModel = 'astra' | 'deepseek' | 'luna' | 'gemini' | 'terra';
 export const DEFAULT_READER: ReaderModel = 'astra';
 /** Cheapest first. */
-export const CHEAPER_READERS: ReaderModel[] = ['deepseek', 'gemini'];
-export const isReaderModel = (m: unknown): m is ReaderModel => m === 'astra' || m === 'deepseek' || m === 'gemini';
+export const CHEAPER_READERS: ReaderModel[] = ['deepseek', 'luna', 'gemini', 'terra'];
+export const isReaderModel = (m: unknown): m is ReaderModel => m === DEFAULT_READER || CHEAPER_READERS.includes(m as ReaderModel);
+/** A cheaper reader must list the same events this many times running before it is trusted with a source. */
+export const MATCHING_RUNS = 2;
 
 export interface ListedEvent { title: string; start_date: string; start_time: string | null; venue: string | null }
 

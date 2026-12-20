@@ -7,7 +7,7 @@ import {
 import { siteScriptUrls, inlineScripts, findDataEndpoints, wpRestBase, wpEventLists } from './pageData.ts';
 import { englishEdition, mergeEnglishEdition } from './translations.ts';
 import { textCandidates, READER_MAX_CHARS, type ReadMeta } from './textReader.ts';
-import { CHEAPER_READERS, DEFAULT_READER, chooseReader, eventDifferences, isReaderModel, type ListedEvent, type ReaderModel } from './readerChoice.ts';
+import { CHEAPER_READERS, DEFAULT_READER, MATCHING_RUNS, chooseReader, eventDifferences, isReaderModel, sameEvents, type ListedEvent, type ReaderModel } from './readerChoice.ts';
 import { canSkipRead, pageFingerprint, type PriorRead } from './pageFingerprint.ts';
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)';
@@ -107,17 +107,18 @@ export async function compareReaders(url: string, meta: ReadMeta = {}): Promise<
   const chars = Math.min(text.length, READER_MAX_CHARS);
   const listed = (r: Awaited<ReturnType<typeof listEvents>>): ListedEvent[] | null =>
     'fault' in r ? null : r.events.map((e) => ({ title: e.title, start_date: e.start_date, start_time: e.start_time, venue: e.venue }));
-  // The first cheaper reader runs alongside the reference; the next only if the first doesn't match
-  const [ref, first] = await Promise.all([
-    listEvents(page.text, text, page.finalUrl, today, DEFAULT_READER, meta),
-    listEvents(page.text, text, page.finalUrl, today, CHEAPER_READERS[0]!, meta),
-  ]);
+  const read = async (model: ReaderModel) => listed(await listEvents(page.text, text, page.finalUrl, today, model, meta));
+  // The first cheaper reader runs alongside the reference; the next only if the one before doesn't match
+  const [ref, first] = await Promise.all([listEvents(page.text, text, page.finalUrl, today, DEFAULT_READER, meta), read(CHEAPER_READERS[0]!)]);
   const reference = listed(ref);
   if (!reference) return { ...none('reference reader failed'), chars };
-  const tries: { model: ReaderModel; events: ListedEvent[] | null }[] = [{ model: CHEAPER_READERS[0]!, events: listed(first) }];
-  for (const model of CHEAPER_READERS.slice(1)) {
+  const tries: { model: ReaderModel; events: ListedEvent[] | null }[] = [];
+  for (const model of CHEAPER_READERS) {
+    let events = model === CHEAPER_READERS[0] ? first : await read(model);
+    // One matching reading can be luck: it has to match again before the source is handed over
+    for (let run = 1; run < MATCHING_RUNS && events && sameEvents(reference, events); run++) events = await read(model);
+    tries.push({ model, events });
     if (!reference.length || chooseReader(reference, tries) !== DEFAULT_READER) break;
-    tries.push({ model, events: listed(await listEvents(page.text, text, page.finalUrl, today, model, meta)) });
   }
   return {
     chosen: chooseReader(reference, tries), chars, reference,

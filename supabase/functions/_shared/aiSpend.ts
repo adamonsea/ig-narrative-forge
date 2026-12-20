@@ -15,6 +15,8 @@ export const SPIKE_MIN_AMOUNT = 1; // ignore jobs spending under 1 credit (or $1
 const GATEWAY_PRICES: Record<string, { input: number; output: number }> = {
   'openai/gpt-6-astra': { input: 0.00004, output: 0.0002 },
   'google/gemini-3.8-flash': { input: 0.000003, output: 0.000015 },
+  'openai/gpt-6-luna': { input: 0.0000004, output: 0.000002 },
+  'openai/gpt-6.1-terra': { input: 0.000004, output: 0.00002 },
 };
 
 export function gatewayCredits(model: string, inputTokens: number | null | undefined, outputTokens: number | null | undefined): number | null {

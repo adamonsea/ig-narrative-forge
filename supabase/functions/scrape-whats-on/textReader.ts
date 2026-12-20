@@ -2,8 +2,9 @@
  * The text reader: asks a model to list the events written on a page, word for word.
  * One entry point (`textCandidates`), no feed or page knowledge; read.ts checks every answer
  * against the page before anything is kept. A failure here is ours, never the site's.
- * astra is the reference reader; deepseek and gemini are cheaper and used only on sources
- * where they list the same events (readerChoice.ts).
+ * astra is the reference reader; deepseek, luna, gemini and terra are cheaper and used only on
+ * sources where they list the same events (readerChoice.ts). luna and terra are astra's smaller
+ * relatives and take the same instructions and settings.
  */
 import { z } from 'npm:zod@3';
 import { createOpenAI } from 'npm:@ai-sdk/openai@4';
@@ -16,6 +17,8 @@ import type { ReaderModel } from './readerChoice.ts';
 const AI_BASE_URL = 'https://ai.gateway.lovable.dev/v1';
 export const READER_MODEL_IDS: Record<ReaderModel, string> = {
   astra: 'openai/gpt-6-astra',
+  luna: 'openai/gpt-6-luna',
+  terra: 'openai/gpt-6.1-terra',
   gemini: 'google/gemini-3.8-flash',
   deepseek: 'deepseek-v4-flash', // DeepSeek's own API, through the shared router
 };
@@ -114,8 +117,9 @@ async function viaDeepseek(prompt: string, meta: ReadMeta): Promise<Listed> {
 }
 
 /** A gateway model with a fixed answer shape. */
-async function viaGateway(model: 'astra' | 'gemini', prompt: string, meta: ReadMeta): Promise<Listed> {
+async function viaGateway(model: Exclude<ReaderModel, 'deepseek'>, prompt: string, meta: ReadMeta): Promise<Listed> {
   const id = READER_MODEL_IDS[model];
+  const openai = model !== 'gemini'; // astra and its smaller relatives: same surface, instructions and settings
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   if (!apiKey) {
     console.warn('Text reader skipped: LOVABLE_API_KEY not configured');
@@ -135,14 +139,14 @@ async function viaGateway(model: 'astra' | 'gemini', prompt: string, meta: ReadM
       headers: { 'Lovable-API-Key': apiKey, 'X-Lovable-AIG-SDK': 'vercel-ai-sdk' },
     });
     const result = streamText({
-      model: model === 'astra' ? provider.responses(id) : provider.chat(id),
-      system: model === 'astra' ? ASTRA_INSTRUCTIONS : CHEAPER_INSTRUCTIONS,
+      model: openai ? provider.responses(id) : provider.chat(id),
+      system: openai ? ASTRA_INSTRUCTIONS : CHEAPER_INSTRUCTIONS,
       prompt,
       output: Output.object({ schema: CandidateSchema }),
-      ...(model === 'gemini' ? { temperature: 0 } : {}),
+      ...(openai ? {} : { temperature: 0 }),
       onError: ({ error }) => { streamError = error; },
       providerOptions: {
-        openai: model === 'astra'
+        openai: openai
           ? { store: false, forceReasoning: true, reasoningEffort: 'low', reasoningSummary: 'auto', include: ['reasoning.encrypted_content'], strictJsonSchema: true }
           : { strictJsonSchema: true, reasoningEffort: 'low' },
       },

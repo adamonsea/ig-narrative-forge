@@ -1,3 +1,8 @@
+## OpenAI cheaper models (20 Dec)
+- [x] Prices read from the gateway list. Writer tested read-only on the same 18 events, two runs: Astra failed 4 then 2 rules; best cheaper model (gpt-6-luna) 5 then 3, no English subtitles for Lisbon, a cut-off name carried over. No writer switch.
+- [x] Reader tested on the 12 Astra sources, two runs each on the same page: 9 sources matched exactly both times and switched (3 to gpt-6-luna, 6 to gpt-6.1-terra); Towner, Visit Eastbourne and Lewes Depot stay on Astra. New sources must now match twice running. Live check of the 9: all read cleanly, 0.22 credits against about 2.9. Not published.
+- [ ] Adam to confirm: gpt-6-luna and gpt-6.1-terra were not on his list (cheaper, current models from the same family).
+
 ## Events cost, round 3 (20 Dec)
 - [x] 19 Dec GPT-6 Astra split from our records: event writing 6.39 credits (71 descriptions), events reading 5.79 (21 reads).
 - [x] Writer test, read-only, 18 live events (8 Lisbon pt-PT/en, 10 Eastbourne), three rounds: neither DeepSeek nor Gemini passed (source wording reused, lengths missed, details added from outside the source). Writer stays on Astra; no code changed.

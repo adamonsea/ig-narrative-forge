@@ -1,6 +1,6 @@
 import { describe, it } from "https://deno.land/std@0.224.0/testing/bdd.ts";
 import { expect } from "https://deno.land/std@0.224.0/expect/mod.ts";
-import { chooseReader, eventDifferences, sameEvents, type ListedEvent } from "./readerChoice.ts";
+import { CHEAPER_READERS, MATCHING_RUNS, chooseReader, eventDifferences, isReaderModel, sameEvents, type ListedEvent } from "./readerChoice.ts";
 import { parseJsonFeed } from "./extract.ts";
 
 const ev = (title: string, start_date: string, start_time: string | null = "19:30:00", venue: string | null = "Main Hall"): ListedEvent => ({ title, start_date, start_time, venue });
@@ -25,6 +25,14 @@ describe("choosing a reader for a text-read source", () => {
   it("moves on to the next reader when the first fails or differs", () => {
     expect(chooseReader(astra, [{ model: "deepseek", events: null }, { model: "gemini", events: astra }])).toBe("gemini");
     expect(chooseReader(astra, [{ model: "deepseek", events: null }, { model: "gemini", events: null }])).toBe("astra");
+  });
+  it("tries astra's smaller relatives in price order, between deepseek and the dearer readers", () => {
+    expect(CHEAPER_READERS).toEqual(["deepseek", "luna", "gemini", "terra"]);
+    expect(MATCHING_RUNS).toBe(2);
+    expect(chooseReader(astra, [{ model: "deepseek", events: [astra[0]!] }, { model: "luna", events: astra }, { model: "terra", events: astra }])).toBe("luna");
+    expect(chooseReader(astra, [{ model: "luna", events: [astra[0]!] }, { model: "gemini", events: null }, { model: "terra", events: astra }])).toBe("terra");
+    expect(isReaderModel("terra") && isReaderModel("luna") && isReaderModel("astra")).toBe(true);
+    expect(isReaderModel("openai/gpt-6-luna")).toBe(false);
   });
   it("never switches on an empty reading", () => {
     expect(chooseReader([], [{ model: "deepseek", events: [] }])).toBe("astra");
