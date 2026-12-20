@@ -23,4 +23,20 @@ describe("skip unchanged what's-on pages", () => {
     expect(canSkipRead({ fingerprint: null, readAt: null }, "a")).toBe(false);
     expect(canSkipRead({ fingerprint: "a", readAt: "not a date" }, "a")).toBe(false);
   });
+  describe("once-a-day sources (the costly reader)", () => {
+    const day = { fingerprint: "a", readAt: "2026-12-20T06:15:00Z", oncePerDay: true };
+    it("skips later scheduled checks that day even when the page has changed", () => {
+      expect(canSkipRead(day, "b", at("2026-12-20T17:15:00Z"))).toBe(true);
+    });
+    it("reads in full on the first check of the next London day, so dates roll on", () => {
+      expect(canSkipRead(day, "a", at("2026-12-21T06:15:00Z"))).toBe(false);
+      expect(canSkipRead(day, "b", at("2026-12-21T06:15:00Z"))).toBe(false);
+    });
+    it("reads when today's full read never completed", () => {
+      expect(canSkipRead({ fingerprint: "a", readAt: null, oncePerDay: true }, "b", at("2026-12-20T17:15:00Z"))).toBe(false);
+    });
+    it("leaves cheaper-reader sources on the changed-page rule", () => {
+      expect(canSkipRead({ fingerprint: "a", readAt: "2026-12-20T06:15:00Z" }, "b", at("2026-12-20T17:15:00Z"))).toBe(false);
+    });
+  });
 });

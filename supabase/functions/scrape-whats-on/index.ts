@@ -7,6 +7,7 @@ import { cutOff, fetchEventPageExtras, fetchFullDescriptions } from './detailPag
 import { allowedByRobots, compareReaders } from './read.ts';
 import type { ReadOptions } from './readers/types.ts';
 import { generateEventCopy } from '../_shared/editorial/generate.ts';
+import { DEFAULT_READER } from './readerChoice.ts';
 import { currencyFromUrls } from '../_shared/currency.ts';
 import { checkOtherCategories, inBackground, suggestEventClusters, tagThenSuggest, tagUpcomingEvents } from './categoryCheck.ts';
 import { placeholderImages } from './eventImage.ts';
@@ -501,7 +502,8 @@ async function pickReader(supabase: Db, source: { id: string; topic_id: string; 
 async function checkSource(supabase: Db, profiles: Profiles, source: Source, photos = true, noCopy = false, scheduled = false) {
   const reader = readerFor(source.kind);
   // Scheduled checks may skip a page that hasn't changed since today's full read; an owner's own Gather always reads.
-  const prior = scheduled ? { fingerprint: source.page_fingerprint ?? null, readAt: source.page_read_at ?? null } : null;
+  // Sources kept on the reference reader (no cheaper reader matched) get one full read a day from scheduled checks.
+  const prior = scheduled ? { fingerprint: source.page_fingerprint ?? null, readAt: source.page_read_at ?? null, oncePerDay: source.reader_model === DEFAULT_READER } : null;
   const result = await readSafely(reader, source.url, source.name, prior, { model: source.reader_model ?? null, sourceId: source.id, topicId: source.topic_id });
   if (result.unchanged) {
     const kept = source.last_event_count || 0;

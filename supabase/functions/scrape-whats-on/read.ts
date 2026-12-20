@@ -354,7 +354,7 @@ export async function readWhatsOn(pasted: string, prior?: PriorRead | null, opts
   if (text.length < 80) return { events: [], method: null, name };
   const fingerprint = await pageFingerprint(text);
   if (canSkipRead(prior, fingerprint)) {
-    console.log(`text fallback ${page.finalUrl}: unchanged since today's read, skipped`);
+    console.log(`text fallback ${page.finalUrl}: ${prior?.fingerprint === fingerprint ? 'unchanged since' : 'already had'} today's read, skipped`);
     return { events: [], method: 'text', name, unchanged: true, fingerprint };
   }
   const meta = { sourceId: opts.sourceId ?? null, topicId: opts.topicId ?? null };

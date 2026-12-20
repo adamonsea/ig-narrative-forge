@@ -1,3 +1,9 @@
+## Events cost, round 3 (20 Dec)
+- [x] 19 Dec GPT-6 Astra split from our records: event writing 6.39 credits (71 descriptions), events reading 5.79 (21 reads).
+- [x] Writer test, read-only, 18 live events (8 Lisbon pt-PT/en, 10 Eastbourne), three rounds: neither DeepSeek nor Gemini passed (source wording reused, lengths missed, details added from outside the source). Writer stays on Astra; no code changed.
+- [x] The 12 sources still on Astra get one scheduled full read per London day, later checks skipped even if the page changed; owner Gather still reads in full. Live: 12 of 12 skipped (5 had changed), no Astra call; a cheaper-reader source with a changed page re-read as before. 8 rule tests, feed 15/15, tenant 25/25. Not published.
+- [ ] Adam to decide: next writer saving (see chat) and sharing one read between feeds that use the same page (Visit Lewes, Brighton Dome).
+
 ## Setup continuation (18 Dec)
 - [x] Keep Open the Desk above the assembling preview from the start; cap waiting at 90 seconds; show plain failures; do not launch writing after a timed-out gather. Four regression tests, stalled-response phone/desktop browser checks, feed smoke 15/15. No feed data or billing changes. Website not published; live affected account continuation not checked.
 
