@@ -8164,6 +8164,7 @@ export type Database = {
           topic_id: string
         }[]
       }
+      admin_feed_sources: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_picture_references: {
         Args: Record<PropertyKey, never>
         Returns: Json

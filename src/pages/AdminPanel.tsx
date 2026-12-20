@@ -11,6 +11,7 @@ import { SectionLabel } from '@/components/ui/section-label';
 import { VoucherCodesPanel } from '@/components/admin/VoucherCodesPanel';
 import { SiteStatsPanel } from '@/components/admin/SiteStatsPanel';
 import { FeedHealthPanel } from '@/components/admin/FeedHealthPanel';
+import { FeedSourcesPanel } from '@/components/admin/FeedSourcesPanel';
 import { ReaderConsistencyPanel } from '@/components/admin/ReaderConsistencyPanel';
 import { CustomersDirectory } from '@/components/admin/CustomersDirectory';
 import { AdminArchive } from '@/components/admin/AdminArchive';
@@ -78,6 +79,7 @@ export default function AdminPanel({ area }: { area: AdminArea }) {
               <>
                 <FeedHealthPanel />
                 <SourceHealthMonitor />
+                <FeedSourcesPanel />
               </>
             )}
 

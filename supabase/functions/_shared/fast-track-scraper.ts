@@ -5,6 +5,7 @@
 
 import { findPhotoCredit } from './photoCredit.ts';
 import { isQuietRssRead } from './rssReadStatus.ts';
+import { looksLikeArticlePath } from './articleLinks.ts';
 import { ScrapingResult, ArticleData } from './types.ts';
 import { UniversalContentExtractor } from './universal-content-extractor.ts';
 import { calculateRegionalRelevance } from './region-config.ts';
@@ -1138,11 +1139,8 @@ export class FastTrackScraper {
       articlePatterns.push(/\/[a-z0-9]+(?:-[a-z0-9]+){2,}\/?$/);
       console.log('🎯 Added uk_local slug article pattern');
     } else if (articlePatterns.length === 0) {
-      // Generic patterns: prefixed article URLs OR slug-style article URLs.
-      // The slug fallback (3+ hyphenated words) catches the many local-news
-      // CMSes that don't use an /article|/story|/post prefix.
-      articlePatterns.push(/\/(article|story|post|news)\/[a-z0-9-]{10,}\/?$/);
-      articlePatterns.push(/\/[a-z0-9]+(?:-[a-z0-9]+){3,}\/?$/);
+      // Generic rules for sites without a profile live in articleLinks.ts (pure, tested).
+      articlePatterns.push({ test: (value: string) => { try { return looksLikeArticlePath(new URL(value, baseUrl).pathname); } catch { return false; } } } as RegExp);
       console.log('🎯 Using generic article + slug fallback patterns');
     }
     

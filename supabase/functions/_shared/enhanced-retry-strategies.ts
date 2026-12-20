@@ -1,3 +1,4 @@
+import { looksUndecoded } from './articleLinks.ts';
 import { fetchPublic } from './safeUrl.ts';
 /**
  * Enhanced retry strategies with user-agent rotation and intelligent delays
@@ -1074,7 +1075,8 @@ export class EnhancedRetryStrategies {
       'User-Agent': userAgent,
       'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
       'Accept-Language': 'en-GB,en;q=0.9,en-US;q=0.8',
-      'Accept-Encoding': 'gzip, deflate, br, zstd',
+      // Only encodings the runtime can decode: zstd came back as unreadable bytes (empty article text).
+      'Accept-Encoding': 'gzip, deflate, br',
       'Connection': 'keep-alive',
       'Upgrade-Insecure-Requests': '1',
       'Sec-Fetch-Dest': 'document',
@@ -1113,6 +1115,11 @@ export class EnhancedRetryStrategies {
     // Only reject if content is extremely minimal (less than 50 characters)
     if (content.length < 50) {
       console.log(`⚠️ Content too short: ${content.length} chars`);
+      return false;
+    }
+
+    if (looksUndecoded(content)) {
+      console.log('⚠️ Content is undecoded compressed bytes, not a page');
       return false;
     }
 

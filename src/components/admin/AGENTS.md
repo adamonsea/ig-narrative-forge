@@ -1,2 +1,3 @@
 # Admin rules
 - Roles: superadmin = platform/money; `has_role('admin')` alias (superadmin passes); agency via `agency_members`; owners via `can_manage_topic`. Money checks use the role server-side, never email. `/admin` = six areas, one address each, listed only in `src/lib/adminAreas.ts` (nav, headings, old `?tab=` redirects); retired areas are deleted, their data stays and downloads via `admin_archive_rows`, customers via read-only `admin_customer_directory`; nothing dropped.
+- Overview's "Customer sources" list reads only guarded, read-only `admin_feed_sources` (admins only, empty for anyone else), closed by default and fetched on open; raw gather errors are shown there because it is admin-only.

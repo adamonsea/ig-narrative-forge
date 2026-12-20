@@ -1,4 +1,5 @@
 import { fetchPublic } from './safeUrl.ts';
+import { isNonArticleSitemapUrl } from './articleLinks.ts';
 /**
  * Additive discovery fallbacks: news sitemaps, regular sitemaps and JSON-LD
  * listings. These run ONLY after the existing scraping path has returned no
@@ -129,11 +130,7 @@ export async function discoverFromSitemaps(
 
     const fresh = entries
       .filter(e => withinWindow(e.publishedAt, maxAgeDays))
-      .filter(e => {
-        // skip obvious non-article paths
-        const p = e.url.toLowerCase();
-        return !/\/(tag|category|author|page)\//.test(p) && !/\.(jpg|png|pdf|xml)$/.test(p);
-      })
+      .filter(e => !isNonArticleSitemapUrl(e.url))
       .sort((a, b) => Date.parse(b.publishedAt || '0') - Date.parse(a.publishedAt || '0'))
       .slice(0, limit);
 

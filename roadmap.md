@@ -332,3 +332,9 @@ Parked: audio briefings (already parked).
 - [ ] The payment fee in the rate card is a 4% allowance; confirm against real Stripe payouts (the stored key cannot read them).
 - [ ] The widget's smaller card pictures reach existing embeds only after publishing.
 
+## Gather fixes and customer sources list (20 Dec)
+- [x] UKClimbing: story links with dates, underscores and numbers now count (rules in `_shared/articleLinks.ts`, tested); forum threads left out of site-map discovery. Real Gather: 15 found, 7 stored.
+- [x] The Trek: pages were being requested in a compression the reader cannot open (zstd), so article text came back empty; now requested only in readable encodings, and unreadable bytes are refused. Real Gather: 10 found, 10 stored. Applies to every site, not just these two.
+- [x] Super admin Overview: "Customer sources", collapsed by default, loads only when opened; feeds collapsed inside, sources to check listed first. Read-only guarded `admin_feed_sources`. Signed-out refused; 4 tests.
+- [ ] Not checked: the list while signed in as super admin (no preview session). The second UKClimbing source (Adventure Travel Dispatch 2) was not gathered by hand. Not published.
+- [ ] Adam to see: UKClimbing's "Deal of the month" page arrived as a story; one headline lost its apostrophe ("Nigeria s"); the "100%" source figure still counts empty runs.
