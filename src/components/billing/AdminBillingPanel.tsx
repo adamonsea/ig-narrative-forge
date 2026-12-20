@@ -4,8 +4,6 @@ import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 
-import { PictureReferenceSetting } from './PictureReferenceSetting';
-
 interface Overview {
   daily: { day: string; pro_usd: number | null; free_usd: number | null; unknown_usd: number | null }[];
   over_limit: { user_id: string; email: string | null; usd: number }[];
@@ -34,8 +32,6 @@ export function AdminBillingPanel() {
   if (error || !data) return <div className="flex items-center justify-between rounded-lg bg-destructive/10 p-4"><span>Couldn't load spend.</span><Button variant="outline" onClick={() => refetch()}>Retry</Button></div>;
 
   return (
-    <>
-    <PictureReferenceSetting />
     <section aria-labelledby="billing-heading" className="space-y-6 rounded-xl border p-6">
       <div className="flex items-center justify-between gap-4">
         <h2 id="billing-heading" className="text-2xl font-semibold">Spend</h2>
@@ -62,6 +58,5 @@ export function AdminBillingPanel() {
         </tbody>
       </table>
     </section>
-    </>
   );
 }

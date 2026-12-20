@@ -122,7 +122,7 @@ These names are genericised in the public reference. Keep this mapping internal.
 | --- | --- |
 | Content ingestion | `universal-scraper`, `unified-scraper`, `multi-tenant-scraper`, `topic-aware-scraper`, `content-extractor`, `manual-topic-scrape`, `beautiful-soup-scraper` |
 | Automation & scheduling | `automated-scheduler`, `auto-simplify-queue`, `publish-ready-stories`, `topic-automation-monitor`, `drip-feed-scheduler` |
-| Maintenance & backfill | `auto-cleanup-duplicates`, `bulk-cleanup-articles`, `source-health-monitor`, `backfill-*` |
+| Maintenance & backfill | `auto-cleanup-duplicates`, `source-health-monitor`, `backfill-*` |
 | Notifications | `send-story-notification`, `send-email-newsletter` |
 
 ---

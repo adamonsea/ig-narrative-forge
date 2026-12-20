@@ -195,7 +195,7 @@ Not callable from the browser. Invoked by cron schedulers or other edge function
 
 - **Scraping/ingestion**: `universal-scraper`, `unified-scraper`, `multi-tenant-scraper`, `content-extractor`, `manual-topic-scrape`.
 - **Automation/scheduling**: `automated-scheduler`, `auto-simplify-queue`, `publish-ready-stories`, `topic-automation-monitor`, `drip-feed-scheduler`.
-- **Maintenance/backfill**: `auto-cleanup-duplicates`, `bulk-cleanup-articles`, `source-health-monitor`, and the various `backfill-*` functions.
+- **Maintenance/backfill**: `auto-cleanup-duplicates`, `source-health-monitor`, and the various `backfill-*` functions.
 - **Notifications**: `send-story-notification`, `send-email-newsletter` (verify JWT + ownership where user-triggered).
 
 ---

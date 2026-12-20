@@ -8,7 +8,6 @@ const FILES = [
   "src/routes/__root.tsx",
   "src/components/seo/GlobalSEO.tsx",
   "src/pages/Pricing.tsx",
-  "supabase/functions/_shared/waitlist-email.ts",
 ];
 
 describe("language guide", () => {

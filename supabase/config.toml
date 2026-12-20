@@ -274,12 +274,6 @@ verify_jwt = false
 [functions.cleanup-temp-uploads]
 verify_jwt = false
 
-[functions.duplicate-cleanup]
-verify_jwt = false
-
-[functions.source-cleanup]
-verify_jwt = false
-
 # ========================================
 # ADMIN/MAINTENANCE FUNCTIONS (JWT Required)
 # ========================================
@@ -338,25 +332,10 @@ verify_jwt = false
 [functions.backfill-sentiment-card-sources]
 verify_jwt = false
 
-[functions.cleanup-invalid-parliamentary-mentions]
-verify_jwt = false
-
-[functions.cleanup-misplaced-articles]
-verify_jwt = false
-
-[functions.cleanup-offtracking-parliamentary-votes]
-verify_jwt = false
-
-[functions.cleanup-parliamentary-test-data]
-verify_jwt = false
-
 [functions.cleanup-stale-source-errors]
 verify_jwt = false
 
 [functions.clear-old-events]
-verify_jwt = false
-
-[functions.bulk-cleanup-articles]
 verify_jwt = false
 
 [functions.auto-cleanup-duplicates]
@@ -366,9 +345,6 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.dedupe-topic-stories]
-verify_jwt = false
-
-[functions.pipeline-cleanup]
 verify_jwt = false
 
 [functions.recover-orphaned-urls]
@@ -408,9 +384,6 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.fix-source-urls]
-verify_jwt = false
-
-[functions.waitlist-signup]
 verify_jwt = false
 
 [functions.social-media-publisher]

@@ -27,6 +27,6 @@ export function agencyEnquiryNotification(data: AgencyEnquiry): string {
     `Contact: ${data.contactPreference === 'callback' ? 'Callback requested' : 'Meeting booking requested (not yet confirmed)'}`,
     ...(data.contactPreference === 'callback' ? [`Phone: ${data.phone}`] : []),
     '', data.customers,
-    '', 'View enquiries: https://curatr.pro/admin?tab=agencies',
+    '', 'View enquiries: https://curatr.pro/admin/customers',
   ].join('\n');
 }

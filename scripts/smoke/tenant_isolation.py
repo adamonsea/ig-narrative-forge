@@ -69,7 +69,6 @@ targets = {
     "uk-parliament-collector": {"topicId": FEED},
     "topic-automation-monitor": {"topicIds": [FEED]},
     "auto-simplify-queue": {"topicId": FEED},
-    "source-cleanup": {"operation": "zztest_none"},
 }
 for fn, body in targets.items():
     s1, b1 = call(fn, body)

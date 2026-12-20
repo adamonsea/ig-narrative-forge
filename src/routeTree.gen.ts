@@ -30,6 +30,11 @@ import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } fr
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAgenciesRouteImport } from './routes/admin/agencies'
 import { Route as AdminAiCostsRouteImport } from './routes/admin/ai-costs'
+import { Route as AdminCostsRouteImport } from './routes/admin/costs'
+import { Route as AdminCustomersRouteImport } from './routes/admin/customers'
+import { Route as AdminGrowthRouteImport } from './routes/admin/growth'
+import { Route as AdminOverviewRouteImport } from './routes/admin/overview'
+import { Route as AdminToolsRouteImport } from './routes/admin/tools'
 import { Route as ApiPictureSourceRouteImport } from './routes/api/picture-source'
 import { Route as DashboardIndexRouteImport } from './routes/dashboard/index'
 import { Route as DashboardConnectedAppsRouteImport } from './routes/dashboard/connected-apps'
@@ -176,6 +181,31 @@ const AdminAgenciesRoute = AdminAgenciesRouteImport.update({
 const AdminAiCostsRoute = AdminAiCostsRouteImport.update({
   id: '/admin/ai-costs',
   path: '/admin/ai-costs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCostsRoute = AdminCostsRouteImport.update({
+  id: '/admin/costs',
+  path: '/admin/costs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCustomersRoute = AdminCustomersRouteImport.update({
+  id: '/admin/customers',
+  path: '/admin/customers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminGrowthRoute = AdminGrowthRouteImport.update({
+  id: '/admin/growth',
+  path: '/admin/growth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminOverviewRoute = AdminOverviewRouteImport.update({
+  id: '/admin/overview',
+  path: '/admin/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminToolsRoute = AdminToolsRouteImport.update({
+  id: '/admin/tools',
+  path: '/admin/tools',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPictureSourceRoute = ApiPictureSourceRouteImport.update({
@@ -414,6 +444,11 @@ export interface FileRoutesByFullPath {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/agencies': typeof AdminAgenciesRoute
   '/admin/ai-costs': typeof AdminAiCostsRoute
+  '/admin/costs': typeof AdminCostsRoute
+  '/admin/customers': typeof AdminCustomersRoute
+  '/admin/growth': typeof AdminGrowthRoute
+  '/admin/overview': typeof AdminOverviewRoute
+  '/admin/tools': typeof AdminToolsRoute
   '/api/picture-source': typeof ApiPictureSourceRoute
   '/dashboard/connected-apps': typeof DashboardConnectedAppsRoute
   '/design/event-cards': typeof DesignEventCardsRoute
@@ -477,6 +512,11 @@ export interface FileRoutesByTo {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/agencies': typeof AdminAgenciesRoute
   '/admin/ai-costs': typeof AdminAiCostsRoute
+  '/admin/costs': typeof AdminCostsRoute
+  '/admin/customers': typeof AdminCustomersRoute
+  '/admin/growth': typeof AdminGrowthRoute
+  '/admin/overview': typeof AdminOverviewRoute
+  '/admin/tools': typeof AdminToolsRoute
   '/api/picture-source': typeof ApiPictureSourceRoute
   '/dashboard/connected-apps': typeof DashboardConnectedAppsRoute
   '/design/event-cards': typeof DesignEventCardsRoute
@@ -542,6 +582,11 @@ export interface FileRoutesById {
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/admin/agencies': typeof AdminAgenciesRoute
   '/admin/ai-costs': typeof AdminAiCostsRoute
+  '/admin/costs': typeof AdminCostsRoute
+  '/admin/customers': typeof AdminCustomersRoute
+  '/admin/growth': typeof AdminGrowthRoute
+  '/admin/overview': typeof AdminOverviewRoute
+  '/admin/tools': typeof AdminToolsRoute
   '/api/picture-source': typeof ApiPictureSourceRoute
   '/dashboard/connected-apps': typeof DashboardConnectedAppsRoute
   '/design/event-cards': typeof DesignEventCardsRoute
@@ -608,6 +653,11 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/agencies'
     | '/admin/ai-costs'
+    | '/admin/costs'
+    | '/admin/customers'
+    | '/admin/growth'
+    | '/admin/overview'
+    | '/admin/tools'
     | '/api/picture-source'
     | '/dashboard/connected-apps'
     | '/design/event-cards'
@@ -671,6 +721,11 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/agencies'
     | '/admin/ai-costs'
+    | '/admin/costs'
+    | '/admin/customers'
+    | '/admin/growth'
+    | '/admin/overview'
+    | '/admin/tools'
     | '/api/picture-source'
     | '/dashboard/connected-apps'
     | '/design/event-cards'
@@ -735,6 +790,11 @@ export interface FileRouteTypes {
     | '/.well-known/oauth-protected-resource'
     | '/admin/agencies'
     | '/admin/ai-costs'
+    | '/admin/costs'
+    | '/admin/customers'
+    | '/admin/growth'
+    | '/admin/overview'
+    | '/admin/tools'
     | '/api/picture-source'
     | '/dashboard/connected-apps'
     | '/design/event-cards'
@@ -800,6 +860,11 @@ export interface RootRouteChildren {
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   AdminAgenciesRoute: typeof AdminAgenciesRoute
   AdminAiCostsRoute: typeof AdminAiCostsRoute
+  AdminCostsRoute: typeof AdminCostsRoute
+  AdminCustomersRoute: typeof AdminCustomersRoute
+  AdminGrowthRoute: typeof AdminGrowthRoute
+  AdminOverviewRoute: typeof AdminOverviewRoute
+  AdminToolsRoute: typeof AdminToolsRoute
   ApiPictureSourceRoute: typeof ApiPictureSourceRoute
   DashboardConnectedAppsRoute: typeof DashboardConnectedAppsRoute
   DesignEventCardsRoute: typeof DesignEventCardsRoute
@@ -976,6 +1041,41 @@ declare module '@tanstack/react-router' {
       path: '/admin/ai-costs'
       fullPath: '/admin/ai-costs'
       preLoaderRoute: typeof AdminAiCostsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/costs': {
+      id: '/admin/costs'
+      path: '/admin/costs'
+      fullPath: '/admin/costs'
+      preLoaderRoute: typeof AdminCostsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/customers': {
+      id: '/admin/customers'
+      path: '/admin/customers'
+      fullPath: '/admin/customers'
+      preLoaderRoute: typeof AdminCustomersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/growth': {
+      id: '/admin/growth'
+      path: '/admin/growth'
+      fullPath: '/admin/growth'
+      preLoaderRoute: typeof AdminGrowthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/overview': {
+      id: '/admin/overview'
+      path: '/admin/overview'
+      fullPath: '/admin/overview'
+      preLoaderRoute: typeof AdminOverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/tools': {
+      id: '/admin/tools'
+      path: '/admin/tools'
+      fullPath: '/admin/tools'
+      preLoaderRoute: typeof AdminToolsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/picture-source': {
@@ -1329,6 +1429,11 @@ const rootRouteChildren: RootRouteChildren = {
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   AdminAgenciesRoute: AdminAgenciesRoute,
   AdminAiCostsRoute: AdminAiCostsRoute,
+  AdminCostsRoute: AdminCostsRoute,
+  AdminCustomersRoute: AdminCustomersRoute,
+  AdminGrowthRoute: AdminGrowthRoute,
+  AdminOverviewRoute: AdminOverviewRoute,
+  AdminToolsRoute: AdminToolsRoute,
   ApiPictureSourceRoute: ApiPictureSourceRoute,
   DashboardConnectedAppsRoute: DashboardConnectedAppsRoute,
   DesignEventCardsRoute: DesignEventCardsRoute,

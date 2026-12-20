@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
-import WaitlistWelcome from "@/pages/WaitlistWelcome";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+// The waitlist has closed; links in old emails open the home page.
 export const Route = createFileRoute("/waitlist/welcome")({
-  component: WaitlistWelcome,
+  beforeLoad: () => { throw redirect({ to: "/", statusCode: 301 }); },
 });

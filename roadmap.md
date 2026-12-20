@@ -1,3 +1,10 @@
+## Super admin clean-up, trimmed (20 Dec)
+- [x] Six areas at their own addresses (overview, customers, agencies, costs, growth, tools) with a one-line description each; old ?tab= links, /admin/ai-costs and the design compare links redirect. Existing panels moved only. Reference-size switch now only in Costs.
+- [x] Stage B: queue manager screen, source cleanup, cartoon bench, experiments screen, waitlist (screens and all six functions; /waitlist/welcome opens home), design compare pages, eight uncalled repair functions and the retired-area switches removed. No calls to any of them in 7 days. Tables and Archive downloads kept.
+- [x] Experiment tracking stopped; Subscribe menu shows version A (Inbox) for everyone.
+- [ ] Signed-in super admin screens not browser-checked (no preview session). Not published.
+- [ ] Later (Adam): live ladder switches; spend, DeepSeek and ladder views; admin-wide search; one merged health list; retire the old AI cost dashboard.
+
 ## Reversible picture references (20 Dec)
 - [x] Live super admin switch in Spend, audited changes, size-aware prices (768px: Standard 3/Premium 20; full: 4/21).
 - [x] Two real zztest previews passed, full then 768px, no redeployment between draws; story unchanged. 19 focused tests, feed 15/15, separation 25/25, live pricing desktop/390px checked. Nothing published.

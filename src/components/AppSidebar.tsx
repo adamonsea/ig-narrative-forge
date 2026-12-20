@@ -116,8 +116,8 @@ export function AppSidebar() {
             <SidebarGroupContent>
               <SidebarMenu>
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild isActive={isActive("/admin")}>
-                    <Link to="/admin">
+                  <SidebarMenuButton asChild isActive={location.pathname.startsWith("/admin")}>
+                    <Link to="/admin/overview">
                       <Settings className="h-4 w-4" />
                       <span>Admin Panel</span>
                     </Link>

@@ -59,7 +59,7 @@ Deno.test('every gather path is wired to the live-feed guard', async () => {
     'uk-parliament-collector', 'generate-daily-roundup', 'generate-weekly-roundup', 'automated-roundup-notifier',
     'insight-card-scheduler', 'schedule-insight-cards', 'generate-story-momentum-cards',
     'generate-social-proof-cards', 'generate-quiz-questions', 'source-health-monitor',
-    'validate-and-fix-sources', 'reactivate-and-test-source', 'universal-topic-automation',
+    'validate-and-fix-sources', 'universal-topic-automation',
     'daily-content-monitor', 'manual-topic-scrape', 'duplicate-prevention-scraper', 'hybrid-scraper',
   ];
   for (const name of guarded) {

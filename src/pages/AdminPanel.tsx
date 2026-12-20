@@ -1,44 +1,39 @@
-import React from 'react';
-import { Link } from '@/lib/router-compat';
-import { Spinner } from '@/components/ui/spinner';
+import { Link, Navigate } from '@/lib/router-compat';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/hooks/useAuth';
-import { Navigate } from '@/lib/router-compat';
 import { AppLayout } from '@/components/AppLayout';
 import { usePageFavicon } from '@/hooks/usePageFavicon';
-import { QueueManager } from '@/components/QueueManager';
-import { SourceCleanup } from '@/components/SourceCleanup';
 import { SourceHealthMonitor } from '@/components/SourceHealthMonitor';
 import { ImageGenerationMetricsPanel } from '@/components/ImageGenerationMetricsPanel';
-import { ABTestDashboard } from '@/components/admin/ABTestDashboard';
-import { WaitlistPanel } from '@/components/admin/WaitlistPanel';
+import { AICostDashboard } from '@/components/AICostDashboard';
 import { McpEntitlementsPanel } from '@/components/admin/McpEntitlementsPanel';
 import { SectionLabel } from '@/components/ui/section-label';
-import { Disclosure } from '@/components/ui/editorial';
 import { VoucherCodesPanel } from '@/components/admin/VoucherCodesPanel';
-import { SatiricalBenchPanel } from '@/components/admin/SatiricalBenchPanel';
 import { SiteStatsPanel } from '@/components/admin/SiteStatsPanel';
 import { FeedHealthPanel } from '@/components/admin/FeedHealthPanel';
 import { ReaderConsistencyPanel } from '@/components/admin/ReaderConsistencyPanel';
 import { CustomersDirectory } from '@/components/admin/CustomersDirectory';
 import { AdminArchive } from '@/components/admin/AdminArchive';
-import AgencyAdminPage from '@/pages/AgencyAdminPage';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ADMIN_LEGACY } from '@/lib/featureFlags';
 import { AgencyEnquiries } from '@/components/admin/AgencyEnquiries';
+import { AdminBillingPanel } from '@/components/billing/AdminBillingPanel';
+import { PictureReferenceSetting } from '@/components/billing/PictureReferenceSetting';
+import AgencyAdminPage from '@/pages/AgencyAdminPage';
+import { ADMIN_AREAS, type AdminArea } from '@/lib/adminAreas';
+import { cn } from '@/lib/utils';
 
-const TABS = ['health', 'agencies', 'customers', 'tools'] as const;
-type Tab = (typeof TABS)[number];
-
-export default function AdminPanel({ tab, onTab }: { tab?: string | undefined; onTab?: ((t: Tab) => void) | undefined } = {}) {
+/** Super admin: six areas, each at its own address (/admin/<area>). */
+export default function AdminPanel({ area }: { area: AdminArea }) {
   const { user, userRole, loading, isAdmin, isProductOwner } = useAuth();
   usePageFavicon();
-  const current: Tab = (TABS as readonly string[]).includes(tab ?? '') ? (tab as Tab) : 'health';
+  const current = ADMIN_AREAS.find((a) => a.id === area) ?? ADMIN_AREAS[0];
 
   // The role arrives just after sign-in; wait for it so admins aren't bounced to the dashboard
   if (loading || (user && userRole === null)) {
     return (
-      <div className="min-h-dvh flex items-center justify-center">
-        <Spinner size="lg" />
+      <div className="container mx-auto min-h-dvh space-y-6 py-8" aria-busy="true">
+        <Skeleton className="h-10 w-40" />
+        <Skeleton className="h-11 w-full max-w-xl" />
+        <Skeleton className="h-64 w-full" />
       </div>
     );
   }
@@ -46,79 +41,93 @@ export default function AdminPanel({ tab, onTab }: { tab?: string | undefined; o
   if (!user) return <Navigate to="/auth?mode=signin" replace />;
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
 
-  const legacy = ADMIN_LEGACY.cartoonBench || ADMIN_LEGACY.experiments || ADMIN_LEGACY.waitlist;
-
   return (
     <AppLayout>
       <div className="min-h-dvh bg-background">
-        <div className="container mx-auto py-8 space-y-8">
+        <div className="container mx-auto space-y-6 py-8">
           <h1 className="display-heading text-3xl text-foreground">Admin</h1>
 
-          <Tabs value={current} onValueChange={(v) => onTab?.(v as Tab)}>
-            <TabsList>
-              <TabsTrigger value="health">Overview & health</TabsTrigger>
-              <TabsTrigger value="agencies">Agencies</TabsTrigger>
-              <TabsTrigger value="customers">Customers & feeds</TabsTrigger>
-              <TabsTrigger value="tools">Settings & tools</TabsTrigger>
-            </TabsList>
+          <nav aria-label="Admin areas" className="-mx-4 overflow-x-auto border-b px-4">
+            <ul className="flex gap-1">
+              {ADMIN_AREAS.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    to={`/admin/${a.id}`}
+                    aria-current={a.id === current.id ? 'page' : undefined}
+                    className={cn(
+                      'flex h-11 items-center whitespace-nowrap border-b-2 px-3 text-base',
+                      a.id === current.id
+                        ? 'border-purple-bright font-medium text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {a.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-            <TabsContent value="health" className="space-y-8 pt-6">
-              <FeedHealthPanel />
-              <SourceHealthMonitor />
-              <SiteStatsPanel />
-              <ReaderConsistencyPanel />
-              {ADMIN_LEGACY.queueManager && <QueueManager />}
-            </TabsContent>
+          <header className="space-y-1">
+            <h2 className="text-2xl font-semibold text-foreground">{current.label}</h2>
+            <p className="text-sm text-muted-foreground">{current.line}</p>
+          </header>
 
-            <TabsContent value="agencies" className="space-y-6 pt-6">
-              <AgencyEnquiries />
-              <AgencyAdminPage embedded />
-              <section>
-                <SectionLabel>AI costs</SectionLabel>
-                <ImageGenerationMetricsPanel />
-                <p className="pt-2 text-sm text-muted-foreground">
-                  <Link to="/admin/ai-costs" className="underline underline-offset-4 hover:text-foreground">Full AI cost dashboard</Link>
-                </p>
-              </section>
-            </TabsContent>
+          <div className="space-y-8">
+            {area === 'overview' && (
+              <>
+                <FeedHealthPanel />
+                <SourceHealthMonitor />
+              </>
+            )}
 
-            <TabsContent value="customers" className="space-y-8 pt-6">
-              <CustomersDirectory />
-              <section>
-                <SectionLabel>Add-on access</SectionLabel>
-                <McpEntitlementsPanel />
-              </section>
-            </TabsContent>
-
-            <TabsContent value="tools" className="space-y-8 pt-6">
-              {isProductOwner && (
+            {area === 'customers' && (
+              <>
+                <CustomersDirectory />
                 <section>
-                  <SectionLabel>Voucher codes</SectionLabel>
-                  <VoucherCodesPanel />
+                  <SectionLabel>Add-on access</SectionLabel>
+                  <McpEntitlementsPanel />
                 </section>
-              )}
-              <section>
-                <SectionLabel>Design</SectionLabel>
-                <div className="flex flex-wrap gap-x-6 gap-y-2 text-base">
-                  <Link to="/design" className="underline underline-offset-4 hover:text-foreground">Design system</Link>
-                  {ADMIN_LEGACY.designCompares && <Link to="/design/event-cards" className="underline underline-offset-4 hover:text-foreground">Event cards: A or B</Link>}
-                  {ADMIN_LEGACY.designCompares && <Link to="/design/story-covers" className="underline underline-offset-4 hover:text-foreground">Story covers</Link>}
-                </div>
-              </section>
-              <section>
-                <SectionLabel>Archive</SectionLabel>
-                <AdminArchive />
-              </section>
-              {ADMIN_LEGACY.sourceCleanup && <SourceCleanup />}
-              {legacy && (
-                <section className="space-y-4 border-t pt-6">
-                  {ADMIN_LEGACY.cartoonBench && <Disclosure label="Satirical cartoon bench"><SatiricalBenchPanel /></Disclosure>}
-                  {ADMIN_LEGACY.experiments && <Disclosure label="Experiments"><ABTestDashboard /></Disclosure>}
-                  {ADMIN_LEGACY.waitlist && <Disclosure label="Waitlist"><WaitlistPanel /></Disclosure>}
+                <AgencyEnquiries />
+              </>
+            )}
+
+            {area === 'agencies' && <AgencyAdminPage embedded />}
+
+            {area === 'costs' && (
+              <>
+                <PictureReferenceSetting />
+                <AdminBillingPanel />
+                <section>
+                  <SectionLabel>Picture cost and speed</SectionLabel>
+                  <ImageGenerationMetricsPanel />
                 </section>
-              )}
-            </TabsContent>
-          </Tabs>
+                <AICostDashboard />
+                {isProductOwner && (
+                  <section>
+                    <SectionLabel>Voucher codes</SectionLabel>
+                    <VoucherCodesPanel />
+                  </section>
+                )}
+              </>
+            )}
+
+            {area === 'growth' && <SiteStatsPanel />}
+
+            {area === 'tools' && (
+              <>
+                <section>
+                  <SectionLabel>Design</SectionLabel>
+                  <Link to="/design" className="inline-flex h-11 items-center text-base underline underline-offset-4 hover:text-foreground">Design system</Link>
+                </section>
+                <ReaderConsistencyPanel />
+                <section>
+                  <SectionLabel>Archive</SectionLabel>
+                  <AdminArchive />
+                </section>
+              </>
+            )}
+          </div>
         </div>
       </div>
     </AppLayout>

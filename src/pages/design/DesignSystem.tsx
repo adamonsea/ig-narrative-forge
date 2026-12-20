@@ -25,7 +25,6 @@ import { LiveFeedControl } from "@/components/feed/LiveFeedControl";
 import { ReadershipLines } from "@/components/readership/ReadershipLines";
 import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
 import { StyleCardFields, StylePreviews, draftFor, type StyleCardDraft } from "@/components/settings/PictureStyleCard";
-import { PictureReferenceSetting } from '@/components/billing/PictureReferenceSetting';
 import { ImageModelSelector } from "@/components/ImageModelSelector";
 import { AdaptiveLengthControls } from "@/components/settings/AdaptiveLengthControls";
 import { DEFAULT_ADAPTIVE_CARD_LIMITS } from "@/lib/storyLength";
@@ -355,7 +354,6 @@ export default function DesignSystem() {
             </Spec>
             <Spec name="Story picture menu · Standard or Premium, at this feed's prices">
               <ImageModelSelector onModelSelect={() => {}} />
-              <PictureReferenceSetting />
             </Spec>
             <Spec name="Quick pin · tap, then choose a duration">
               <PinButton onPin={async () => {}} />
