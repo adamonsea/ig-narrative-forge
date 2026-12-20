@@ -8164,6 +8164,10 @@ export type Database = {
           topic_id: string
         }[]
       }
+      admin_picture_references: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       admin_reader_consistency: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9892,6 +9896,10 @@ export type Database = {
       }
       set_my_daily_credit_cap: { Args: { p_cap: number }; Returns: number }
       set_pause_free_automation: { Args: { p_on: boolean }; Returns: boolean }
+      set_smaller_picture_references: {
+        Args: { p_on: boolean }
+        Returns: undefined
+      }
       set_story_pin: {
         Args: { p_hours: number; p_story_id: string; p_topic_id: string }
         Returns: string
@@ -9910,6 +9918,10 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      smaller_picture_references: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       snapshot_sentiment_keywords: {
         Args: Record<PropertyKey, never>
         Returns: undefined

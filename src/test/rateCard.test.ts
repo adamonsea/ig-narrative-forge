@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rateCard, marginAt, creditsFor, pictureCredits, ANIMATION_CREDITS, TARGET_MARGIN, OWNER_SET, tierForModel } from '@/lib/rateCard';
+import { rateCard, marginAt, creditsFor, pictureCredits, ANIMATION_CREDITS, TARGET_MARGIN, OWNER_SET, tierForModel, referenceWidth } from '@/lib/rateCard';
 
 describe('rate card', () => {
   it('prices every picture and animation at a 50% margin or better after the payment fee', () => {
@@ -39,3 +39,23 @@ describe('rate card', () => {
     expect(tierForModel('flux-dev')).toBeNull();
   });
 });
+
+ describe('live reference-size pricing', () => {
+  it('on sends 768px examples and off sends full-size examples', () => {
+    expect(referenceWidth(true)).toBe(768);
+    expect(referenceWidth(false)).toBeUndefined();
+  });
+  it('the with-examples price follows the size used by the next picture', () => {
+    expect(pictureCredits({ tier: 'standard', references: true, smallerReferences: true })).toBe(3);
+    expect(pictureCredits({ tier: 'standard', references: true, smallerReferences: false })).toBe(4);
+    expect(pictureCredits({ tier: 'premium', references: true, smallerReferences: false })).toBe(21);
+    for (const smaller of [true, false]) {
+      const rows = rateCard(smaller);
+      for (const r of rows.filter((r) => !r.ownerSet)) expect(marginAt(r.credits, r.costUsd)).toBeGreaterThanOrEqual(TARGET_MARGIN);
+      expect(rows.find((r) => r.key === 'picture.standard.refs')?.credits).toBe(pictureCredits({ tier: 'standard', references: true, smallerReferences: smaller }));
+    }
+  });
+  it('switching size does not change pictures without examples or animation prices', () => {
+    expect(rateCard(false).filter((r) => !r.key.endsWith('.refs'))).toEqual(rateCard(true).filter((r) => !r.key.endsWith('.refs')));
+  });
+ });

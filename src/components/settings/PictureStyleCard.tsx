@@ -10,6 +10,7 @@ import { InlineError, SaveIndicator, type SaveState } from "@/components/ui/edit
 import { SettingRow } from "@/components/settings/SettingRow";
 import { cn } from "@/lib/utils";
 import { feedStyleCardKey } from "@/hooks/useFeedStyleCard";
+import { usePictureReferenceSize } from '@/hooks/usePictureReferenceSize';
 import { pictureCredits } from "@/lib/rateCard";
 import {
   LOOKS, STARTING_LOOKS, MAX_AVOID, MAX_DESCRIPTION, MAX_REFERENCES,
@@ -184,6 +185,7 @@ export function PictureStyleCard({ topicId, illustrationStyle, card, onSaved }: 
 }) {
   const qc = useQueryClient();
   const saved = useMemo(() => draftFor({ illustration_style: illustrationStyle, picture_style_card: card }), [illustrationStyle, card]);
+  const referenceSize = usePictureReferenceSize();
   const [draft, setDraft] = useState<StyleCardDraft>(saved);
   const [state, setState] = useState<SaveState>(null);
   const [adding, setAdding] = useState(false);
@@ -196,7 +198,7 @@ export function PictureStyleCard({ topicId, illustrationStyle, card, onSaved }: 
 
   const dirty = !sameDraft(draft, saved);
   const ready = previewed !== null && sameDraft(previewed, draft);
-  const each = pictureCredits({ tier: "standard", references: draftHasReferences(draft), satirical: draft.look === "satirical" });
+  const each = pictureCredits({ tier: "standard", references: draftHasReferences(draft), smallerReferences: referenceSize.data, satirical: draft.look === "satirical" });
   const stored = (d: StyleCardDraft): StoredStyleCard | null => d.look ? {
     look: d.look, description: d.description.trim(), avoid: d.avoid.trim(), ...(d.references ? { references: d.references } : {}),
   } : null;
@@ -266,10 +268,10 @@ export function PictureStyleCard({ topicId, illustrationStyle, card, onSaved }: 
           <div className="flex flex-wrap items-center gap-3">
             {dirty && draft.look && (ready
               ? <Button className="h-11" onClick={() => void save()} disabled={state === "saving"}>Use this style</Button>
-              : <Button className="h-11" onClick={() => void preview()} disabled={drawing || adding}>{drawing ? "Drawing previews" : "Preview"}</Button>)}
+              : <Button className="h-11" onClick={() => void preview()} disabled={drawing || adding || referenceSize.isPending || referenceSize.isError}>{drawing ? "Drawing previews" : "Preview"}</Button>)}
             {dirty && ready && !noStories && <Button variant="outline" className="h-11" onClick={() => void preview()} disabled={state === "saving"}>Preview again</Button>}
             {dirty && <Button variant="ghost" className="h-11" onClick={() => { setDraft(saved); setPictures([]); setPreviewed(null); setNoStories(false); setError(null); }} disabled={drawing || state === "saving"}>Cancel</Button>}
-            {dirty && !ready && draft.look && <span className="text-sm text-muted-foreground">{PREVIEW_COUNT} pictures, {each * PREVIEW_COUNT} credits</span>}
+            {dirty && !ready && draft.look && <span className="text-sm text-muted-foreground">{referenceSize.isPending ? "Loading picture prices…" : referenceSize.isError ? "Picture prices unavailable" : `${PREVIEW_COUNT} pictures, ${each * PREVIEW_COUNT} credits`}</span>}
             <SaveIndicator state={state} />
           </div>
         )}

@@ -13,6 +13,14 @@ export const TARGET_MARGIN = 0.5;
 
 /** Width reference pictures are sent at. Tested 20 Dec 2026: same look as full size, about a third cheaper. */
 export const REFERENCE_WIDTH = 768;
+export const SMALLER_REFERENCES_FLAG = 'smaller_picture_references';
+/** No cached setting: every draw snapshots the live switch once. */
+export async function smallerReferencesFor(service: { rpc: (name: string) => PromiseLike<{ data: unknown; error: unknown }> }): Promise<boolean> {
+  const { data, error } = await service.rpc(SMALLER_REFERENCES_FLAG);
+  if (error || typeof data !== 'boolean') throw new Error('Picture reference setting unavailable');
+  return data;
+}
+export const referenceWidth = (smaller: boolean): number | undefined => smaller ? REFERENCE_WIDTH : undefined;
 
 /** Text model used for picture prep, US dollars per million tokens. Check against the OpenAI invoice. */
 export const PREP_MODEL = 'gpt-5.4-mini';
@@ -45,6 +53,7 @@ export const PICTURE_COST_USD = {
   premium: 0.1735,
   satirical: 0.046,
   references: 0.0175,
+  fullReferences: 0.0275,
 } as const;
 
 /** Provider cost per animation in US dollars (Replicate list prices, not measured). */
@@ -55,11 +64,12 @@ export interface PictureAsk {
   /** Reference pictures are attached (the feed's style card has some, or the house covers apply). */
   references: boolean;
   satirical?: boolean | undefined;
+  smallerReferences?: boolean | undefined;
 }
 
 export function pictureCostUsd(ask: PictureAsk): number {
   const base = ask.satirical ? PICTURE_COST_USD.satirical : PICTURE_COST_USD[ask.tier];
-  return base + (ask.references ? PICTURE_COST_USD.references : 0);
+  return base + (ask.references ? (ask.smallerReferences === false ? PICTURE_COST_USD.fullReferences : PICTURE_COST_USD.references) : 0);
 }
 
 /** Credits for one picture. Autopilot pictures are Standard pictures and cost the same. */
@@ -86,9 +96,9 @@ export const TIER_MODEL: Record<PictureTier, string> = { standard: 'gpt-image-2-
 export interface RateRow { key: string; label: string; costUsd: number; credits: number; ownerSet: boolean }
 
 /** Every picture and animation price with its cost, for tests, the pricing page and reports. */
-export function rateCard(): RateRow[] {
+export function rateCard(smallerReferences = true): RateRow[] {
   const pic = (key: string, label: string, ask: PictureAsk): RateRow =>
-    ({ key, label, costUsd: pictureCostUsd(ask), credits: pictureCredits(ask), ownerSet: false });
+    ({ key, label, costUsd: pictureCostUsd({ ...ask, smallerReferences }), credits: pictureCredits({ ...ask, smallerReferences }), ownerSet: false });
   return [
     pic('picture.standard', 'Standard illustration', { tier: 'standard', references: false }),
     pic('picture.standard.refs', 'Standard illustration with reference pictures', { tier: 'standard', references: true }),

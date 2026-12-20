@@ -1,4 +1,5 @@
 import React from 'react';
+import { usePictureReferenceSize } from '@/hooks/usePictureReferenceSize';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ChevronDown, ImageIcon } from 'lucide-react';
@@ -20,13 +21,13 @@ export interface ImageModel {
 }
 
 /** The two choices for a story picture, priced for this feed (reference pictures cost more to send). */
-export function pictureChoices(references: boolean, satirical = false): ImageModel[] {
+export function pictureChoices(references: boolean, satirical = false, smallerReferences = true): ImageModel[] {
   if (satirical) {
-    return [{ id: 'gpt-image-2.5-sunburst-medium', name: 'Satirical cartoon', provider: 'openai', credits: pictureCredits({ tier: 'standard', references, satirical: true }) }];
+    return [{ id: 'gpt-image-2.5-sunburst-medium', name: 'Satirical cartoon', provider: 'openai', credits: pictureCredits({ tier: 'standard', references, smallerReferences, satirical: true }) }];
   }
   return [
-    { id: TIER_MODEL.standard, name: 'Standard', provider: 'openai', credits: pictureCredits({ tier: 'standard', references }) },
-    { id: TIER_MODEL.premium, name: 'Premium', provider: 'openai', description: 'Finer detail', credits: pictureCredits({ tier: 'premium', references }) },
+    { id: TIER_MODEL.standard, name: 'Standard', provider: 'openai', credits: pictureCredits({ tier: 'standard', references, smallerReferences }) },
+    { id: TIER_MODEL.premium, name: 'Premium', provider: 'openai', description: 'Finer detail', credits: pictureCredits({ tier: 'premium', references, smallerReferences }) },
   ];
 }
 
@@ -55,7 +56,8 @@ export const ImageModelSelector: React.FC<ImageModelSelectorProps> = ({
   illustrationStyle = ILLUSTRATION_STYLES.EDITORIAL_ILLUSTRATIVE,
 }) => {
   const card = useFeedStyleCard(topicId, illustrationStyle);
-  const choices = pictureChoices(cardHasReferences(card), card.style === ILLUSTRATION_STYLES.SATIRICAL);
+  const referenceSize = usePictureReferenceSize();
+  const choices = pictureChoices(cardHasReferences(card), card.style === ILLUSTRATION_STYLES.SATIRICAL, referenceSize.data);
 
   if (isGenerating) {
     return <span className="inline-flex min-h-9 items-center rounded-lg bg-muted px-3 text-sm text-muted-foreground" aria-live="polite">Making illustration…</span>;
@@ -64,7 +66,7 @@ export const ImageModelSelector: React.FC<ImageModelSelectorProps> = ({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size={size} variant={variant} disabled={disabled} className="flex items-center gap-1">
+        <Button size={size} variant={variant} disabled={disabled || referenceSize.isPending || referenceSize.isError} className="flex items-center gap-1">
           <ImageIcon className="h-4 w-4" aria-hidden="true" />
           {hasExistingImage ? 'New illustration' : 'Add illustration'}
           <ChevronDown className="h-4 w-4" aria-hidden="true" />

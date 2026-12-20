@@ -8,13 +8,13 @@ import { pickIllustrationColours } from '../_shared/illustration-color.ts'
 import { loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
 import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
-import { pictureCredits, REFERENCE_WIDTH } from '../_shared/rateCard.ts'
+import { pictureCredits, referenceWidth, smallerReferencesFor } from '../_shared/rateCard.ts'
 import { styleCardFor, cardReferenceUrls, cardPromptLines } from '../_shared/styleCard.ts'
 import { HOUSE_STYLE_REFERENCE_URLS } from '../_shared/style-references.ts'
 
 // Exactly the news picture pipeline: same scene writer, 'quick' screen-print brief, gpt-image-2 low, the feed's
 // style card and its reference pictures, and the same Standard price from the rate card.
-export const groupArtCredits = (references: boolean) => pictureCredits({ tier: 'standard', references })
+export const groupArtCredits = (references: boolean, smallerReferences = true) => pictureCredits({ tier: 'standard', references, smallerReferences })
 const GROUP_ART_QUALITY = 'low'
 const TRADEMARK_RULE = 'Never depict trademarked, copyrighted or franchise characters, creatures, mascots, logos, brand marks or product packaging; use only original, generic shapes.'
 
@@ -131,8 +131,9 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     const refUrls = style === 'satirical' && card.references === null
       ? HOUSE_STYLE_REFERENCE_URLS.slice(0, 2)
       : cardReferenceUrls(card, c.topic_id, url, HOUSE_STYLE_REFERENCE_URLS)
-    const styles = refUrls.length ? await loadStyleReferences(refUrls, REFERENCE_WIDTH) : []
-    const credits = groupArtCredits(styles.length > 0)
+    const smallerReferences = await smallerReferencesFor(service)
+    const styles = refUrls.length ? await loadStyleReferences(refUrls, referenceWidth(smallerReferences)) : []
+    const credits = groupArtCredits(styles.length > 0, smallerReferences && styles.every((r) => r.width === 768))
     const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits, refId: c.id, chargeUser: true })
     if (meter.charge && payer) {
       const { data: d } = await service.rpc('deduct_user_credits', { p_user_id: payer, p_credits_amount: credits, p_description: `Event group picture: ${c.name}` })

@@ -7,6 +7,7 @@ import {
   REEL_CREDIT_COST,
   SATIRICAL_IMAGE_CREDIT_COST,
 } from './billing';
+import { pictureCredits } from './rateCard';
 import { OWNER_PACK_FROM } from './agencyPricing';
 
 const TOP_UP_CREDITS = OWNER_PACK_FROM.credits;
@@ -25,25 +26,28 @@ export function monthlyCostForIllustrations(illustrations: number, creditsEach =
 export interface ScaleRow { perDay: number; perMonth: number; cost: number; firstRow: boolean }
 
 /** Steps follow each extra top-up, so every row is a real price point. */
-export function scalingRows(): ScaleRow[] {
-  const included = Math.floor(PRO_MONTHLY_CREDITS / STANDARD_ILLUSTRATION_CREDITS);
-  const perTopUp = Math.floor(TOP_UP_CREDITS / STANDARD_ILLUSTRATION_CREDITS);
+export function scalingRows(creditsEach = STANDARD_ILLUSTRATION_CREDITS): ScaleRow[] {
+  const included = Math.floor(PRO_MONTHLY_CREDITS / creditsEach);
+  const perTopUp = Math.floor(TOP_UP_CREDITS / creditsEach);
   const months = [included, included + perTopUp, included + 2 * perTopUp, included + 3 * perTopUp, 1000];
   return months.map((perMonth, i) => ({
     perDay: Math.round(perMonth / 30),
     perMonth,
-    cost: monthlyCostForIllustrations(perMonth),
+    cost: monthlyCostForIllustrations(perMonth, creditsEach),
     firstRow: i === 0,
   }));
 }
 
-export const CREDIT_PRICE_LIST = [
+export function creditPriceList(smallerReferences = true) { return [
   { use: 'Standard illustration (and Autopilot pictures)', credits: IMAGE_CREDIT_COSTS.standard },
-  { use: 'Standard illustration with reference pictures', credits: IMAGE_CREDIT_COSTS.standardWithReferences },
+  { use: 'Standard illustration with reference pictures', credits: pictureCredits({ tier: 'standard', references: true, smallerReferences }) },
   { use: 'Premium illustration', credits: IMAGE_CREDIT_COSTS.premium },
-  { use: 'Premium illustration with reference pictures', credits: IMAGE_CREDIT_COSTS.premiumWithReferences },
+  { use: 'Premium illustration with reference pictures', credits: pictureCredits({ tier: 'premium', references: true, smallerReferences }) },
   { use: 'Satirical cartoon', credits: SATIRICAL_IMAGE_CREDIT_COST },
   { use: 'Social reel', credits: REEL_CREDIT_COST },
   { use: 'Short animation', credits: ANIMATION_CREDIT_COSTS.fast },
   { use: 'Audio briefing', credits: AUDIO_BRIEFING_CREDIT_COST },
 ].map((row) => ({ ...row, perAllowance: Math.floor(PRO_MONTHLY_CREDITS / row.credits) }));
+
+}
+export const CREDIT_PRICE_LIST = creditPriceList();

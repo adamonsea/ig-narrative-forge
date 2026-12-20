@@ -10,6 +10,8 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: {
   from: () => ({ update: (values: unknown) => { mocks.update(values); return { eq: () => Promise.resolve({ error: null }) }; } }),
 } }));
 
+vi.mock('@/hooks/usePictureReferenceSize', () => ({ usePictureReferenceSize: () => ({ data: true, isPending: false, isError: false }) }));
+
 const saved = vi.fn();
 const setup = (card: unknown = null) => render(
   <QueryClientProvider client={new QueryClient()}>

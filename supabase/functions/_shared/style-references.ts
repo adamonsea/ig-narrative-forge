@@ -27,6 +27,7 @@ export const STYLE_REFERENCE_NOTE =
 export interface StyleReferenceBlob {
   blob: Blob;
   name: string;
+  width?: number | undefined;
 }
 
 /**
@@ -43,13 +44,15 @@ export async function loadStyleReferences(
   for (const url of urls) {
     try {
       const sized = width ? sizedReferenceUrl(url, width) : url;
+      let actualWidth = width;
       let res = await fetch(sized);
-      if (!res.ok && sized !== url) { await res.body?.cancel(); res = await fetch(url); }
+      if (!res.ok && sized !== url) { await res.body?.cancel(); res = await fetch(url); actualWidth = undefined; }
       if (!res.ok) throw new Error(`${res.status}`);
       const buf = new Uint8Array(await res.arrayBuffer());
       const type = res.headers.get('content-type') || 'image/png';
       const ext = type.includes('webp') ? 'webp' : type.includes('jpeg') ? 'jpg' : 'png';
       refs.push({
+        width: actualWidth,
         blob: new Blob([buf], { type }),
         name: `reference-${refs.length + 1}.${ext}`,
       });

@@ -9,7 +9,7 @@ function imageTokenCostUsd(textIn: number, imageIn: number, out: number) {
 }
 import { handleGroupArt } from './groupArt.ts'
 import { handleStyleReferenceUpload } from './styleReference.ts'
-import { pictureCredits, tierForModel, prepCostUsd, PREP_MODEL, REFERENCE_WIDTH } from '../_shared/rateCard.ts'
+import { pictureCredits, tierForModel, prepCostUsd, PREP_MODEL, referenceWidth, smallerReferencesFor } from '../_shared/rateCard.ts'
 import { styleCardFor, cardReferenceUrls, cardPromptLines, cleanCard } from '../_shared/styleCard.ts'
 import { recordAiCall } from '../_shared/aiSpend.ts'
 import type { PrepMeter } from '../_shared/prompt-helpers.ts'
@@ -716,17 +716,20 @@ serve(async (req) => {
     prepPayerId = payerId
     // Reference pictures come from the feed's style card (its own, or the house covers), sent at a
     // smaller size. Loaded before charging because a picture with references costs more to draw.
+    const smallerReferences = await smallerReferencesFor(supabase)
     const referenceUrls = modelConfig.provider === 'openai' && model.startsWith('gpt-image-2') && topicId
       ? cardReferenceUrls(styleCard, topicId, Deno.env.get('SUPABASE_URL') ?? '', HOUSE_STYLE_REFERENCE_URLS)
       : []
-    let styleReferences: StyleReferenceBlob[] = referenceUrls.length > 0 ? await loadStyleReferences(referenceUrls, REFERENCE_WIDTH) : []
+    let styleReferences: StyleReferenceBlob[] = referenceUrls.length > 0 ? await loadStyleReferences(referenceUrls, referenceWidth(smallerReferences)) : []
+    console.log('picture reference setting', { smallerReferences, referenceWidth: referenceWidth(smallerReferences) ?? 'full' })
     // The batch route cannot send reference pictures, so a feed that uses them is always drawn straight away.
     if (styleReferences.length > 0) useBatch = false
     // One price list for owner and Autopilot pictures alike (rateCard.ts).
     const pictureTier = tierForModel(model)
+    const pricedSmallerReferences = smallerReferences && styleReferences.every((r) => r.width === 768)
     const chargeCredits = illustrationStyle === 'satirical'
-      ? pictureCredits({ tier: 'standard', references: styleReferences.length > 0, satirical: true })
-      : pictureTier ? pictureCredits({ tier: pictureTier, references: styleReferences.length > 0 }) : modelConfig.credits
+      ? pictureCredits({ tier: 'standard', references: styleReferences.length > 0, smallerReferences: pricedSmallerReferences, satirical: true })
+      : pictureTier ? pictureCredits({ tier: pictureTier, references: styleReferences.length > 0, smallerReferences: pricedSmallerReferences }) : modelConfig.credits
     if (!isServiceRole) {
       const { data: hasAdminRole } = await supabase.rpc('has_role', {
         _user_id: userId,
@@ -1277,7 +1280,7 @@ ${TRADEMARK_RULE}`;
       // force every style back to the same risograph treatment.
       // A satirical story the joke writer declined is drawn in the house look, with the house covers.
       if (satiricalDeclined && styleReferences.length === 0 && styleCard.references === null) {
-        styleReferences = await loadStyleReferences(HOUSE_STYLE_REFERENCE_URLS.slice(0, 2), REFERENCE_WIDTH);
+        styleReferences = await loadStyleReferences(HOUSE_STYLE_REFERENCE_URLS.slice(0, 2), referenceWidth(smallerReferences));
       }
       if (styleReferences.length > 0) {
         console.log(`🎨 Attaching ${styleReferences.length} house style reference(s)`);
@@ -1794,6 +1797,8 @@ ${TRADEMARK_RULE}`;
         fallback_model: usedFallback ? fallbackModel : undefined,
         style: illustrationStyle,
         preview: isPreview || undefined,
+        reference_size: smallerReferences && styleReferences.every((r) => r.width === 768) ? 768 : 'full',
+        picture_credits: chargeCredits,
         satirical_declined: satiricalDeclined || undefined,
         gag: satiricalGag || undefined
       }),

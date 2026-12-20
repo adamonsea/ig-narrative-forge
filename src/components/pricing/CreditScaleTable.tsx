@@ -2,13 +2,20 @@ import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { PRO_MONTHLY_CREDITS } from '@/lib/billing';
 import { OWNER_PACK_FROM } from '@/lib/agencyPricing';
-import { CREDIT_PRICE_LIST, scalingRows } from '@/lib/creditScaling';
+import { creditPriceList, scalingRows } from '@/lib/creditScaling';
+
+import { usePictureReferenceSize } from '@/hooks/usePictureReferenceSize';
+import { pictureCredits } from '@/lib/rateCard';
 
 const fmt = (n: number) => n.toLocaleString('en-GB');
 
 export function CreditScaleTable() {
   const [open, setOpen] = useState(false);
-  const rows = scalingRows();
+  const referenceSize = usePictureReferenceSize();
+  const rows = scalingRows(pictureCredits({ tier: 'standard', references: true, smallerReferences: referenceSize.data }));
+  const prices = creditPriceList(referenceSize.data);
+  if (referenceSize.isPending) return <p role="status">Loading picture prices…</p>;
+  if (referenceSize.isError) return <button onClick={() => void referenceSize.refetch()}>Retry picture prices</button>;
 
   return (
     <section aria-labelledby="credit-scale-heading" className="mx-auto mt-12 max-w-4xl rounded-3xl border border-white/10 bg-white/[0.035] p-6 md:p-8">
@@ -61,7 +68,7 @@ export function CreditScaleTable() {
               </tr>
             </thead>
             <tbody>
-              {CREDIT_PRICE_LIST.map((row) => (
+              {prices.map((row) => (
                 <tr key={row.use} className="border-b border-white/5 last:border-0">
                   <td className="py-3 pr-4 text-white/85">{row.use}</td>
                   <td className="py-3 pr-4 text-white/65">{row.credits}</td>

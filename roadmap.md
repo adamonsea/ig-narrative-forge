@@ -1,3 +1,8 @@
+## Reversible picture references (20 Dec)
+- [x] Live super admin switch in Spend, audited changes, size-aware prices (768px: Standard 3/Premium 20; full: 4/21).
+- [x] Two real zztest previews passed, full then 768px, no redeployment between draws; story unchanged. 19 focused tests, feed 15/15, separation 25/25, live pricing desktop/390px checked. Nothing published.
+- [ ] Signed-in super admin screen check: no preview session available; both directions checked in component tests, anonymous writes/audit reads refused. Build actual: see meter.
+
 ## Event writer: required extras and one-language feeds (20 Dec)
 - [x] Required-extras check: a festival or season name, age limit or ticket rules the source states must appear, else the event is written again one rung up. Writer instructions name only the feed's own languages; a one-language feed's extra-facts line is kept to that language. Rule tests pass.
 - [x] 18-event replay, two runs, ladder against Astra alone: stated extras carried in all 6 ladder runs that had one; kept with a rule failure 7 of 36 on the ladder, 12 of 36 on Astra alone; kept on Luna 19, Terra 8, Astra 9. Writer ladder on (`LADDER_LIVE.event_writing`); reader ladder off until 27 Dec.
