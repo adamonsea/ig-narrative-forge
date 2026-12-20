@@ -56,6 +56,9 @@ export function writerKinds(e: WriterEvent, languages: readonly string[], source
   kinds.push(n < 40 ? 'source:very_short' : n > 200 ? 'source:long' : 'source:normal');
   if (descriptionCutOff(e.description)) kinds.push('source:cut_off');
   if (e.festival?.trim() || /\b(festival|season|temporada|ciclo)\b/.test(norm(sourceText))) kinds.push('festival');
+  const stated = statedExtras(e, sourceText);
+  if (stated.age) kinds.push('states:age_limit');
+  if (stated.ticket) kinds.push('states:ticket_rules');
   const src = guessLanguage(e.description || e.title, languages.length ? [...languages, 'en'] : undefined);
   if (src && languages[0] && src !== base(languages[0])) kinds.push('source_in_other_language');
   return kinds;
@@ -110,10 +113,115 @@ export function cutOffFragment(description: string | null | undefined): string |
   return elsewhere.includes(f) ? null : frag;
 }
 
+export interface WriterTicket { collection_offset?: string | null; collection_time?: string | null; max_per_person?: number | null; subject_to_capacity?: boolean | null; other?: string | null }
 export interface WriterOutput {
   synopsis: Record<string, string>;
   subtitle: { text: string | null; copied_from_source: boolean };
   festival: string | null;
+  age_limit?: string | null;
+  extra_facts?: string | null;
+  ticket?: WriterTicket | null;
+}
+
+// ---------- Required extras: what the source states must come through ----------
+
+const SMALL = '(?:de|do|da|dos|das|del|of|the|e|and|em|no|na)';
+const NAME_WORD = "\\p{Lu}[\\p{L}\\d'’&-]*";
+const FEST_AFTER = new RegExp(`((?:${NAME_WORD}\\s+(?:${SMALL}\\s+)?){1,5})(Festival|Fest|Season|Temporada)(?![\\p{L}])`, 'u');
+const FEST_BEFORE = new RegExp(`(?<![\\p{L}])(Festival|Temporada|Ciclo|Mostra)\\s+((?:${SMALL}\\s+)?${NAME_WORD}(?:\\s+(?:${SMALL}\\s+)?${NAME_WORD}){0,4})`, 'u');
+const LEADING = /^(?:(?:The|A|An|This|Our|Its|In|At|O|Os|As|Este|Esta|No|Na|Do|Da)\s+)+/u;
+
+/** A festival or season the source names ("Brighton Jazz Festival", "Temporada Gulbenkian"), else null. Lower-case "the festive season" is not a name. */
+export function statedFestival(sourceText: string): string | null {
+  for (const line of sourceText.split('\n')) {
+    const body = line.replace(/^[A-Za-z-]+( title)?:\s*/, '');
+    const a = body.match(FEST_AFTER);
+    if (a) {
+      const lead = a[1]!.replace(LEADING, '').trim();
+      if (lead) return `${lead} ${a[2]}`;
+    }
+    const b = body.match(FEST_BEFORE);
+    if (b) return `${b[1]} ${b[2]}`;
+  }
+  return null;
+}
+
+const AGE = new RegExp('\\b(' + [
+  'm ?/ ?\\d{1,2}', 'maiores de \\d{1,2}', 'a partir dos \\d{1,2} anos', 'dos \\d{1,2} aos \\d{1,2} anos', 'todas as idades',
+  'all ages', 'adults? only', 'for adults', 'over[- ]?\\d{2}s', 'over[- ]?\\d{2} only', 'under[- ]?\\d{1,2}s', 'ages? \\d{1,2}(?: ?\\+| ?(?:-|–|to) ?\\d{1,2}| and (?:over|up|above))?', 'aged \\d{1,2}(?: ?\\+| ?(?:-|–|to) ?\\d{1,2}| and (?:over|up|above))?',
+  '\\d{1,2} ?\\+ ?only', '\\d{1,2} (?:and|or) (?:over|above|older)', 'cert(?:ificate)?\\.?:? ?(?:u|pg|12a?|15|18)\\b', '\\d{1,2} ?(?:-|–|to) ?\\d{1,2} ?(?:yrs|years|year olds)',
+].join('|') + ')|(?<![\\d.,£€$])(?:1[2468]|21)\\+(?![\\d\\p{L}])', 'u');
+
+const TICKET = new RegExp('\\b(' + [
+  'levantamento (?:de|dos) bilhetes?', 'levantar (?:os |o )?bilhetes?', 'bilhetes? (?:devem|podem) ser levantados', 'maximo de \\d+ bilhetes?', 'limite de \\d+ bilhetes?', '\\d+ bilhetes? por pessoa',
+  'sujeit[oa]s? (?:a|ao|a um) (?:controlo de )?lotacao', 'lotacao limitada', 'limitad[oa]s? a lotacao', 'mediante (?:inscricao|marcacao|reserva)', '(?:inscricao|marcacao|reserva) (?:previa|obrigatoria)',
+  'tickets? (?:must|should|can|need to|to) be collected', 'collect(?:ion of)? (?:your |the )?tickets?', 'ticket collection', 'max(?:imum)?\\.? (?:of )?\\d+ (?:tickets? )?per (?:person|booking|household)', '\\d+ tickets? per (?:person|booking|household)',
+  'subject to capacity', 'limited capacity', 'capacity is limited', 'booking (?:is )?(?:required|essential|necessary)', 'advance booking', 'pre-?booking', 'must be (?:pre-?)?booked', 'first come,? first served',
+].join('|') + ')');
+const TICKET_WORDS = /bilhet|lotac|levantament|reserv|inscric|marcac|ticket|capacity|book|collect|first come/;
+
+export interface StatedExtras { festival: string | null; age: string | null; ticket: string | null }
+/** The extras this event's source states, each as the words that state it. Null = not stated, so not required. */
+export function statedExtras(event: WriterEvent, sourceText: string): StatedExtras {
+  const n = norm(sourceText);
+  const reader = event.festival?.trim();
+  return {
+    festival: reader && inSource(reader, sourceText) ? reader : statedFestival(sourceText),
+    age: n.match(AGE)?.[0] ?? null,
+    ticket: n.match(TICKET)?.[0] ?? null,
+  };
+}
+
+/** Another ticket rule only as a short note; a copied sentence is left out. */
+export const shortRule = (other: string | null | undefined): string | null => { const o = other?.trim(); return o && wordCount(o) <= 10 ? o : null; };
+
+/** True when the ticket facts hold a rule a reader will see. */
+export function ticketRuleGiven(t: WriterTicket | null | undefined, sourceText: string): boolean {
+  if (!t) return false;
+  return inSource(t.collection_offset, sourceText) || inSource(t.collection_time, sourceText) || Boolean(t.max_per_person) || t.subject_to_capacity === true || Boolean(shortRule(t.other));
+}
+
+/** A stated extra the description leaves out: each is a failed check, so the event is written again one rung up. */
+export function missingExtras(out: WriterOutput, ctx: Pick<WriterCheckContext, 'event' | 'sourceText' | 'edited'>): string[] {
+  const stated = statedExtras(ctx.event, ctx.sourceText);
+  const failed: string[] = [];
+  // A festival the listing itself holds is kept by code whatever the writer returns, so only one found in the text is asked of the writer
+  const held = Boolean(ctx.event.festival?.trim() && inSource(ctx.event.festival, ctx.sourceText));
+  if (stated.festival && !held && !ctx.edited?.has('festival') && !inSource(out.festival, ctx.sourceText)) failed.push('Festival missing');
+  if (stated.age && !ctx.edited?.has('age_limit') && !inSource(out.age_limit, ctx.sourceText)) failed.push('Age limit missing');
+  if (stated.ticket && !ctx.edited?.has('ticket_note') && !ticketRuleGiven(out.ticket, ctx.sourceText) && !TICKET_WORDS.test(norm(out.extra_facts))) failed.push('Ticket rules missing');
+  return failed;
+}
+
+/** Small-word hits for one language in a line ("a" also counts as English). */
+const hits = (text: string, lang: string) => { const set = STOPWORDS[base(lang)]; return set ? words(text).filter((x) => set.includes(x) || (base(lang) === 'en' && x === 'a')).length : 0; };
+const otherHits = (text: string, own: string) => Math.max(0, ...Object.keys(STOPWORDS).filter((l) => l !== base(own)).map((l) => hits(text, l)));
+/** A line plainly not in `own`: at least two small words of another language, and more than `own` has. */
+const plainlyOther = (text: string, own: string) => otherHits(text, own) >= 2 && otherHits(text, own) > hits(text, own);
+/** How much a line reads as `own`: its small words, less another language's, less accents English never has. */
+const ownScore = (text: string, own: string) => hits(text, own) - otherHits(text, own) - (base(own) === 'en' && /[ãõçáàâéêíóôúñäöüß]/i.test(text) ? 1 : 0);
+
+/**
+ * The extra-facts line for a feed that writes in one language: that language only. A line that
+ * comes back as two halves ("… / …") keeps the half that reads most as the feed's language; when
+ * that can't be told, or a single line is plainly another language, it is left out rather than guessed.
+ */
+export function ownLanguageLine(line: string | null | undefined, languages: readonly string[]): string | null {
+  const text = line?.trim();
+  if (!text) return null;
+  if (languages.length !== 1) return text;
+  const own = languages[0]!;
+  const halves = text.split(/\s+\/\s+/).map((h) => h.trim()).filter(Boolean);
+  if (halves.length < 2) return plainlyOther(text, own) ? null : text;
+  const scored = halves.map((h) => ({ h, n: ownScore(h, own) })).sort((x, y) => y.n - x.n);
+  return scored[0]!.n > scored[1]!.n ? scored[0]!.h : null;
+}
+
+/** True when a one-language feed's extra-facts line carries a second language. */
+export function extraFactsInOtherLanguage(line: string | null | undefined, languages: readonly string[]): boolean {
+  const text = line?.trim();
+  if (!text || languages.length !== 1) return false;
+  return /\s\/\s/.test(text) || plainlyOther(text, languages[0]!);
 }
 export interface WriterCheckContext {
   event: WriterEvent;
@@ -122,7 +230,7 @@ export interface WriterCheckContext {
   eventDate: string;
   endDate?: string | null;
   postDate: string;
-  /** Languages (or 'subtitle') the owner has edited: their text stands, so the model's is not judged. */
+  /** Languages, 'subtitle', 'extra_facts', or a locked field ('festival', 'age_limit', 'ticket_note') the owner has edited: theirs stands, so the model's is not judged. */
   edited?: ReadonlySet<string>;
 }
 
@@ -144,6 +252,8 @@ export function writerCheckFailures(out: WriterOutput, ctx: WriterCheckContext):
     if (frag && new RegExp(`(^|[^\\p{L}])${frag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}])`, 'u').test(text)) failed.push(`Cut-off name carried over (${base(lang).toUpperCase()})`);
   }
   if (out.festival && !inSource(out.festival, ctx.sourceText)) failed.push('Festival not in source');
+  failed.push(...missingExtras(out, ctx));
+  if (!ctx.edited?.has('extra_facts') && extraFactsInOtherLanguage(out.extra_facts, ctx.languages)) failed.push('Extra facts in another language');
   if (!ctx.edited?.has('subtitle') && needsOtherTitle(ctx.event.title, ctx.languages, ctx.event.source_subtitle) && !out.subtitle?.text?.trim()) failed.push('Other-language title missing');
   return [...new Set(failed)];
 }

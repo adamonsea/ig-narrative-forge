@@ -10,7 +10,8 @@
  */
 import { aiOutcome } from '../aiSpend.ts';
 import { LADDERS, LADDER_LIVE, LEARN, MODELS, ladderStats, recordLadderCall, runLadder, startRung, underSampleCap, type Attempt, type RungModel } from '../modelLadder.ts';
-import { writerCheckFailures, writerKinds, writerSampleDifferences } from './writerChecks.ts';
+import { writerInstructions } from './instructions.ts';
+import { ownLanguageLine, shortRule, statedExtras, ticketRuleGiven, writerCheckFailures, writerKinds, writerSampleDifferences } from './writerChecks.ts';
 import { meterUsage, logApiUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../allowance.ts';
 import { z } from 'npm:zod@3';
 import { createOpenAI } from 'npm:@ai-sdk/openai@4';
@@ -56,26 +57,7 @@ async function suggest(e: Row, profile: Row, sourceText: string, postDate: strin
   const languages: string[] = profile.languages;
   const genres = (profile.genres as GenreRule[]).map((g) => g.name);
   const provider = createOpenAI({ baseURL: AI_BASE_URL, apiKey, headers: { 'Lovable-API-Key': apiKey, 'X-Lovable-AIG-SDK': 'vercel-ai-sdk' } });
-  const system = [
-    'You write event listings copy. Facts (date, time, venue, price, age limit, tickets) are NEVER yours to state: copy only what the SOURCE says; never infer or research them.',
-    `Write a synopsis in each language, in this order: ${languages.join(', ')}. Each is exactly 2 sentences, about 40–60 words, never cut off.`,
-    'Order: context first (if part of a festival or season, open with it and its dates as given), then what it is and who (one placing fact such as nationality, ensemble or genre), then why go (one concrete hook from the source).',
-    'One container only: never mention a strand or series inside a festival.',
-    `Use "hoje"/"today" only if the event date equals the posting date (${postDate}); otherwise give the date.`,
-    'If the original-language title differs from the title used, name it once in brackets in the Portuguese synopsis only.',
-    'Each language says the same thing in natural phrasing, not word for word.',
-    'Paraphrase completely: never reuse a sentence or any run of 6+ consecutive words from the source, in any language. Names of works, composers, performers, venues and festivals may be kept as written; everything around them must be your own words and structure.',
-    'Portuguese means European Portuguese (pt-PT), never Brazilian.',
-    'No promotional words, no exclamation marks, no rhetorical questions, never "Don\'t miss".',
-    ...((profile.voice_rules as string[]) ?? []).map((r) => `Voice: ${r}`),
-    'subtitle: the English (or original) title if the SOURCE gives one different from the title (copied_from_source true, copied exactly). Only if the source has none may you propose an English title (copied_from_source false). Null when it would equal the title.',
-    'festival: the festival or season name exactly as written in the source, else null.',
-    'extra_facts: one line of buyer facts stated in the source (premiere, Q&A, age limit, sold out, last days): Portuguese items joined by " · ", then " / ", then the English items. Null if none.',
-    `genre: exactly one of: ${genres.join(', ')}.`,
-    `event_hashtags: ${profile.event_hashtag_min}–${profile.event_hashtag_max} specific tags (genre, venue, festival), lower case, no accents, no #.`,
-    'ticket: ticket collection rules exactly as the source states them (e.g. collection_offset "2 hours before"), else nulls.',
-    'review_flags: in English, at most 3, each under 6 words, only for a missing or ambiguous fact or a judgement call (e.g. "Festival dates unclear"). Never flag time, price, currency or cut-off text: code checks those.',
-  ].join('\n');
+  const system = writerInstructions(languages, { postDate, voiceRules: (profile.voice_rules as string[]) ?? [], genres, hashtagMin: profile.event_hashtag_min, hashtagMax: profile.event_hashtag_max });
   const prompt = `POSTING DATE: ${postDate}\nEVENT DATE: ${e.end_date && e.end_date > e.start_date ? (e.run_start ?? e.start_date) : e.start_date}${e.end_date ? ` to ${e.end_date}` : ''}\nSOURCE:\n${sourceText}`;
   const result = streamText({
     model: provider.responses(MODELS[model].id), system, prompt,
@@ -110,7 +92,7 @@ export interface EventCopyResult {
   extra_facts?: string | null;
   review_flags?: string[];
   /** Which model wrote it, and the rungs tried on the way. */
-  writer?: { model: string; tried: string[]; failed: string[]; kinds: string[] };
+  writer?: { model: string; tried: string[]; failed: string[]; kinds: string[]; stated?: unknown; steps?: unknown; ticket?: unknown };
 }
 
 export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?: boolean; force?: boolean; postDate?: string; /** test only: a ladder to use instead of the job's */ ladder?: readonly RungModel[] }): Promise<EventCopyResult> {
@@ -165,7 +147,8 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
   let start = opts.ladder?.length ? 0 : startRung(ladder, kinds, await ladderStats('event_writing'));
   // A few items try one rung below their learned start, so a kind can come back down
   if (start > 0 && Math.random() < LEARN.stepDownChance) start--;
-  const edited = new Set<string>([...languages.filter((l) => copy.get(`synopsis|${l}`)?.edited_at), ...(copy.get('subtitle|')?.edited_at ? ['subtitle'] : [])]);
+  const edited = new Set<string>([...languages.filter((l) => copy.get(`synopsis|${l}`)?.edited_at), ...(copy.get('subtitle|')?.edited_at ? ['subtitle'] : []),
+    ...(copy.get('extra_facts|')?.edited_at ? ['extra_facts'] : []), ...['festival', 'age_limit', 'ticket_note'].filter((f) => locked.has(f))]);
   const eventDate: string = e.start_date;
   const written = await runLadder<Suggestion>({
     job: 'event_writing', ladder, start, kinds, itemRef: event_id,
@@ -176,12 +159,15 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
   });
   if (!written.output) throw new Error(written.error ?? 'No AI output');
   const ai = written.output;
-  const writer = { model: written.model!, tried: written.steps.map((st) => st.model), failed: written.failed, kinds };
+  const stated = statedExtras(e, sourceText);
+  const writer = { model: written.model!, tried: written.steps.map((st) => st.model), failed: written.failed, kinds,
+    stated, steps: written.steps.map((st) => ({ model: st.model, failed: st.failed, ...(st.error ? { error: st.error } : {}) })), ticket: ai.ticket };
   if (written.rung !== start || written.flagged) console.log(`event copy ${event_id}: started on ${ladder[start]}, kept ${written.model}${written.failed.length ? ` with flags (${written.failed.join('; ')})` : ''}`);
 
   const flags: string[] = [];
   const keep = <T>(field: string, mine: T, theirs: T): T => (locked.has(field) ? mine : theirs);
-  const festival: string | null = keep('festival', e.festival, inSource(ai.festival, sourceText) ? ai.festival : null);
+  // The writer's festival when the source holds it; else the one the listing already holds, never dropped
+  const festival: string | null = keep('festival', e.festival, inSource(ai.festival, sourceText) ? ai.festival : inSource(e.festival, sourceText) ? e.festival : null);
   if (ai.festival && !festival && !locked.has('festival')) flags.push('Festival not in source');
   const subRow = copy.get('subtitle|');
   // A title the source gives in another language is copied as a fact; only without one may the model propose
@@ -203,11 +189,14 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
   const tags: string[] = keep('event_hashtags', e.event_hashtags, cleanHashtags(ai.event_hashtags, profile.event_hashtag_max).map((t) => t.slice(1)));
   if (tags.length < profile.event_hashtag_min) flags.push('Few event hashtags');
   const t = ai.ticket;
-  const ticketOk = inSource(t.collection_offset, sourceText) || inSource(t.collection_time, sourceText);
-  const ticket_note: string | null = keep('ticket_note', e.ticket_note, ticketOk ? ticketNote(t, e.start_time) : null);
+  // Collection details only as the source gives them; a limit or capacity rule only when the source states ticket rules
+  const collection = { collection_offset: inSource(t.collection_offset, sourceText) ? t.collection_offset : null, collection_time: inSource(t.collection_time, sourceText) ? t.collection_time : null };
+  const ticketOk = Boolean(collection.collection_offset || collection.collection_time) || (Boolean(stated.ticket) && ticketRuleGiven(t, sourceText));
+  const ticket_note: string | null = keep('ticket_note', e.ticket_note, ticketOk ? ticketNote({ ...t, ...collection, other: shortRule(t.other) }, e.start_time) : null);
   const age_limit: string | null = keep('age_limit', e.age_limit, inSource(ai.age_limit, sourceText) ? ai.age_limit : null);
   const extraRow = copy.get('extra_facts|');
-  const extra_facts: string | null = extraRow?.edited_at ? extraRow.text : ai.extra_facts;
+  // A one-language feed's line is kept to that language whatever the model returned
+  const extra_facts: string | null = extraRow?.edited_at ? extraRow.text : ownLanguageLine(ai.extra_facts, languages);
   const synopsis: Record<string, string> = {};
   for (const l of languages) {
     const row = copy.get(`synopsis|${l}`);

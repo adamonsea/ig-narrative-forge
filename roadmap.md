@@ -1,3 +1,9 @@
+## Event writer: required extras and one-language feeds (20 Dec)
+- [x] Required-extras check: a festival or season name, age limit or ticket rules the source states must appear, else the event is written again one rung up. Writer instructions name only the feed's own languages; a one-language feed's extra-facts line is kept to that language. Rule tests pass.
+- [x] 18-event replay, two runs, ladder against Astra alone: stated extras carried in all 6 ladder runs that had one; kept with a rule failure 7 of 36 on the ladder, 12 of 36 on Astra alone; kept on Luna 19, Terra 8, Astra 9. Writer ladder on (`LADDER_LIVE.event_writing`); reader ladder off until 27 Dec.
+- [x] Eastbourne's nine two-language lines re-written through the live ladder: English only, none left. Lisbon checked read-only on the live ladder (two events, both languages, festival and ticket rule carried). Feed 15/15, tenant 25/25. Not published.
+- [ ] Adam to see: a festival the listing already holds is now kept by code; ticket notes show a capacity or limit rule when the source states one (English wording on two-language feeds, as before).
+
 ## OpenAI cheaper models (20 Dec)
 - [x] Prices read from the gateway list. Writer tested read-only on the same 18 events, two runs: Astra failed 4 then 2 rules; best cheaper model (gpt-6-luna) 5 then 3, no English subtitles for Lisbon, a cut-off name carried over. No writer switch.
 - [x] Reader tested on the 12 Astra sources, two runs each on the same page: 9 sources matched exactly both times and switched (3 to gpt-6-luna, 6 to gpt-6.1-terra); Towner, Visit Eastbourne and Lewes Depot stay on Astra. New sources must now match twice running. Live check of the 9: all read cleanly, 0.22 credits against about 2.9. Not published.

@@ -30,9 +30,9 @@ export type LadderJob = keyof typeof LADDERS;
 /**
  * Whether a job climbs its ladder in live work. Off = the job runs as it did before the ladder
  * (writing on the top rung; reading on the page's remembered reader, top rung if it finds nothing).
- * Turned on only once the replay against the reference model has passed.
+ * Turned on only once the replay against the reference model has passed (writing: on since 20 Dec 2026).
  */
-export const LADDER_LIVE: Record<LadderJob, boolean> = { event_writing: false, events_reading: false };
+export const LADDER_LIVE: Record<LadderJob, boolean> = { event_writing: true, events_reading: false };
 
 /** A kind of item starts one rung higher once a rung has failed it this often (at least half; more when the rung is far cheaper than the next, see startRung). */
 export const LEARN = { days: 28, minItems: 20, failShare: 0.5, /** share of items that try one rung below their learned start */ stepDownChance: 0.1 };

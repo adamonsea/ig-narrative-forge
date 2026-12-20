@@ -179,3 +179,94 @@ describe("event description checks", () => {
     expect(writerKinds({ title: "Quiz night", description: `${"A long evening of questions and answers for teams of six. ".repeat(6)}…`, festival: "Winter Fest" }, ["en"], "x")).toEqual(["languages:1", "source:normal", "source:cut_off", "festival"]);
   });
 });
+
+import { extraFactsInOtherLanguage, missingExtras, ownLanguageLine, statedExtras, statedFestival } from "../../supabase/functions/_shared/editorial/writerChecks";
+import { writerInstructions } from "../../supabase/functions/_shared/editorial/instructions";
+
+describe("required extras: what the source states must come through", () => {
+  const out = (o: Partial<Parameters<typeof missingExtras>[0]> = {}) => ({ synopsis: {}, subtitle: { text: null, copied_from_source: false }, festival: null, age_limit: null, extra_facts: null, ticket: null, ...o });
+  const ctx = (sourceText: string, festival: string | null = null, edited?: Set<string>) => ({ event: { title: "x", festival }, sourceText, ...(edited ? { edited } : {}) });
+
+  it("finds a festival or season name, an age limit and ticket rules in the source", () => {
+    expect(statedFestival("Description: Part of the Brighton Jazz Festival, running all week.")).toBe("Brighton Jazz Festival");
+    expect(statedFestival("Description: Concerto integrado na Temporada Gulbenkian de Música.")).toBe("Temporada Gulbenkian de Música");
+    expect(statedFestival("Description: A quiet walk in the festive season.")).toBeNull();
+    expect(statedExtras({ title: "x", festival: "Wonderland Lisboa" }, "Description: o regresso do Wonderland Lisboa").festival).toBe("Wonderland Lisboa");
+    for (const s of ["M/6", "Maiores de 16", "Strictly 18+", "Creative activities for all ages", "Ages 8 to 12", "Over-18s only", "Cert 12A", "Age certificate: 12a", "Certificate: 15", "Kid Club | 6-13yrs"]) expect(statedExtras({ title: "x" }, `Description: ${s}.`).age, s).toBeTruthy();
+    for (const s of ["A entrada em cada sala está sujeita a controlo de lotação", "Levantamento de bilhetes 2 horas antes", "Maximum 2 tickets per person", "Booking is essential", "Entry is subject to capacity"]) expect(statedExtras({ title: "x" }, `Description: ${s}.`).ticket, s).toBeTruthy();
+    const none = statedExtras({ title: "Village Market" }, "Title: Singalong (Adult Evening Session)\nDescription: Over 50+ stalls. Subject to having enough volunteers. Ticket price includes a mince pie. £12+ booking fee.");
+    expect([none.festival, none.age, none.ticket]).toEqual([null, null, null]);
+  });
+
+  it("fails a description that leaves out a stated extra, and passes one that gives it", () => {
+    const fest = ctx("Description: Part of the Brighton Jazz Festival.");
+    expect(missingExtras(out(), fest)).toEqual(["Festival missing"]);
+    expect(missingExtras(out({ festival: "Brighton Jazz Festival" }), fest)).toEqual([]);
+    // A festival the listing already holds is kept by code, so the writer is not failed for it
+    expect(missingExtras(out(), ctx("Description: o regresso do Wonderland Lisboa", "Wonderland Lisboa"))).toEqual([]);
+    // A copied sentence is not a ticket rule a reader can use
+    expect(missingExtras(out({ ticket: { other: "Este bilhete único dá acesso à programação de todas as salas e a entrada em cada sala" } }), ctx("Description: A entrada está sujeita a controlo de lotação."))).toEqual(["Ticket rules missing"]);
+    const age = ctx("Description: Workshops for all ages.");
+    expect(missingExtras(out(), age)).toEqual(["Age limit missing"]);
+    expect(missingExtras(out({ age_limit: "18+" }), age)).toEqual(["Age limit missing"]); // not what the source says
+    expect(missingExtras(out({ age_limit: "All ages" }), age)).toEqual([]);
+    const tix = ctx("Description: A entrada está sujeita a controlo de lotação.");
+    expect(missingExtras(out(), tix)).toEqual(["Ticket rules missing"]);
+    expect(missingExtras(out({ ticket: { subject_to_capacity: true } }), tix)).toEqual([]);
+    expect(missingExtras(out({ extra_facts: "Entrada sujeita a lotação / Entry subject to capacity" }), tix)).toEqual([]);
+  });
+
+  it("asks for nothing the source does not state, and never judges a field the owner has set", () => {
+    expect(missingExtras(out(), ctx("Description: A film about a village teacher."))).toEqual([]);
+    expect(missingExtras(out(), ctx("Description: Part of the Brighton Jazz Festival. All ages. Booking is essential.", null, new Set(["festival", "age_limit", "ticket_note"])))).toEqual([]);
+  });
+
+  it("is part of the writer's checks, so a missing extra climbs a rung", () => {
+    const failed = writerCheckFailures(
+      { synopsis: { en: "" }, subtitle: { text: null, copied_from_source: false }, festival: null, age_limit: null, extra_facts: null, ticket: null },
+      { event: { title: "Art Sundays", description: "Workshops for all ages." }, languages: ["en"], sourceText: "Title: Art Sundays\nDescription: Workshops for all ages.", eventDate: "2027-01-10", postDate: "2026-12-20" },
+    );
+    expect(failed).toContain("Age limit missing");
+    expect(writerKinds({ title: "Art Sundays", description: "Workshops for all ages." }, ["en"], "Description: Workshops for all ages.")).toContain("states:age_limit");
+  });
+});
+
+describe("one-language feeds get only their own language", () => {
+  const o = { postDate: "2026-12-20", voiceRules: [], genres: ["Music"], hashtagMin: 2, hashtagMax: 4 };
+
+  it("never names another language in a one-language feed's instructions", () => {
+    const en = writerInstructions(["en"], o);
+    expect(en).not.toMatch(/Portuguese|hoje|pt-PT/);
+    expect(en).toContain("written in English only");
+    const fr = writerInstructions(["fr"], o);
+    expect(fr).not.toMatch(/Portuguese|English title|"today"/);
+    expect(fr).toContain("written in French only");
+  });
+
+  it("keeps the two-language wording for a two-language feed, in the feed's order", () => {
+    const pt = writerInstructions(["pt-PT", "en"], o);
+    expect(pt).toContain('extra_facts: one line of buyer facts stated in the source (premiere, Q&A, age limit, sold out, last days): Portuguese items joined by " · ", then " / ", then the English items. Null if none.');
+    expect(pt).toContain('Use "hoje"/"today" only if');
+    expect(pt).toContain("Portuguese means European Portuguese");
+    expect(writerInstructions(["en", "es"], o)).toContain('English items joined by " · ", then " / ", then the Spanish items');
+  });
+
+  it("flags and repairs a two-language line on a one-language feed", () => {
+    const line = "O bilhete inclui uma mince pie · Sessão da noite para adultos / Ticket includes a mince pie · Adult evening session";
+    expect(extraFactsInOtherLanguage(line, ["en"])).toBe(true);
+    expect(ownLanguageLine(line, ["en"])).toBe("Ticket includes a mince pie · Adult evening session");
+    expect(ownLanguageLine("Conversa após a sessão / Discussion after the screening", ["en"])).toBe("Discussion after the screening");
+    expect(ownLanguageLine("Todas as idades / All ages", ["en"])).toBe("All ages");
+    expect(extraFactsInOtherLanguage("Ticket includes a mince pie", ["en"])).toBe(false);
+    expect(ownLanguageLine("Ticket includes a mince pie", ["en"])).toBe("Ticket includes a mince pie");
+    expect(extraFactsInOtherLanguage(line, ["pt-PT", "en"])).toBe(false);
+    expect(ownLanguageLine(line, ["pt-PT", "en"])).toBe(line);
+  });
+});
+
+describe("which ladders are live", () => {
+  it("has the event writer on and the events reader off", async () => {
+    const { LADDER_LIVE } = await import("../../supabase/functions/_shared/modelLadder");
+    expect(LADDER_LIVE).toEqual({ event_writing: true, events_reading: false });
+  });
+});
