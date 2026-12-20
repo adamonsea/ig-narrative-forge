@@ -6,7 +6,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
-import { balanceAlert, fallbackAlert, fetchDeepseekBalance, spendAlerts, spendBreakdown, type FallbackRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
+import { balanceAlert, fallbackAlert, fetchDeepseekBalance, ladderAlerts, spendAlerts, spendBreakdown, type FallbackRow, type LadderItemsRow, type LadderRungRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
+import { ESCALATION_ALERT } from "../_shared/modelLadder.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -193,24 +194,34 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
       day: String(r.day), job: r.job, provider: r.provider, model: r.model,
       calls: Number(r.calls), refused: Number(r.refused), failed: Number(r.failed), credits: Number(r.credits), usd: Number(r.usd),
     }));
+    // The model ladder: how many items climbed to a dearer model, and cost by job and rung.
+    const [{ data: itemData }, { data: rungData }] = await Promise.all([supabase.rpc("ai_ladder_items_daily", { p_days: 9 }), supabase.rpc("ai_ladder_daily", { p_days: 2 })]);
+    const ladderItems: LadderItemsRow[] = ((itemData ?? []) as any[]).map((r) => ({ day: String(r.day), job: r.job, items: Number(r.items), climbed: Number(r.climbed), flagged: Number(r.flagged) }));
+    const rungs: LadderRungRow[] = ((rungData ?? []) as any[]).filter((r) => String(r.day) === day).map((r) => ({
+      day: String(r.day), job: r.job, rung: Number(r.rung), model: r.model, calls: Number(r.calls), credits: Number(r.credits), passed: Number(r.passed),
+      failed: Number(r.failed), flagged: Number(r.flagged), errors: Number(r.errors), samples: Number(r.samples), mismatches: Number(r.mismatches),
+    })).sort((a, b) => a.job.localeCompare(b.job) || a.rung - b.rung);
     const [y, m] = london(new Date()).split("-").map(Number);
     const alerts = [
       balanceAlert(deepseekUsd),
       fallbackAlert(await fallbackRows(supabase), day),
       ...spendAlerts(rows, day, new Date(Date.UTC(y!, m!, 0)).getUTCDate()),
+      ...ladderAlerts(ladderItems, day, ESCALATION_ALERT),
     ].filter((a): a is SpendAlert => !!a).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent));
     if (alerts.length && resendApiKey) {
       const items = alerts.map((a) => `<li><strong>${escapeHtml(a.title)}</strong><br>${escapeHtml(a.detail)}</li>`).join("");
       const lines = spendBreakdown(rows, day).map((b) =>
         `<tr><td>${escapeHtml(b.job)}</td><td>${escapeHtml(b.model)}</td><td align="right">${b.calls}</td><td align="right">${b.credits ? b.credits.toFixed(1) : b.usd ? `$${b.usd.toFixed(2)}` : "0"}</td><td align="right">${b.refused || ""}</td></tr>`).join("");
+      const rungLines = rungs.map((r) =>
+        `<tr><td>${escapeHtml(r.job)}</td><td align="right">${r.rung + 1}</td><td>${escapeHtml(r.model)}</td><td align="right">${r.calls}</td><td align="right">${r.credits ? r.credits.toFixed(2) : "0"}</td><td align="right">${r.passed}</td><td align="right">${r.failed + r.flagged + r.mismatches}</td><td align="right">${r.samples || ""}</td></tr>`).join("");
       await new Resend(resendApiKey).emails.send({
         from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
         subject: `${alerts[0]!.urgent ? "Urgent: " : "AI spend check: "}${alerts[0]!.title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`,
-        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>`,
+        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>${rungLines ? `<p>By rung (cheapest first):</p><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="right">Rung</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Credits</th><th align="right">Passed</th><th align="right">Failed</th><th align="right">Check reads</th></tr>${rungLines}</table>` : ""}`,
       });
     }
     await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
-    return { day, alerts };
+    return { day, alerts, rungs };
   } catch (e) { console.error("AI spend check failed", e); return null; }
 }
 

@@ -4,7 +4,7 @@ import { categorizeEvent } from '../_shared/eventCategories.ts';
 import { eventHeadline, withEventHeadlines } from '../_shared/eventTitle.ts';
 import { factsHash } from '../_shared/editorial/caption.ts';
 import { cutOff, fetchEventPageExtras, fetchFullDescriptions } from './detailPage.ts';
-import { allowedByRobots, compareReaders } from './read.ts';
+import { allowedByRobots, compareReaders, replayLadder } from './read.ts';
 import type { ReadOptions } from './readers/types.ts';
 import { generateEventCopy } from '../_shared/editorial/generate.ts';
 import { DEFAULT_READER } from './readerChoice.ts';
@@ -23,6 +23,7 @@ import { cleanupPhotos, removePhotosOf, savePhotos } from './eventPhotos.ts';
  *   { action: 'update', sourceId, name?, url? }            owner: rename and/or change the address
  *   { action: 'refresh', sourceId }                        owner: re-check one source
  *   { action: 'pick_reader', sourceId }                    system: re-test which reader a text-read source uses
+ *   { action: 'ladder_replay', sourceId }                  system: read-only, the ladder's reading beside the reference reader's
  *   { action: 'remove', sourceId }                         owner: remove a source and its upcoming events
  *   { action: 'find', name, region?, topicType? }         owner (create-a-feed): what's-on addresses with upcoming events, nothing saved
  *   { action: 'discover', topicId, url? }                  owner: organiser ticket shop addresses for this feed (platforms.ts), unread
@@ -72,10 +73,11 @@ const Body = z.discriminatedUnion('action', [
   z.object({ action: z.literal('clusters'), topicId: z.string().uuid().optional() }),
   z.object({ action: z.literal('remove'), sourceId: z.string().uuid() }),
   z.object({ action: z.literal('pick_reader'), sourceId: z.string().uuid() }),
+  z.object({ action: z.literal('ladder_replay'), sourceId: z.string().uuid() }),
   z.object({ action: z.literal('refresh_all') }),
   z.object({ action: z.literal('discover'), topicId: z.string().uuid(), url: Url.optional() }),
   z.object({ action: z.literal('find'), name: z.string().trim().min(2).max(120), region: z.string().trim().max(120).nullable().optional(), topicType: z.enum(['regional', 'keyword']).optional() }),
-  z.object({ action: z.literal('editorial_copy'), eventId: z.string().uuid(), dryRun: z.boolean().optional(), force: z.boolean().optional(), postDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+  z.object({ action: z.literal('editorial_copy'), eventId: z.string().uuid(), dryRun: z.boolean().optional(), force: z.boolean().optional(), postDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), ladder: z.array(z.enum(['luna', 'terra', 'astra'])).max(3).optional() }),
   z.object({
     action: z.literal('suggest'), topicId: z.string().uuid(),
     title: z.string().trim().min(3).max(160), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -87,7 +89,7 @@ const Body = z.discriminatedUnion('action', [
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
-interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean; last_event_count?: number | null; page_fingerprint?: string | null; page_read_at?: string | null; reader_model?: string | null }
+interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean; last_event_count?: number | null; page_fingerprint?: string | null; page_read_at?: string | null; reader_model?: string | null; reader_model_checked_at?: string | null; last_good_read?: unknown }
 
 // ---------- reading ----------
 
@@ -490,6 +492,9 @@ const photosLater = (supabase: Db, sourceId: string) =>
  * Test which reader a text-read source can use (astra against the cheaper ones on today's page)
  * and remember the answer. Run when a source is added or its address changes, and on request.
  */
+/** How often a page tries one rung lower on the reading ladder. */
+const STEP_DOWN_EVERY_MS = 7 * 24 * 3600 * 1000;
+
 async function pickReader(supabase: Db, source: { id: string; topic_id: string; url: string }) {
   const result = await compareReaders(source.url, { sourceId: source.id, topicId: source.topic_id });
   // A test that could not run (page down, reference reader failed) leaves the source as it was
@@ -504,7 +509,9 @@ async function checkSource(supabase: Db, profiles: Profiles, source: Source, pho
   // Scheduled checks may skip a page that hasn't changed since today's full read; an owner's own Gather always reads.
   // Sources kept on the reference reader (no cheaper reader matched) get one full read a day from scheduled checks.
   const prior = scheduled ? { fingerprint: source.page_fingerprint ?? null, readAt: source.page_read_at ?? null, oncePerDay: source.reader_model === DEFAULT_READER } : null;
-  const result = await readSafely(reader, source.url, source.name, prior, { model: source.reader_model ?? null, sourceId: source.id, topicId: source.topic_id });
+  // Once a week a scheduled read tries one rung lower on the reading ladder.
+  const stepDown = scheduled && (!source.reader_model_checked_at || Date.now() - new Date(source.reader_model_checked_at).getTime() > STEP_DOWN_EVERY_MS);
+  const result = await readSafely(reader, source.url, source.name, prior, { model: source.reader_model ?? null, lastGood: source.last_good_read ?? null, stepDown, sourceId: source.id, topicId: source.topic_id });
   if (result.unchanged) {
     const kept = source.last_event_count || 0;
     await supabase.from('event_sources').update({
@@ -537,9 +544,14 @@ async function checkSource(supabase: Db, profiles: Profiles, source: Source, pho
     method: result.method ?? source.method ?? null,
     // Remembered only after a clean text read and save, so a failed run is never skipped next time.
     ...(result.fingerprint && !result.error && !storeError ? { page_fingerprint: result.fingerprint, page_read_at: new Date().toISOString() } : {}),
+    // The ladder's memory for this page: the rung to start on next time and what this read listed.
+    ...(result.reader && !result.error && !storeError ? {
+      reader_model: result.reader.model, last_good_read: result.reader.lastGood,
+      ...(result.reader.triedStepDown || result.reader.model !== source.reader_model ? { reader_model_checked_at: new Date().toISOString() } : {}),
+    } : {}),
     updated_at: new Date().toISOString(),
   }).eq('id', source.id);
-  return { sourceId: source.id, name: source.name, kind: reader.kind, found: result.events.length - excluded, excluded, method: result.method, error: result.error ?? storeError };
+  return { sourceId: source.id, name: source.name, kind: reader.kind, found: result.events.length - excluded, excluded, method: result.method, error: result.error ?? storeError, ...(result.reader ? { reader: { model: result.reader.model, climbed: result.reader.climbed, flagged: result.reader.flagged, failed: result.reader.failed } } : {}) };
 }
 
 /** The value that turns up most often (first wins a tie), or null. */
@@ -761,7 +773,8 @@ Deno.serve(async (req) => {
       const { data: ev } = await supabase.from('events').select('topic_id').eq('id', body.eventId).maybeSingle();
       if (!ev) return json({ error: 'Not found' }, 404);
       if (!isSystem && !(await userOwnsTopic(supabase, user!.id, ev.topic_id))) return json({ error: 'Not your feed' }, 403);
-      const result = await generateEventCopy(supabase, { eventId: body.eventId, dryRun: body.dryRun, force: body.force, postDate: body.postDate });
+      // `ladder` is a test-only override for previews run by the system; an owner's call always uses the job's ladder
+      const result = await generateEventCopy(supabase, { eventId: body.eventId, dryRun: body.dryRun, force: body.force, postDate: body.postDate, ...(isSystem && body.dryRun && body.ladder ? { ladder: body.ladder } : {}) });
       // Out of credits is an expected outcome (approval writes run in the background), not a failure
       return json(result, result.error && result.error !== 'Not enough credits' ? 400 : 200);
     }
@@ -882,6 +895,13 @@ Deno.serve(async (req) => {
       if (!isSystem) return json({ error: 'Unauthorized' }, 401);
       if (source.method !== 'text') return json({ success: true, skipped: true, reason: 'not text-read' });
       return json({ success: true, ...(await pickReader(supabase, source)) });
+    }
+
+    // Read-only test (system only): the ladder's reading of this page beside the reference reader's; nothing saved
+    if (body.action === 'ladder_replay') {
+      if (!isSystem) return json({ error: 'Unauthorized' }, 401);
+      if (source.method !== 'text') return json({ success: true, skipped: true, reason: 'not text-read' });
+      return json({ success: true, name: source.name, started: source.reader_model ?? null, ...(await replayLadder(source.url, { model: source.reader_model ?? null, lastGood: source.last_good_read ?? null, sourceId: source.id, topicId: source.topic_id })) });
     }
 
     // Billing gate for automatic gathers: skip (never fail); shadow mode only logs.

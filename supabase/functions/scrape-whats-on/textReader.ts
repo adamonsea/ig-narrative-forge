@@ -1,6 +1,6 @@
 /**
  * The text reader: asks a model to list the events written on a page, word for word.
- * One entry point (`textCandidates`), no feed or page knowledge; read.ts checks every answer
+ * One entry point (`textCandidates`), no feed or page knowledge; models come from modelLadder.ts; read.ts checks every answer
  * against the page before anything is kept. A failure here is ours, never the site's.
  * astra is the reference reader; deepseek, luna, gemini and terra are cheaper and used only on
  * sources where they list the same events (readerChoice.ts). luna and terra are astra's smaller
@@ -11,17 +11,12 @@ import { createOpenAI } from 'npm:@ai-sdk/openai@4';
 import { streamText, Output } from 'npm:ai@7';
 import { llmFetch } from '../_shared/llm-router.ts';
 import { READER_FAILED, readerFaultMessage } from '../_shared/eventSourceFailures.ts';
-import { aiOutcome, recordAiCall } from '../_shared/aiSpend.ts';
+import { aiOutcome } from '../_shared/aiSpend.ts';
+import { MODELS, type CallUsage } from '../_shared/modelLadder.ts';
 import type { ReaderModel } from './readerChoice.ts';
 
 const AI_BASE_URL = 'https://ai.gateway.lovable.dev/v1';
-export const READER_MODEL_IDS: Record<ReaderModel, string> = {
-  astra: 'openai/gpt-6-astra',
-  luna: 'openai/gpt-6-luna',
-  terra: 'openai/gpt-6.1-terra',
-  gemini: 'google/gemini-3.8-flash',
-  deepseek: 'deepseek-v4-flash', // DeepSeek's own API, through the shared router
-};
+export const READER_MODEL_IDS = Object.fromEntries(Object.entries(MODELS).map(([k, m]) => [k, m.id])) as Record<ReaderModel, string>;
 /** Characters of page text sent to the reader at most. */
 export const READER_MAX_CHARS = 24000;
 
@@ -86,12 +81,14 @@ export function faultDetail(e: unknown): { status: number | null; detail: string
 }
 
 type Listed = unknown[] | { fault: string };
+/** One reading and what the call cost; the caller records it (with its check result when on the ladder). */
+export interface Reading { listed: Listed; usage: CallUsage }
 
 /** DeepSeek through the shared router (which records the call), thinking off, answering as a JSON object. */
-async function viaDeepseek(prompt: string, meta: ReadMeta): Promise<Listed> {
-  const failed = (status: number | null, detail: string) => {
+async function viaDeepseek(prompt: string, meta: ReadMeta): Promise<Reading> {
+  const failed = (status: number | null, detail: string): Reading => {
     console.warn(`Text reader (deepseek) failed: status=${status ?? 'none'} ${detail}`);
-    return { fault: readerFaultMessage(status, detail) };
+    return { listed: { fault: readerFaultMessage(status, detail) }, usage: { outcome: aiOutcome(status ?? 0, detail) } };
   };
   try {
     const resp = await llmFetch({
@@ -104,12 +101,13 @@ async function viaDeepseek(prompt: string, meta: ReadMeta): Promise<Listed> {
         thinking: { type: 'disabled' },
         messages: [{ role: 'system', content: CHEAPER_INSTRUCTIONS + JSON_SHAPE }, { role: 'user', content: prompt }],
       },
-    }, { context: 'events_reading', deepseekOnly: true, sourceId: meta.sourceId, topicId: meta.topicId });
+    }, { context: 'events_reading', deepseekOnly: true, noRecord: true, sourceId: meta.sourceId, topicId: meta.topicId });
     if (!resp.ok) return failed(resp.status, (await resp.text().catch(() => '')).slice(0, 400));
     const data = await resp.json();
     const raw = String(data?.choices?.[0]?.message?.content ?? '').replace(/^```(?:json)?\s*|\s*```$/g, '');
     const parsed = CandidateSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data.events.slice(0, 60) : failed(null, `unexpected answer shape: ${parsed.error.message.slice(0, 200)}`);
+    if (!parsed.success) return failed(null, `unexpected answer shape: ${parsed.error.message.slice(0, 200)}`);
+    return { listed: parsed.data.events.slice(0, 60), usage: { outcome: 'ok', inputTokens: data?.usage?.prompt_tokens ?? null, outputTokens: data?.usage?.completion_tokens ?? null } };
   } catch (e) {
     const d = faultDetail(e);
     return failed(d.status, d.detail || String(e).slice(0, 200));
@@ -117,20 +115,19 @@ async function viaDeepseek(prompt: string, meta: ReadMeta): Promise<Listed> {
 }
 
 /** A gateway model with a fixed answer shape. */
-async function viaGateway(model: Exclude<ReaderModel, 'deepseek'>, prompt: string, meta: ReadMeta): Promise<Listed> {
-  const id = READER_MODEL_IDS[model];
-  const openai = model !== 'gemini'; // astra and its smaller relatives: same surface, instructions and settings
+async function viaGateway(model: Exclude<ReaderModel, 'deepseek'>, prompt: string): Promise<Reading> {
+  const id = MODELS[model].id;
+  const openai = MODELS[model].family === 'openai'; // astra and its smaller relatives: same surface, instructions and settings
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   if (!apiKey) {
     console.warn('Text reader skipped: LOVABLE_API_KEY not configured');
-    return { fault: READER_FAILED };
+    return { listed: { fault: READER_FAILED }, usage: { outcome: 'failed' } };
   }
   let streamError: unknown = null;
-  const failed = (e: unknown) => {
+  const failed = (e: unknown): Reading => {
     const { status, detail } = faultDetail(e);
     console.warn(`Text reader (${model}) failed: status=${status ?? 'none'} ${detail}`);
-    void recordAiCall({ job: 'events_reading', provider: 'gateway', model: id, outcome: aiOutcome(status ?? 0, detail), ...meta });
-    return { fault: readerFaultMessage(status, detail) };
+    return { listed: { fault: readerFaultMessage(status, detail) }, usage: { outcome: aiOutcome(status ?? 0, detail) } };
   };
   try {
     const provider = createOpenAI({
@@ -154,15 +151,14 @@ async function viaGateway(model: Exclude<ReaderModel, 'deepseek'>, prompt: strin
     const output = await result.output;
     if (!output?.events) return failed(streamError ?? 'no output');
     const usage = await Promise.resolve(result.usage).catch(() => null);
-    await recordAiCall({ job: 'events_reading', provider: 'gateway', model: id, outcome: 'ok', inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null, ...meta });
-    return output.events.slice(0, 60);
+    return { listed: output.events.slice(0, 60), usage: { outcome: 'ok', inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null } };
   } catch (e) {
     return failed(streamError ?? e);
   }
 }
 
 /** The page's events as the model lists them, or the reason our own reading step could not run. */
-export function textCandidates(pageText: string, url: string, model: ReaderModel = 'astra', meta: ReadMeta = {}): Promise<Listed> {
+export function textCandidates(pageText: string, url: string, model: ReaderModel = 'astra', meta: ReadMeta = {}): Promise<Reading> {
   const prompt = `URL: ${url}\n\nPAGE TEXT:\n${pageText.slice(0, READER_MAX_CHARS)}`;
-  return model === 'deepseek' ? viaDeepseek(prompt, meta) : viaGateway(model, prompt, meta);
+  return model === 'deepseek' ? viaDeepseek(prompt, meta) : viaGateway(model, prompt);
 }

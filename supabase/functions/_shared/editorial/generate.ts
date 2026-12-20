@@ -3,10 +3,14 @@
  * Code copies/converts every fact and assembles captions; the model only writes the synopsis
  * per language and suggests subtitle, festival, extra facts, genre, hashtags and ticket facts,
  * each checked against the source. Hand-edited fields are never touched.
+ * The model is picked by the model ladder (modelLadder.ts): cheapest first, one rung up while the
+ * description fails writerChecks.ts; the charge is one per event whatever rung writes it.
  * Charged 1 credit per event, once per source-facts fingerprint; billing-exempt owners are metered, never charged. dryRun: no writes, no charge.
  * Callers authorise first; `db` is a service-role client.
  */
-import { aiOutcome, recordAiCall } from '../aiSpend.ts';
+import { aiOutcome } from '../aiSpend.ts';
+import { LADDERS, LADDER_LIVE, LEARN, MODELS, ladderStats, recordLadderCall, runLadder, startRung, underSampleCap, type Attempt, type RungModel } from '../modelLadder.ts';
+import { writerCheckFailures, writerKinds, writerSampleDifferences } from './writerChecks.ts';
 import { meterUsage, logApiUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../allowance.ts';
 import { z } from 'npm:zod@3';
 import { createOpenAI } from 'npm:@ai-sdk/openai@4';
@@ -15,7 +19,6 @@ import { assembleCaption, captionFields, cleanHashtags, factsHash, ticketNote } 
 import { deriveFlags, factFlags, keepModelFlag, mapGenre, synopsisFlags, type FlagRule, type GenreRule } from './rules.ts';
 
 const AI_BASE_URL = 'https://ai.gateway.lovable.dev/v1';
-const AI_MODEL = 'openai/gpt-6-astra';
 export const EVENT_COPY_CREDITS = 1;
 
 // deno-lint-ignore no-explicit-any
@@ -44,7 +47,10 @@ function schema(languages: string[]) {
   });
 }
 
-async function suggest(e: Row, profile: Row, sourceText: string, postDate: string) {
+type Suggestion = z.infer<ReturnType<typeof schema>>;
+
+/** One description from one model. The caller (the ladder) records the call with its check result. */
+async function suggest(e: Row, profile: Row, sourceText: string, postDate: string, model: RungModel): Promise<Attempt<Suggestion>> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   if (!apiKey) throw new Error('AI not configured');
   const languages: string[] = profile.languages;
@@ -72,19 +78,18 @@ async function suggest(e: Row, profile: Row, sourceText: string, postDate: strin
   ].join('\n');
   const prompt = `POSTING DATE: ${postDate}\nEVENT DATE: ${e.end_date && e.end_date > e.start_date ? (e.run_start ?? e.start_date) : e.start_date}${e.end_date ? ` to ${e.end_date}` : ''}\nSOURCE:\n${sourceText}`;
   const result = streamText({
-    model: provider.responses(AI_MODEL), system, prompt,
+    model: provider.responses(MODELS[model].id), system, prompt,
     output: Output.object({ schema: schema(languages) }),
     providerOptions: { openai: { store: false, forceReasoning: true, reasoningEffort: 'low', reasoningSummary: 'auto', include: ['reasoning.encrypted_content'], strictJsonSchema: true } },
   });
   try {
     const output = await result.output;
     const usage = await Promise.resolve(result.usage).catch(() => null);
-    await recordAiCall({ job: 'event_writing', provider: 'gateway', model: AI_MODEL, outcome: 'ok', inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null, topicId: e.topic_id });
-    return output;
+    if (!output) return { ok: false, error: 'No AI output', usage: { outcome: 'failed' } };
+    return { ok: true, output: output as Suggestion, usage: { outcome: 'ok', inputTokens: usage?.inputTokens ?? null, outputTokens: usage?.outputTokens ?? null } };
   } catch (err) {
     const o = err as { statusCode?: number; status?: number; message?: string; cause?: { statusCode?: number } };
-    await recordAiCall({ job: 'event_writing', provider: 'gateway', model: AI_MODEL, outcome: aiOutcome(o?.statusCode ?? o?.status ?? o?.cause?.statusCode ?? 0, String(o?.message ?? err)), topicId: e.topic_id });
-    throw err;
+    return { ok: false, error: String(o?.message ?? err).slice(0, 200), usage: { outcome: aiOutcome(o?.statusCode ?? o?.status ?? o?.cause?.statusCode ?? 0, String(o?.message ?? err)) } };
   }
 }
 
@@ -104,9 +109,11 @@ export interface EventCopyResult {
   age_limit?: string | null;
   extra_facts?: string | null;
   review_flags?: string[];
+  /** Which model wrote it, and the rungs tried on the way. */
+  writer?: { model: string; tried: string[]; failed: string[]; kinds: string[] };
 }
 
-export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?: boolean; force?: boolean; postDate?: string }): Promise<EventCopyResult> {
+export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?: boolean; force?: boolean; postDate?: string; /** test only: a ladder to use instead of the job's */ ladder?: readonly RungModel[] }): Promise<EventCopyResult> {
   const { eventId: event_id, dryRun = false, force = false } = opts;
   const postDate = opts.postDate ?? lisbonDate();
   const { data: e } = await db.from('events').select('*').eq('id', event_id).maybeSingle();
@@ -152,8 +159,25 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
     }
   }
   try {
-  const ai = await suggest(e, profile, sourceText, postDate);
-  if (!ai) throw new Error('No AI output');
+  // The model ladder: cheapest writer first, one rung up while the description fails a check.
+  const ladder: readonly RungModel[] = opts.ladder?.length ? opts.ladder : LADDER_LIVE.event_writing ? LADDERS.event_writing : LADDERS.event_writing.slice(-1);
+  const kinds = writerKinds(e, languages, sourceText);
+  let start = opts.ladder?.length ? 0 : startRung(ladder, kinds, await ladderStats('event_writing'));
+  // A few items try one rung below their learned start, so a kind can come back down
+  if (start > 0 && Math.random() < LEARN.stepDownChance) start--;
+  const edited = new Set<string>([...languages.filter((l) => copy.get(`synopsis|${l}`)?.edited_at), ...(copy.get('subtitle|')?.edited_at ? ['subtitle'] : [])]);
+  const eventDate: string = e.start_date;
+  const written = await runLadder<Suggestion>({
+    job: 'event_writing', ladder, start, kinds, itemRef: event_id,
+    attempt: (model) => suggest(e, profile, sourceText, postDate, model),
+    check: (out) => writerCheckFailures(out as never, { event: e, languages, sourceText, eventDate, endDate: e.end_date, postDate, edited }),
+    record: (r) => recordLadderCall(r, { topicId: e.topic_id }),
+    ...(dryRun || opts.ladder?.length ? {} : { sample: { should: () => underSampleCap('event_writing'), differences: (a: Suggestion, t: Suggestion) => writerSampleDifferences(a as never, t as never) } }),
+  });
+  if (!written.output) throw new Error(written.error ?? 'No AI output');
+  const ai = written.output;
+  const writer = { model: written.model!, tried: written.steps.map((st) => st.model), failed: written.failed, kinds };
+  if (written.rung !== start || written.flagged) console.log(`event copy ${event_id}: started on ${ladder[start]}, kept ${written.model}${written.failed.length ? ` with flags (${written.failed.join('; ')})` : ''}`);
 
   const flags: string[] = [];
   const keep = <T>(field: string, mine: T, theirs: T): T => (locked.has(field) ? mine : theirs);
@@ -200,7 +224,7 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
     const prev = caps.get(platform);
     captions[platform] = prev?.edited_at ? prev.text : assembleCaption(tpl, fields);
   }
-  const out: EventCopyResult = { event_id, title: e.title, captions, synopsis, subtitle, festival, genre, flags: evFlags, event_hashtags: tags, ticket_note, age_limit, extra_facts, review_flags };
+  const out: EventCopyResult = { event_id, title: e.title, captions, synopsis, subtitle, festival, genre, flags: evFlags, event_hashtags: tags, ticket_note, age_limit, extra_facts, review_flags, writer };
   if (dryRun) return out;
 
     const now = new Date().toISOString();

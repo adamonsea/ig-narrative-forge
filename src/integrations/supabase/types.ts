@@ -467,18 +467,25 @@ export type Database = {
       }
       api_usage: {
         Row: {
+          check_result: string | null
           cost_usd: number | null
           created_at: string | null
           credits: number | null
+          escalated: boolean | null
+          failed_checks: string[] | null
           fallback_reason: string | null
           id: string
           input_tokens: number | null
+          item_ref: string | null
           job_run_id: string | null
+          kinds: string[] | null
+          ladder_run: string | null
           model: string | null
           operation: string
           outcome: string | null
           output_tokens: number | null
           region: string | null
+          rung: number | null
           service_name: string
           source_id: string | null
           tokens_used: number | null
@@ -487,18 +494,25 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          check_result?: string | null
           cost_usd?: number | null
           created_at?: string | null
           credits?: number | null
+          escalated?: boolean | null
+          failed_checks?: string[] | null
           fallback_reason?: string | null
           id?: string
           input_tokens?: number | null
+          item_ref?: string | null
           job_run_id?: string | null
+          kinds?: string[] | null
+          ladder_run?: string | null
           model?: string | null
           operation: string
           outcome?: string | null
           output_tokens?: number | null
           region?: string | null
+          rung?: number | null
           service_name: string
           source_id?: string | null
           tokens_used?: number | null
@@ -506,18 +520,25 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          check_result?: string | null
           cost_usd?: number | null
           created_at?: string | null
           credits?: number | null
+          escalated?: boolean | null
+          failed_checks?: string[] | null
           fallback_reason?: string | null
           id?: string
           input_tokens?: number | null
+          item_ref?: string | null
           job_run_id?: string | null
+          kinds?: string[] | null
+          ladder_run?: string | null
           model?: string | null
           operation?: string
           outcome?: string | null
           output_tokens?: number | null
           region?: string | null
+          rung?: number | null
           service_name?: string
           source_id?: string | null
           tokens_used?: number | null
@@ -1959,6 +1980,7 @@ export type Database = {
           last_checked_at: string | null
           last_error: string | null
           last_event_count: number | null
+          last_good_read: Json | null
           method: string | null
           name: string
           next_check_after: string | null
@@ -1983,6 +2005,7 @@ export type Database = {
           last_checked_at?: string | null
           last_error?: string | null
           last_event_count?: number | null
+          last_good_read?: Json | null
           method?: string | null
           name: string
           next_check_after?: string | null
@@ -2006,6 +2029,7 @@ export type Database = {
           last_checked_at?: string | null
           last_error?: string | null
           last_event_count?: number | null
+          last_good_read?: Json | null
           method?: string | null
           name?: string
           next_check_after?: string | null
@@ -8300,6 +8324,43 @@ export type Database = {
           day: string
           job: string
           reason: string
+        }[]
+      }
+      ai_ladder_daily: {
+        Args: { p_days?: number }
+        Returns: {
+          calls: number
+          credits: number
+          day: string
+          errors: number
+          failed: number
+          flagged: number
+          job: string
+          mismatches: number
+          model: string
+          passed: number
+          rung: number
+          samples: number
+        }[]
+      }
+      ai_ladder_items_daily: {
+        Args: { p_days?: number }
+        Returns: {
+          climbed: number
+          day: string
+          flagged: number
+          items: number
+          job: string
+        }[]
+      }
+      ai_ladder_samples_week: { Args: { p_job: string }; Returns: number }
+      ai_ladder_stats: {
+        Args: { p_days?: number; p_job: string }
+        Returns: {
+          failed: number
+          kind: string
+          model: string
+          passed: number
         }[]
       }
       ai_spend_daily: {

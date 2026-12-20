@@ -77,6 +77,8 @@ export interface AiCall {
   sourceId?: string | null;
   /** Set on the gateway call that ran because DeepSeek did not answer. */
   fallbackReason?: FallbackReason | null;
+  /** Set when the call was one rung of a model ladder (modelLadder.ts). */
+  ladder?: { run: string; rung: number; result: string; failed: string[]; kinds: string[]; itemRef: string | null; escalated: boolean } | null;
 }
 
 export async function recordAiCall(call: AiCall): Promise<void> {
@@ -95,6 +97,10 @@ export async function recordAiCall(call: AiCall): Promise<void> {
         input_tokens: call.inputTokens ?? null, output_tokens: call.outputTokens ?? null,
         tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: 0, credits,
         topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null, source_id: call.sourceId ?? null,
+        ...(call.ladder ? {
+          ladder_run: call.ladder.run || null, rung: call.ladder.rung, check_result: call.ladder.result, failed_checks: call.ladder.failed.slice(0, 12).map((f) => f.slice(0, 80)),
+          kinds: call.ladder.kinds, item_ref: call.ladder.itemRef, escalated: call.ladder.escalated,
+        } : {}),
       }),
       signal: AbortSignal.timeout(3000),
     }).then((r) => r.body?.cancel());
@@ -213,4 +219,38 @@ export function spendBreakdown(rows: SpendRow[], day: string): { job: string; mo
     out.set(k, cur);
   }
   return [...out.values()].sort((a, b) => b.credits - a.credits || b.usd - a.usd || b.calls - a.calls);
+}
+
+// ---------- model ladder (pure) ----------
+
+/** One row of ai_ladder_items_daily: a London day and a job. */
+export interface LadderItemsRow { day: string; job: string; items: number; climbed: number; flagged: number }
+/** One row of ai_ladder_daily. */
+export interface LadderRungRow { day: string; job: string; rung: number; model: string; calls: number; credits: number; passed: number; failed: number; flagged: number; errors: number; samples: number; mismatches: number }
+
+/**
+ * A job whose share of items climbing the ladder is well above its 7-day average, or whose share
+ * accepted with a flag at the top rung has doubled. `rules` = ESCALATION_ALERT in modelLadder.ts.
+ */
+export function ladderAlerts(rows: LadderItemsRow[], day: string, rules = { ratio: 1.5, minItems: 10, flaggedRatio: 2 }): SpendAlert[] {
+  const alerts: SpendAlert[] = [];
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  for (const job of [...new Set(rows.map((r) => r.job))]) {
+    const mine = rows.filter((r) => r.job === job);
+    const today = mine.find((r) => r.day === day);
+    const prior = mine.filter((r) => r.day < day).sort((a, b) => a.day.localeCompare(b.day)).slice(-7);
+    const before = prior.reduce((a, r) => ({ items: a.items + r.items, climbed: a.climbed + r.climbed, flagged: a.flagged + r.flagged }), { items: 0, climbed: 0, flagged: 0 });
+    if (!today || today.items < rules.minItems || prior.length < SPIKE_MIN_DAYS || before.items < rules.minItems) continue;
+    const rate = today.climbed / today.items;
+    const avg = before.climbed / before.items;
+    if (rate > 0 && rate >= avg * rules.ratio && today.climbed - avg * today.items >= 2) {
+      alerts.push({ key: `ladder:${jobName(job)}`, title: `${jobName(job)}: more items needed a dearer model`, detail: `${pct(rate)} of ${today.items} items climbed on ${day}, against a ${prior.length}-day average of ${pct(avg)}.` });
+    }
+    const flagRate = today.flagged / today.items;
+    const flagAvg = before.flagged / before.items;
+    if (today.flagged >= 3 && flagRate >= flagAvg * rules.flaggedRatio) {
+      alerts.push({ key: `ladder-flagged:${jobName(job)}`, title: `${jobName(job)}: more items failed checks on every model`, detail: `${today.flagged} of ${today.items} items were accepted with a flag on ${day} (${pct(flagRate)}), against a ${prior.length}-day average of ${pct(flagAvg)}.` });
+    }
+  }
+  return alerts;
 }

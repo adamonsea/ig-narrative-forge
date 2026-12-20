@@ -37,6 +37,6 @@ export const whatsOnPageReader: EventReader = {
       source_subtitle: e.alt_title ?? null,
       legacy_url: e.alt_url ?? null,
     })));
-    return { events, method: r.method, name: r.name, error: r.error ?? null, ...(r.partial ? { partial: true } : {}), ...(r.unchanged ? { unchanged: true } : {}), fingerprint: r.fingerprint ?? null };
+    return { events, method: r.method, name: r.name, error: r.error ?? null, ...(r.partial ? { partial: true } : {}), ...(r.unchanged ? { unchanged: true } : {}), fingerprint: r.fingerprint ?? null, ...(r.reader ? { reader: r.reader } : {}) };
   },
 };

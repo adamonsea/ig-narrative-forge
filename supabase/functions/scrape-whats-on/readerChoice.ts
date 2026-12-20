@@ -4,12 +4,15 @@
  * dates, times and venues, on two readings running. Tried cheapest first; no match → astra.
  */
 import { normaliseForMatch } from './extract.ts';
+import { LADDERS, type RungModel } from '../_shared/modelLadder.ts';
 
-export type ReaderModel = 'astra' | 'deepseek' | 'luna' | 'gemini' | 'terra';
-export const DEFAULT_READER: ReaderModel = 'astra';
+export type ReaderModel = RungModel;
+/** The reading ladder, cheapest first (modelLadder.ts); its last rung is the reference reader. */
+const READING: readonly ReaderModel[] = LADDERS.events_reading;
+export const DEFAULT_READER: ReaderModel = READING[READING.length - 1]!;
 /** Cheapest first. */
-export const CHEAPER_READERS: ReaderModel[] = ['deepseek', 'luna', 'gemini', 'terra'];
-export const isReaderModel = (m: unknown): m is ReaderModel => m === DEFAULT_READER || CHEAPER_READERS.includes(m as ReaderModel);
+export const CHEAPER_READERS: ReaderModel[] = READING.slice(0, -1);
+export const isReaderModel = (m: unknown): m is ReaderModel => READING.includes(m as ReaderModel);
 /** A cheaper reader must list the same events this many times running before it is trusted with a source. */
 export const MATCHING_RUNS = 2;
 

@@ -295,3 +295,9 @@ Parked: audio briefings (already parked).
 - [ ] Signed-in live generation/writing/publishing/Live now/Sources and actual scheduled reset/newsletter delivery await an available owner session or observed legitimate run; no test accounts, emails or production resets created.
 - Scene tap circles misaligned after mobile zoom (Editor, Publish): fixed; estimate <1 credit, actual: see meter.
 - [x] Duplicate events (14 Dec): one card, every source credited; near matches checked on the Desk.
+
+## Model ladder for AI jobs (20 Dec)
+- Estimate 14–20 credits build, 13–15 replay; actual: see meter. Approved plan: .lovable/plan/one-shared-model-ladder-for-ai-jobs-2026-12-20.md.
+- [x] Shared ladder, writer and reader checks, kinds, cost-aware learning rule, capped check reads, per-rung records, daily view and two alert rules. Rule tests pass; deployed with both ladders switched off (`LADDER_LIVE`).
+- [x] Replay: writer 18 events twice (2 flagged vs Astra's 5; optional extras differ on 9 of 36 vs Astra's own 2 of 18); reader 29 pages (26 match Astra, 3 differ by one event on the reader they already use).
+- [ ] Switching either ladder on waits on Adam: the replay did not meet "identical" in full, so nothing switched.
