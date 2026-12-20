@@ -77,11 +77,56 @@ export function matchPlaceName(text: string, names: string[]): string | null {
 }
 
 
+/** The place-finding instructions, shared by the single and the combined prep call. */
+function locationInstruction(landmarksList: string, regionContext: string): string {
+  return `Identify any SPECIFIC LOCATION, BUILDING, or LANDMARK mentioned in this story.
+
+KNOWN LOCAL LANDMARKS (use exact name if matched; any text after an em dash is the verified description of how it actually looks):
+- ${landmarksList}
+
+REGION: ${regionContext}
+
+INSTRUCTIONS:
+1. Look for named buildings, venues, parks, streets, or landmarks
+2. If a known landmark is mentioned, use its EXACT name from the list
+3. If that landmark has a verified description above, use THAT description verbatim — do not invent or substitute features
+4. Otherwise include architectural style/era (e.g., "Victorian pavilion", "Art Deco theatre", "modernist gallery") and distinctive visual features from public knowledge
+
+RETURN FORMAT (single line):
+"[Exact Name] ([architectural style], [distinctive visual features])"
+
+EXAMPLES:
+- "Town art gallery (modernist white building with angular facade and floor-to-ceiling windows)"
+- "Seafront theatre (Art Deco theatre with curved entrance canopy and distinctive signage)"
+- "Chalk cliffs (dramatic white chalk cliffs overlooking the sea)"
+- "Victorian pier (pleasure pier with ornate ironwork and domed pavilions)"
+
+If NO specific location, building, or landmark is mentioned, return exactly: null
+
+`;
+}
+
+/** Author-supplied description wins over anything the model invented (whole words, longest name first). */
+function finishLocation(result: string, descriptions: Record<string, string>): string {
+  const describedNames = Object.keys(descriptions).filter((name) => name && descriptions[name]);
+  const bestName = matchPlaceName(result, describedNames);
+  if (bestName) {
+    const authored = `${bestName} (${String(descriptions[bestName]).slice(0, 400)})`;
+    console.log('Using author-supplied landmark description:', authored);
+    return authored;
+  }
+  console.log('Extracted location details:', result);
+  return result;
+}
+
 /**
  * Extracts specific location/landmark details from story content
  * Cross-references against known topic landmarks for accurate naming
  * Returns: "Landmark Name (architectural description)" or null
  */
+/** Receives the token usage of each prep call, so the caller can record its cost. */
+export type PrepMeter = (usage: { prompt_tokens?: number; completion_tokens?: number } | null | undefined) => void;
+
 export async function extractLocationDetails(
   slides: SlideContent[],
   openaiKey: string,
@@ -90,7 +135,8 @@ export async function extractLocationDetails(
   // Author-supplied "what it looks like" text, keyed by landmark name.
   // When the story matches one of these, the owner's words replace the
   // model's guesswork about the architecture.
-  landmarkDescriptions?: Record<string, string> | null
+  landmarkDescriptions?: Record<string, string> | null,
+  meter?: PrepMeter
 ): Promise<string | null> {
   if (!openaiKey || slides.length === 0) {
     return null;
@@ -122,31 +168,7 @@ export async function extractLocationDetails(
         reasoning_effort: 'none',
         messages: [{
           role: 'user',
-          content: `Identify any SPECIFIC LOCATION, BUILDING, or LANDMARK mentioned in this story.
-
-KNOWN LOCAL LANDMARKS (use exact name if matched; any text after an em dash is the verified description of how it actually looks):
-- ${landmarksList}
-
-REGION: ${regionContext}
-
-INSTRUCTIONS:
-1. Look for named buildings, venues, parks, streets, or landmarks
-2. If a known landmark is mentioned, use its EXACT name from the list
-3. If that landmark has a verified description above, use THAT description verbatim — do not invent or substitute features
-4. Otherwise include architectural style/era (e.g., "Victorian pavilion", "Art Deco theatre", "modernist gallery") and distinctive visual features from public knowledge
-
-RETURN FORMAT (single line):
-"[Exact Name] ([architectural style], [distinctive visual features])"
-
-EXAMPLES:
-- "Town art gallery (modernist white building with angular facade and floor-to-ceiling windows)"
-- "Seafront theatre (Art Deco theatre with curved entrance canopy and distinctive signage)"
-- "Chalk cliffs (dramatic white chalk cliffs overlooking the sea)"
-- "Victorian pier (pleasure pier with ornate ironwork and domed pavilions)"
-
-If NO specific location, building, or landmark is mentioned, return exactly: null
-
-Story text:
+          content: `${locationInstruction(landmarksList, regionContext)}Story text:
 ${storyText.slice(0, 2000)}`
         }],
         max_completion_tokens: 100,
@@ -160,6 +182,7 @@ ${storyText.slice(0, 2000)}`
     }
 
     const data = await response.json();
+    meter?.(data?.usage);
     const result = data.choices?.[0]?.message?.content?.trim();
     
     // Handle null or empty responses
@@ -168,23 +191,7 @@ ${storyText.slice(0, 2000)}`
       return null;
     }
     
-    // Author-supplied description wins over anything the model invented.
-    // Match on whole words and prefer the most specific (longest) name so a
-    // short entry like "prom" can't hijack "prominent" or "promenade".
-    const describedNames = Object.keys(descriptions).filter(
-      (name) => name && descriptions[name]
-    );
-    const bestName = matchPlaceName(result, describedNames);
-    if (bestName) {
-      const name = bestName;
-      const text = descriptions[name];
-      const authored = `${name} (${String(text).slice(0, 400)})`;
-      console.log('Using author-supplied landmark description:', authored);
-      return authored;
-    }
-
-    console.log('Extracted location details:', result);
-    return result;
+    return finishLocation(result, descriptions);
   } catch (error) {
     console.warn('Error extracting location:', error);
     return null;
@@ -196,7 +203,8 @@ ${storyText.slice(0, 2000)}`
  */
 export async function analyzeStoryTone(
   slides: SlideContent[],
-  openaiKey: string
+  openaiKey: string,
+  meter?: PrepMeter
 ): Promise<string> {
   if (!openaiKey || slides.length === 0) {
     return 'balanced and informative';
@@ -228,6 +236,7 @@ export async function analyzeStoryTone(
     }
 
     const data = await response.json();
+    meter?.(data?.usage);
     return data.choices?.[0]?.message?.content?.trim() || 'balanced and informative';
   } catch (error) {
     console.warn('Error analyzing tone:', error);
@@ -245,7 +254,8 @@ export async function extractSubjectMatter(
   openaiKey: string,
   storyTitle?: string,
   locationContext?: string | null,
-  direction?: string
+  direction?: string,
+  meter?: PrepMeter
 ): Promise<string> {
   if (!openaiKey || slides.length === 0) {
     return 'local news scene';
@@ -305,6 +315,7 @@ ${storyText.slice(0, 2000)}`
     }
 
     const data = await response.json();
+    meter?.(data?.usage);
     return data.choices?.[0]?.message?.content?.trim() || 'local news scene';
   } catch (error) {
     console.warn('Error extracting subject:', error);
@@ -745,7 +756,8 @@ CRITICAL: Must look like it was captured by a master photojournalist seeking the
 export async function generateSatiricalGag(
   slides: SlideContent[],
   openaiKey: string,
-  storyTitle?: string
+  storyTitle?: string,
+  meter?: PrepMeter
 ): Promise<string | null> {
   if (!openaiKey || slides.length === 0) return null;
 
@@ -807,6 +819,7 @@ ${storyText.slice(0, 3500)}`
       return null;
     }
     const data = await response.json();
+    meter?.(data?.usage);
     const raw = data.choices?.[0]?.message?.content?.trim();
     if (!raw || !raw.includes('SCENE:')) {
       console.warn('Satirical gag declined/empty:', {

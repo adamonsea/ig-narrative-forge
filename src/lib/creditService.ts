@@ -36,8 +36,7 @@ export class CreditService {
 
   static async generateStoryIllustration(
     storyId: string, 
-    model?: string | undefined,
-    styleOverride?: string | undefined
+    model?: string | undefined
   ): Promise<{
     success: boolean;
     illustration_url?: string | undefined;
@@ -54,8 +53,7 @@ export class CreditService {
       const { data, error } = await supabase.functions.invoke('story-illustrator', {
         body: { 
           storyId,
-          model: model || 'gpt-image-2-medium',
-          ...(styleOverride ? { styleOverride } : {}),
+          model: model || 'gpt-image-2-low',
         }
       });
 

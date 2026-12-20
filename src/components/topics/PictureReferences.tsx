@@ -6,9 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { CheckCircle2, ChevronDown, MapPin, Image as ImageIcon, Sparkles, X } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { InfoHint } from "@/components/ui/editorial";
-import { ILLUSTRATION_STYLES, ILLUSTRATION_STYLE_LABELS, type IllustrationStyle } from "@/lib/constants/illustrationStyles";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -49,8 +47,6 @@ interface PictureReferencesProps {
   descriptions: Record<string, string>;
   photos: Record<string, LandmarkPhoto[]>;
   setupState: Record<string, PlaceSetupState>;
-  illustrationStyle?: IllustrationStyle | undefined;
-  onIllustrationStyleChange?: (style: IllustrationStyle) => void;
   onChange: (patch: PictureReferencesPatch) => void;
 }
 
@@ -64,8 +60,6 @@ export function PictureReferences({
   descriptions,
   photos,
   setupState,
-  illustrationStyle,
-  onIllustrationStyleChange,
   onChange,
 }: PictureReferencesProps) {
   const { toast } = useToast();
@@ -426,40 +420,6 @@ export function PictureReferences({
 
   return (
     <div className="divide-y divide-border border-y border-border">
-      {onIllustrationStyleChange && (
-        <SettingRow label="Illustration style" hint="How drawn story covers look.">
-          <Select
-            value={illustrationStyle || ILLUSTRATION_STYLES.EDITORIAL_ILLUSTRATIVE}
-            onValueChange={(v) => onIllustrationStyleChange(v as IllustrationStyle)}
-          >
-            <SelectTrigger id="visual-style" aria-label="Illustration style" className="h-11 w-56 text-base"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ILLUSTRATION_STYLES.EDITORIAL_ILLUSTRATIVE}>
-                {ILLUSTRATION_STYLE_LABELS[ILLUSTRATION_STYLES.EDITORIAL_ILLUSTRATIVE]}
-              </SelectItem>
-              <SelectItem value={ILLUSTRATION_STYLES.EDITORIAL_PHOTOGRAPHIC}>
-                {ILLUSTRATION_STYLE_LABELS[ILLUSTRATION_STYLES.EDITORIAL_PHOTOGRAPHIC]}
-              </SelectItem>
-              <SelectItem value={ILLUSTRATION_STYLES.CARTOON}>
-                {ILLUSTRATION_STYLE_LABELS[ILLUSTRATION_STYLES.CARTOON]}
-              </SelectItem>
-              <SelectItem value={ILLUSTRATION_STYLES.BW_EDITORIAL_PHOTO}>
-                {ILLUSTRATION_STYLE_LABELS[ILLUSTRATION_STYLES.BW_EDITORIAL_PHOTO]}
-              </SelectItem>
-              <SelectItem value={ILLUSTRATION_STYLES.ANIME}>
-                {ILLUSTRATION_STYLE_LABELS[ILLUSTRATION_STYLES.ANIME]}
-              </SelectItem>
-              <SelectItem value={ILLUSTRATION_STYLES.SATIRICAL}>
-                {ILLUSTRATION_STYLE_LABELS[ILLUSTRATION_STYLES.SATIRICAL]}
-              </SelectItem>
-              <SelectItem value={ILLUSTRATION_STYLES.ILLUSTRATED_ICON}>
-                {ILLUSTRATION_STYLE_LABELS[ILLUSTRATION_STYLES.ILLUSTRATED_ICON]}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </SettingRow>
-      )}
-
       <SettingRow id="place-pictures" label="Place pictures" hint={landmarks.length > 0 ? `${readyCount} of ${landmarks.length} ready. Reference photos help pictures show the real buildings.` : "Places your feed writes about, so pictures show the real buildings."} stack>
       <div className="space-y-4">
       {pending.length > 0 && (

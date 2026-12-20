@@ -36,7 +36,7 @@ export function CreditScaleTable() {
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-xs text-white/45">Based on a standard illustration on every story. Extra credits from £{OWNER_PACK_FROM.price.GBP / 100} for {OWNER_PACK_FROM.credits}, and they never expire.</p>
+      <p className="mt-4 text-xs text-white/45">Based on a standard illustration with reference pictures on every story. Extra credits from £{OWNER_PACK_FROM.price.GBP / 100} for {OWNER_PACK_FROM.credits}, and they never expire.</p>
 
       <button
         type="button"

@@ -7,6 +7,8 @@
 // Only newer models (GPT Image 2 and later) receive references; GPT Image 1.5
 // keeps its plain generation path unchanged.
 
+import { sizedReferenceUrl } from './styleCard.ts';
+
 export const HOUSE_STYLE_REFERENCE_URLS: string[] = [
   'https://fpoywkjgdapgjtdeooak.supabase.co/storage/v1/object/public/visuals/story-4ba87434-8e79-44d2-a4fc-d680e9929705-1789491592454.webp',
   'https://fpoywkjgdapgjtdeooak.supabase.co/storage/v1/object/public/visuals/story-badac434-60df-4867-bbf7-d8f7aca94053-1789491725513.webp',
@@ -34,11 +36,15 @@ export interface StyleReferenceBlob {
  */
 export async function loadStyleReferences(
   urls: string[] = HOUSE_STYLE_REFERENCE_URLS,
+  /** Send a smaller copy this wide (our own storage only); the full picture is used if that fails. */
+  width?: number,
 ): Promise<StyleReferenceBlob[]> {
   const refs: StyleReferenceBlob[] = [];
   for (const url of urls) {
     try {
-      const res = await fetch(url);
+      const sized = width ? sizedReferenceUrl(url, width) : url;
+      let res = await fetch(sized);
+      if (!res.ok && sized !== url) { await res.body?.cancel(); res = await fetch(url); }
       if (!res.ok) throw new Error(`${res.status}`);
       const buf = new Uint8Array(await res.arrayBuffer());
       const type = res.headers.get('content-type') || 'image/png';

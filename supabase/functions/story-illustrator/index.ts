@@ -3,12 +3,16 @@ import { userOwnsTopic } from '../_shared/auth.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 import { topicOwner, isBillingEnforced, meterUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts'
-const AUTO_PICTURE_CREDITS = 1
 /** gpt-image-2 per-1M-token rates (text in $5, image in $8, image out $30). */
 function imageTokenCostUsd(textIn: number, imageIn: number, out: number) {
   return (textIn * 5 + imageIn * 8 + out * 30) / 1_000_000
 }
 import { handleGroupArt } from './groupArt.ts'
+import { handleStyleReferenceUpload } from './styleReference.ts'
+import { pictureCredits, tierForModel, prepCostUsd, PREP_MODEL, REFERENCE_WIDTH } from '../_shared/rateCard.ts'
+import { styleCardFor, cardReferenceUrls, cardPromptLines, cleanCard } from '../_shared/styleCard.ts'
+import { recordAiCall } from '../_shared/aiSpend.ts'
+import type { PrepMeter } from '../_shared/prompt-helpers.ts'
 import { automaticPictureBlock } from '../_shared/illustration-gate.ts'
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -27,6 +31,8 @@ import { checkAnonymity } from '../_shared/anonymity-guard.ts'
 import {
   loadStyleReferences,
   loadReferenceImagesFromUrls,
+  HOUSE_STYLE_REFERENCE_URLS,
+  type StyleReferenceBlob,
   STYLE_REFERENCE_NOTE,
   SUBJECT_REFERENCE_NOTE,
 } from '../_shared/style-references.ts'
@@ -38,7 +44,8 @@ import {
 async function generateAnimationSuggestions(
   subjectMatter: string,
   storyTitle: string,
-  openaiKey: string
+  openaiKey: string,
+  meter?: PrepMeter
 ): Promise<string[]> {
   if (!openaiKey) {
     console.warn('No OpenAI API key - skipping animation suggestions');
@@ -80,6 +87,7 @@ Return ONLY a JSON array of 4 strings.`
     }
 
     const data = await response.json();
+    meter?.(data?.usage);
     let content = data.choices?.[0]?.message?.content || '[]';
     
     // Strip markdown code fences if present (e.g., ```json\n...\n```)
@@ -112,8 +120,7 @@ const corsHeaders = {
 const VALID_ILLUSTRATION_STYLES = ['editorial_illustrative', 'editorial_photographic', 'cartoon', 'bw_editorial_photo', 'anime', 'illustrated_icon', 'satirical'] as const
 type IllustrationStyle = typeof VALID_ILLUSTRATION_STYLES[number]
 
-// Satirical = Sunburst medium ($0.041) + gag writer (~$0.005), x2 margin ≈ 4 credits
-const SATIRICAL_CREDITS = 4
+// Every picture price comes from the shared rate card (_shared/rateCard.ts).
 // Applies to every feed and every model: no franchise characters, mascots or logos.
 const TRADEMARK_RULE = 'Never depict trademarked, copyrighted or franchise characters, creatures, mascots, logos, brand marks or product packaging; use only original, generic shapes.'
 
@@ -125,10 +132,11 @@ function isValidIllustrationStyle(value: unknown): value is IllustrationStyle {
 // Zod schema for request validation
 const requestSchema = z.object({
   storyId: z.string().uuid(),
-  model: z.string().max(100).optional().default('gpt-image-2-medium'),
+  model: z.string().max(100).optional().default('gpt-image-2-low'),
   isAutomated: z.boolean().optional().default(false), // Lifecycle tracking flag
   useBatch: z.boolean().optional().default(false), // Discounted overnight route (backlog only)
-  styleOverride: z.enum(VALID_ILLUSTRATION_STYLES).optional(), // Per-story style choice
+  // A style card being tried out in Settings: draws a preview from this story, never changes the story.
+  previewCard: z.unknown().optional(),
 });
 
 // Soft cap on how many times one story's image may be regenerated.
@@ -149,6 +157,9 @@ serve(async (req) => {
   let claimId: string | null = null
   let claimStoryId: string | null = null
   let keepClaim = false
+  let recordPrep: () => Promise<void> = async () => {}
+  let prepTopicId: string | null = null
+  let prepPayerId: string | null = null
   try {
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) {
@@ -162,6 +173,7 @@ serve(async (req) => {
     // Parse and validate request body
     const body = await req.json();
     if (['generate', 'upload', 'library', 'reuse'].includes(body?.groupArt)) return await handleGroupArt(req, body, corsHeaders);
+    if (body?.styleReference === 'upload' || body?.styleReference === 'stories') return await handleStyleReferenceUpload(req, body, corsHeaders);
     const validated = requestSchema.safeParse(body);
     
     if (!validated.success) {
@@ -175,8 +187,31 @@ serve(async (req) => {
       );
     }
 
-    const { storyId, isAutomated, useBatch, styleOverride } = validated.data;
+    const { storyId } = validated.data;
+    const previewCard = cleanCard(validated.data.previewCard);
+    const isPreview = previewCard !== null;
+    if (validated.data.previewCard != null && !isPreview) {
+      return new Response(JSON.stringify({ error: 'Invalid request parameters' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+    // A preview is always the owner's own act, drawn straight away.
+    const isAutomated = isPreview ? false : validated.data.isAutomated;
+    let useBatch = isPreview ? false : validated.data.useBatch;
     let model = validated.data.model;
+    // Two tiers: the old middle tier now draws as Standard.
+    if (model === 'gpt-image-2-medium') model = 'gpt-image-2-low';
+    // What the prep calls (tone, place, scene, joke, motion ideas) used, recorded once per picture.
+    const prep = { input: 0, output: 0, calls: 0 };
+    const prepMeter: PrepMeter = (u) => { prep.input += u?.prompt_tokens ?? 0; prep.output += u?.completion_tokens ?? 0; prep.calls++; };
+    recordPrep = async () => {
+      if (prep.calls === 0) return
+      const used = { ...prep }
+      prep.input = 0; prep.output = 0; prep.calls = 0
+      await recordAiCall({
+        job: 'picture_prep', provider: 'openai', model: PREP_MODEL, outcome: 'ok',
+        inputTokens: used.input, outputTokens: used.output, costUsd: prepCostUsd(used.input, used.output),
+        topicId: prepTopicId, userId: prepPayerId,
+      })
+    }
     
     // Debug logging for lifecycle tracking
     console.log(`📊 Story Illustrator invoked - storyId: ${storyId}, model: ${model}, isAutomated: ${isAutomated}`);
@@ -375,7 +410,7 @@ serve(async (req) => {
       }
     }
     
-    let modelConfig = modelConfigs[model] || modelConfigs['gpt-image-2-medium']
+    let modelConfig = modelConfigs[model] || modelConfigs['gpt-image-2-low']
 
     if (!storyId) {
       return new Response(
@@ -521,23 +556,26 @@ serve(async (req) => {
     
     // Brand, character or fandom feeds: never draw trademarked characters or logos.
     let brandSafePictures = false
+    let styleCard = styleCardFor({})
 
     if (topicId) {
       const { data: topicData } = await supabase
         .from('topics')
-        .select('illustration_style, illustration_primary_color, region, landmarks, landmark_descriptions, landmark_reference_images, brand_safe_pictures')
+        .select('illustration_style, picture_style_card, illustration_primary_color, region, landmarks, landmark_descriptions, landmark_reference_images, brand_safe_pictures')
         .eq('id', topicId)
         .single()
       
       brandSafePictures = (topicData as any)?.brand_safe_pictures === true
 
-      if (topicData?.illustration_style) {
-        // Validate enum value
-        if (isValidIllustrationStyle(topicData.illustration_style)) {
-          illustrationStyle = topicData.illustration_style
-        } else {
-          console.warn(`Invalid illustration_style from DB: ${topicData.illustration_style}, using default`)
-        }
+      // The feed's style card decides the look; a feed with no saved card gets one from its old style.
+      styleCard = styleCardFor({
+        illustration_style: topicData?.illustration_style,
+        picture_style_card: isPreview ? previewCard : (topicData as any)?.picture_style_card,
+      })
+      if (isValidIllustrationStyle(styleCard.style)) {
+        illustrationStyle = styleCard.style
+      } else {
+        console.warn(`Invalid picture style: ${styleCard.style}, using default`)
       }
       
       // Use topic's primary color if set
@@ -577,10 +615,6 @@ serve(async (req) => {
       }
     }
 
-    // Per-story style choice (Arrivals / regenerate) overrides the feed default
-    if (styleOverride && isValidIllustrationStyle(styleOverride)) {
-      illustrationStyle = styleOverride
-    }
     if (brandSafePictures && isAutomated) {
       console.log(`Brand-safe feed: skipping automated illustration for story ${storyId}; the source picture stays`)
       return new Response(
@@ -602,7 +636,7 @@ serve(async (req) => {
     let satiricalDeclined = false
     if (illustrationStyle === 'satirical') {
       model = 'gpt-image-2.5-sunburst-medium'
-      modelConfig = { ...modelConfigs['gpt-image-2.5-sunburst-medium'], credits: SATIRICAL_CREDITS }
+      modelConfig = { ...modelConfigs['gpt-image-2.5-sunburst-medium'], credits: pictureCredits({ tier: 'standard', references: false, satirical: true }) }
     }
 
 
@@ -678,8 +712,21 @@ serve(async (req) => {
     // System calls never bypass credits: the feed owner pays (shadow-metered until billing_enforce is on).
     let isSuperAdmin = false
     const payerId: string | null = isServiceRole ? await topicOwner(supabase, topicId) : userId
-    // Automatic pictures in Autopilot/publish cost 1 credit each.
-    const chargeCredits = isServiceRole && isAutomated ? AUTO_PICTURE_CREDITS : modelConfig.credits
+    prepTopicId = topicId ?? null
+    prepPayerId = payerId
+    // Reference pictures come from the feed's style card (its own, or the house covers), sent at a
+    // smaller size. Loaded before charging because a picture with references costs more to draw.
+    const referenceUrls = modelConfig.provider === 'openai' && model.startsWith('gpt-image-2') && topicId
+      ? cardReferenceUrls(styleCard, topicId, Deno.env.get('SUPABASE_URL') ?? '', HOUSE_STYLE_REFERENCE_URLS)
+      : []
+    let styleReferences: StyleReferenceBlob[] = referenceUrls.length > 0 ? await loadStyleReferences(referenceUrls, REFERENCE_WIDTH) : []
+    // The batch route cannot send reference pictures, so a feed that uses them is always drawn straight away.
+    if (styleReferences.length > 0) useBatch = false
+    // One price list for owner and Autopilot pictures alike (rateCard.ts).
+    const pictureTier = tierForModel(model)
+    const chargeCredits = illustrationStyle === 'satirical'
+      ? pictureCredits({ tier: 'standard', references: styleReferences.length > 0, satirical: true })
+      : pictureTier ? pictureCredits({ tier: pictureTier, references: styleReferences.length > 0 }) : modelConfig.credits
     if (!isServiceRole) {
       const { data: hasAdminRole } = await supabase.rpc('has_role', {
         _user_id: userId,
@@ -690,7 +737,7 @@ serve(async (req) => {
     // Regeneration cap: stop runaway repeat generations on a single story.
     const currentRegenCount = Number((story as any).illustration_regen_count ?? 0)
     const isRegeneration = Boolean((story as any).cover_illustration_url)
-    if (isRegeneration && !isSuperAdmin && !isServiceRole && currentRegenCount >= MAX_ILLUSTRATION_REGENERATIONS) {
+    if (isRegeneration && !isPreview && !isSuperAdmin && !isServiceRole && currentRegenCount >= MAX_ILLUSTRATION_REGENERATIONS) {
       return new Response(
         JSON.stringify({
           error: `This story has already been regenerated ${currentRegenCount} times. Edit the story or ask the product owner to lift the limit.`,
@@ -704,7 +751,8 @@ serve(async (req) => {
 
     // Single-flight: one picture job per story. A second job skips before any credit or AI call;
     // automated jobs never redraw a story that already has a picture.
-    {
+    // A preview never touches the story, so it takes no claim.
+    if (!isPreview) {
       const { data: claim, error: claimError } = await supabase.rpc('claim_story_illustration', {
         p_story_id: storyId, p_regenerate: !isAutomated,
       })
@@ -742,7 +790,7 @@ serve(async (req) => {
         { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
     }
     if (!agencyState.agency && ((!isServiceRole && !isSuperAdmin) || systemCharge)) {
-      reservationKey = `image:${storyId}:${claimId}`
+      reservationKey = `image:${storyId}:${claimId ?? `preview:${crypto.randomUUID()}`}`
       reservedUserId = payerId!
       const { data: result, error: creditError } = await supabase.rpc('reserve_user_credits', {
         p_user_id: payerId,
@@ -758,7 +806,7 @@ serve(async (req) => {
         return new Response(
           JSON.stringify({ 
             error: creditResult?.error || 'Could not reserve credits',
-            credits_required: modelConfig.credits
+            credits_required: chargeCredits
           }),
           { 
             status: 400, 
@@ -774,8 +822,8 @@ serve(async (req) => {
 
     // Run tone analysis and location extraction in parallel
     const [storyTone, locationDetails] = await Promise.all([
-      analyzeStoryTone(slides || [], OPENAI_API_KEY),
-      extractLocationDetails(slides || [], OPENAI_API_KEY, topicLandmarks, topicRegion, topicLandmarkDescriptions)
+      analyzeStoryTone(slides || [], OPENAI_API_KEY, prepMeter),
+      extractLocationDetails(slides || [], OPENAI_API_KEY, topicLandmarks, topicRegion, topicLandmarkDescriptions, prepMeter)
     ]);
     
     console.log(`Story tone: ${storyTone}`)
@@ -812,7 +860,8 @@ serve(async (req) => {
       OPENAI_API_KEY,
       story.title,
       locationDetails,
-      sceneDirection(pictureBrief(String(storyId)))
+      sceneDirection(pictureBrief(String(storyId))),
+      prepMeter
     )
     // Prompt title: brand-safe feeds never pass names of characters, games or brands to the artist.
     const promptTitle: string = brandSafePictures ? 'An abstract cover picture' : (story.title || '')
@@ -825,11 +874,15 @@ serve(async (req) => {
 
     // Kick off animation suggestions now so the call overlaps image generation
     // instead of adding latency after it. Same call, same cost, awaited later.
-    const animationSuggestionsPromise = generateAnimationSuggestions(
-      subjectMatter,
-      story.title || story.headline || '',
-      OPENAI_API_KEY
-    ).catch(() => [] as string[])
+    // Only for the owner's own pictures: Autopilot pictures are almost never animated, and a preview is never kept.
+    const animationSuggestionsPromise = isAutomated || isPreview
+      ? Promise.resolve([] as string[])
+      : generateAnimationSuggestions(
+          subjectMatter,
+          story.title || story.headline || '',
+          OPENAI_API_KEY,
+          prepMeter
+        ).catch(() => [] as string[])
 
     // Build appropriate prompt based on illustration style, passing region and location hint for place accuracy
     // The four newer styles get their own complete prompt: appending a sentence to the
@@ -841,7 +894,7 @@ serve(async (req) => {
     // Tragic stories are declined by the gag writer and fall back to house style.
     let satiricalPrompt: string | null = null
     if (illustrationStyle === 'satirical') {
-      const gagText = await generateSatiricalGag((slides || []) as any, OPENAI_API_KEY, story.title)
+      const gagText = await generateSatiricalGag((slides || []) as any, OPENAI_API_KEY, story.title, prepMeter)
       if (gagText) {
         satiricalPrompt = buildSatiricalPrompt(gagText)
         const field = (key: string) =>
@@ -861,6 +914,8 @@ serve(async (req) => {
 
     if (!brandSafePictures && !satiricalPrompt) illustrationPrompt += compositionRule(pictureBrief(String(storyId)))
     if (colourSet && illustrationStyle !== 'editorial_photographic') illustrationPrompt += colourSetRule(colourSet)
+    // What the owner wrote on the style card; a card left at its look's own wording adds nothing.
+    illustrationPrompt += cardPromptLines(styleCard)
     illustrationPrompt = `${illustrationPrompt} ${TRADEMARK_RULE}`
     console.log(`Using ${illustrationStyle} style prompt for model ${model}`)
     console.log('Prompt preview:', illustrationPrompt.substring(0, 200) + '...')
@@ -1220,10 +1275,10 @@ ${TRADEMARK_RULE}`;
       // exactly as before.
       // Only the default house look uses the reference covers — otherwise they
       // force every style back to the same risograph treatment.
-      const styleReferences = openaiModelName.startsWith('gpt-image-2')
-        && illustrationStyle === 'editorial_illustrative'
-        ? await loadStyleReferences()
-        : [];
+      // A satirical story the joke writer declined is drawn in the house look, with the house covers.
+      if (satiricalDeclined && styleReferences.length === 0 && styleCard.references === null) {
+        styleReferences = await loadStyleReferences(HOUSE_STYLE_REFERENCE_URLS.slice(0, 2), REFERENCE_WIDTH);
+      }
       if (styleReferences.length > 0) {
         console.log(`🎨 Attaching ${styleReferences.length} house style reference(s)`);
       }
@@ -1252,7 +1307,7 @@ ${TRADEMARK_RULE}`;
           form.append('quality', modelConfig.quality || 'medium');
           form.append('output_format', 'webp');
           form.append('output_compression', '70');
-          for (const ref of [...styleReferences.slice(0, 2), ...subjectReferences]) {
+          for (const ref of [...styleReferences.slice(0, 3), ...subjectReferences]) {
             form.append('image[]', ref.blob, ref.name);
           }
           return fetch('https://api.openai.com/v1/images/edits', {
@@ -1571,6 +1626,9 @@ ${TRADEMARK_RULE}`;
       }
     }
 
+    // The prep calls for this picture, as one row with their cost.
+    await recordPrep()
+
     // Track API usage (table has no metadata column)
     try {
       const { error: usageError } = await supabase
@@ -1578,6 +1636,8 @@ ${TRADEMARK_RULE}`;
         .insert({
           service_name: actualServiceName,
           operation: 'image_generation',
+          model: usedFallback ? 'flux-schnell' : model,
+          outcome: 'ok',
           cost_usd: actualCostUsd,
           tokens_used: measuredTokens,
           region: null,
@@ -1624,7 +1684,9 @@ ${TRADEMARK_RULE}`;
       throw new Error(`Failed to process image data: ${decodeError instanceof Error ? decodeError.message : String(decodeError)}`)
     }
     
-    const fileName = `story-${storyId}-${Date.now()}.${fileExtension}`
+    const fileName = isPreview
+      ? `style-previews/${topicId}/${storyId}-${Date.now()}.${fileExtension}`
+      : `story-${storyId}-${Date.now()}.${fileExtension}`
     
     try {
       const { data: uploadData, error: uploadError } = await supabase.storage
@@ -1695,7 +1757,8 @@ ${TRADEMARK_RULE}`;
       console.log(`👤 Manual illustration for story ${storyId} - is_auto_illustrated will remain unchanged`);
     }
     
-    const { error: updateError } = await supabase
+    // A preview is shown in Settings only: the story keeps its own picture.
+    const { error: updateError } = isPreview ? { error: null } : await supabase
       .from('stories')
       .update(updateData)
       .eq('id', storyId)
@@ -1730,6 +1793,7 @@ ${TRADEMARK_RULE}`;
         fallback_reason: usedFallback ? fallbackReason : undefined,
         fallback_model: usedFallback ? fallbackModel : undefined,
         style: illustrationStyle,
+        preview: isPreview || undefined,
         satirical_declined: satiricalDeclined || undefined,
         gag: satiricalGag || undefined
       }),
@@ -1741,6 +1805,7 @@ ${TRADEMARK_RULE}`;
 
   } catch (error) {
     console.error('Story illustrator error:', error)
+    await recordPrep()
     if (reservedUserId && reservationKey && !reservationSettled) {
       const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '')
       const { error: releaseError } = await supabase.rpc('release_credit_reservation', {

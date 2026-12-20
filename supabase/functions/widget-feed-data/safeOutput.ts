@@ -18,7 +18,7 @@ export function safeColour(v: unknown, fallback = '#3b82f6'): string {
   return typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v.trim()) ? v.trim() : fallback;
 }
 
-const LINK_KEYS = ['url', 'source_url', 'image_url', 'logo_url', 'icon_url'];
+const LINK_KEYS = ['url', 'source_url', 'image_url', 'thumb_url', 'logo_url', 'icon_url'];
 
 /** Clean one item (story, event or feed) in place-safe copy. */
 // deno-lint-ignore no-explicit-any

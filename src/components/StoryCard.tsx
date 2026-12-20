@@ -1,3 +1,4 @@
+import { optimizeImageUrl, coverPixelWidth } from '@/lib/imageOptimization';
 import { Link } from "@/lib/router-compat";
 import { format } from "date-fns";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
@@ -55,7 +56,7 @@ export const StoryCard = ({ story, topicSlug, index = 0 }: StoryCardProps) => {
           {story.cover_illustration_url ? (
             <div className="relative w-full aspect-[4/3] overflow-hidden bg-muted">
               <img
-                src={story.cover_illustration_url}
+                src={optimizeImageUrl(story.cover_illustration_url, { width: coverPixelWidth(640), quality: 78 }) ?? story.cover_illustration_url}
                 alt={story.title}
                 itemProp="image"
                 className={`w-full h-full object-cover transition-transform duration-300 ${

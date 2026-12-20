@@ -1,3 +1,4 @@
+import { optimizeImageUrl } from '@/lib/imageOptimization';
 import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -229,7 +230,7 @@ export const FlashbackInsightsPanel = ({ topicId, topicSlug }: FlashbackInsights
               <div className="flex items-start gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors group">
                 {story.cover_illustration_url && (
                   <img 
-                    src={story.cover_illustration_url} 
+                    src={optimizeImageUrl(story.cover_illustration_url, { width: 96, height: 96, quality: 72 }) ?? story.cover_illustration_url} 
                     alt=""
                     className="w-12 h-12 rounded object-cover shrink-0"
                   />

@@ -301,3 +301,16 @@ Parked: audio briefings (already parked).
 - [x] Shared ladder, writer and reader checks, kinds, cost-aware learning rule, capped check reads, per-rung records, daily view and two alert rules. Rule tests pass; deployed with both ladders switched off (`LADDER_LIVE`).
 - [x] Replay: writer 18 events twice (2 flagged vs Astra's 5; optional extras differ on 9 of 36 vs Astra's own 2 of 18); reader 29 pages (26 match Astra, 3 differ by one event on the reader they already use).
 - [ ] Switching either ladder on waits on Adam: the replay did not meet "identical" in full, so nothing switched.
+
+## Pictures: simpler, consistent, priced right (20 Dec)
+- Estimate 22–34 credits build; actual: see meter. Approved plan: .lovable/plan/pictures-simpler-consistent-priced-right-2026-12-20.md. Batch parked; source photos unchanged (Adam).
+- [x] Smaller-reference test: references at 768px hold the look and cut cost about a third (3.7 to 2.3 cents). Sheets in Files.
+- [x] Style card per feed (Settings, Pictures) replaces the style dropdown and the per-story style; preview on three stories before use; existing feeds draw as before.
+- [x] Two quality choices (Standard, Premium); middle tier draws as Standard. MidJourney off, never used.
+- [x] One rate card: Standard 1 credit (3 with reference pictures), Premium 19 (20), Satirical 5, short animation 9, high animation 100 (hand-set).
+- [x] Prep calls, pictures and animations recorded with model and cost; provider summary and daily email show them. Combined prep call tested on 20 stories and not adopted (it changed tone and place).
+- [x] Smaller pictures in widget cards, the archive grid and two small lists; originals kept for the lead picture, story page and sharing.
+- [ ] Signed-in check of Settings, Pictures and /design waits on Adam: no owner session is available in the sandbox.
+- [ ] The payment fee in the rate card is a 4% allowance; confirm against real Stripe payouts (the stored key cannot read them).
+- [ ] The widget's smaller card pictures reach existing embeds only after publishing.
+

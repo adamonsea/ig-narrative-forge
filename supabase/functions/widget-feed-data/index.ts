@@ -1,4 +1,5 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
+import { sizedImageUrl } from '../_shared/sizedImage.ts';
 import { safeItem } from './safeOutput.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -12,6 +13,7 @@ import { eventHeadline } from "../_shared/eventTitle.ts";
 import { currentFeedSlug } from "../_shared/feedSlug.ts";
 
 // Upcoming events looked up per widget request (also the cap on the "N events coming up" count)
+const WIDGET_CARD_PICTURE_WIDTH = 640;
 const EVENTS_LOOKUP = 50;
 // Only Curatr's stored copies of event photos are shown, never the venue's own image address
 const STORED_EVENT_PHOTO = /^[0-9a-f-]{36}\/events\/[0-9a-f-]{36}(-v\d+)?\.(webp|jpg)$/i;
@@ -368,6 +370,8 @@ serve(async (req) => {
             source_name: displayNameFor(rawSourceName),
             source_url: sourceUrl,
             image_url: imageUrl,
+            // Cards are at most 280px wide: a 640px copy is sharp at 2x. The lead picture keeps the original.
+            thumb_url: sizedImageUrl(imageUrl, WIDGET_CARD_PICTURE_WIDTH),
           };
         })
         .filter(Boolean) as any[]; // Remove nulls (stories without images)

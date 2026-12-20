@@ -554,8 +554,10 @@
 
   function storyCardHTML(story) {
     if (!isValidUrl(story.url)) return '';
-    const image = isValidUrl(story.image_url)
-      ? `<img src="${safeUrl(story.image_url)}" alt="" loading="lazy" />`
+    // Cards show a smaller copy when the feed sends one; older cached data falls back to the original.
+    const cardImage = isValidUrl(story.thumb_url) ? story.thumb_url : story.image_url;
+    const image = isValidUrl(cardImage)
+      ? `<img src="${safeUrl(cardImage)}" alt="" loading="lazy" />`
       : '';
     const meta = [story.source_name, ageText(story.age_minutes)].filter(Boolean).map(escapeHTML).join(' \u00b7 ');
     return `

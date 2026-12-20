@@ -8,9 +8,13 @@ import { pickIllustrationColours } from '../_shared/illustration-color.ts'
 import { loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
 import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
 import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
+import { pictureCredits, REFERENCE_WIDTH } from '../_shared/rateCard.ts'
+import { styleCardFor, cardReferenceUrls, cardPromptLines } from '../_shared/styleCard.ts'
+import { HOUSE_STYLE_REFERENCE_URLS } from '../_shared/style-references.ts'
 
-// Exactly the news picture pipeline: same scene writer, 'quick' screen-print brief, gpt-image-2 low, house covers, 1 credit.
-export const GROUP_ART_CREDITS = 1
+// Exactly the news picture pipeline: same scene writer, 'quick' screen-print brief, gpt-image-2 low, the feed's
+// style card and its reference pictures, and the same Standard price from the rate card.
+export const groupArtCredits = (references: boolean) => pictureCredits({ tier: 'standard', references })
 const GROUP_ART_QUALITY = 'low'
 const TRADEMARK_RULE = 'Never depict trademarked, copyrighted or franchise characters, creatures, mascots, logos, brand marks or product packaging; use only original, generic shapes.'
 
@@ -104,7 +108,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     bytes = Uint8Array.from(atob(body.data), (ch) => ch.charCodeAt(0))
     if (bytes.length > MAX_UPLOAD) return json({ error: 'Picture is over 3MB' }, 400, cors)
   } else {
-    const { data: t } = await service.from('topics').select('created_by, region, illustration_style, illustration_primary_color, branding_config, landmarks, landmark_descriptions, landmark_reference_images').eq('id', c.topic_id).single()
+    const { data: t } = await service.from('topics').select('created_by, region, illustration_style, picture_style_card, illustration_primary_color, branding_config, landmarks, landmark_descriptions, landmark_reference_images').eq('id', c.topic_id).single()
     const picked = await pickIllustrationColours(service, c.topic_id, t?.illustration_primary_color ?? '#10B981')
     // Picture colours follow the feed's own picture settings; the group's accent only colours the card.
     const color = picked.color
@@ -120,20 +124,27 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     const payer = t?.created_by ?? null
     const agencyState = await agencyFeedState(service, c.topic_id)
     if (agencyState.agency && agencyState.pause) return json({ error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused' }, 402, cors)
-    const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits: GROUP_ART_CREDITS, refId: c.id, chargeUser: true })
+    // The feed's style card sets the look and the reference pictures, as for story pictures.
+    const card = styleCardFor({ illustration_style: t?.illustration_style, picture_style_card: (t as any)?.picture_style_card })
+    const style = card.style
+    // A satirical feed has no story to joke about here, so it draws in the house look with the house covers.
+    const refUrls = style === 'satirical' && card.references === null
+      ? HOUSE_STYLE_REFERENCE_URLS.slice(0, 2)
+      : cardReferenceUrls(card, c.topic_id, url, HOUSE_STYLE_REFERENCE_URLS)
+    const styles = refUrls.length ? await loadStyleReferences(refUrls, REFERENCE_WIDTH) : []
+    const credits = groupArtCredits(styles.length > 0)
+    const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits, refId: c.id, chargeUser: true })
     if (meter.charge && payer) {
-      const { data: d } = await service.rpc('deduct_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Event group picture: ${c.name}` })
+      const { data: d } = await service.rpc('deduct_user_credits', { p_user_id: payer, p_credits_amount: credits, p_description: `Event group picture: ${c.name}` })
       if (!d?.success) return json({ error: 'Not enough credits' }, 402, cors)
     }
     const key = Deno.env.get('OPENAI_API_KEY')
-    const houseLook = !t?.illustration_style || t.illustration_style === 'editorial_illustrative' || t.illustration_style === 'satirical'
     // Same scene writer as news pictures, reading the group's own upcoming events.
     const subject = key
       ? await extractSubjectMatter(groupStoryText(c.name, evs ?? []), key, `${c.name} events`, scene.hint, EVENT_SCENE_DIRECTION)
       : null
     console.log('group art subject', subject)
-    const prompt = groupArtPrompt(c.name, c.tags ?? [], t?.illustration_style ?? null, color, t?.region ?? null, picked.set, scene, subject && subject !== 'local news scene' ? subject : null)
-    const styles = houseLook ? await loadStyleReferences() : []
+    const prompt = groupArtPrompt(c.name, c.tags ?? [], style, color, t?.region ?? null, picked.set, scene, subject && subject !== 'local news scene' ? subject : null) + cardPromptLines(card)
     // No venue photos: they pulled in architectural detail; the house covers alone set the look.
     const photos: Array<{ blob: Blob; name: string }> = []
     // Moderation is non-deterministic and sometimes trips on real place photos: retry once without them.
@@ -149,7 +160,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       form.append('prompt', `${prompt}${STYLE_REFERENCE_NOTE}${refs.length ? SUBJECT_REFERENCE_NOTE : ''}`)
       form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', GROUP_ART_QUALITY)
       form.append('output_format', 'webp'); form.append('output_compression', '70')
-      for (const r of [...styles.slice(0, 2), ...refs]) form.append('image[]', r.blob, r.name)
+      for (const r of [...styles.slice(0, 3), ...refs]) form.append('image[]', r.blob, r.name)
       console.log('group art references', styles.length, 'style', refs.length, 'place')
       return fetch('https://api.openai.com/v1/images/edits', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form })
     }
@@ -161,7 +172,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     }
     if (!res.ok) {
       console.error('group art generation failed', res.status, (await res.text()).slice(0, 300))
-      if (meter.charge && payer) await service.rpc('add_user_credits', { p_user_id: payer, p_credits_amount: GROUP_ART_CREDITS, p_description: `Refund: event group picture ${c.name}` }).then(() => null, () => null)
+      if (meter.charge && payer) await service.rpc('add_user_credits', { p_user_id: payer, p_credits_amount: credits, p_description: `Refund: event group picture ${c.name}` }).then(() => null, () => null)
       return json({ error: 'Picture could not be made. Try again.' }, 502, cors)
     }
     const b64 = (await res.json())?.data?.[0]?.b64_json

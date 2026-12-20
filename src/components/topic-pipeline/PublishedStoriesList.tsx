@@ -1,3 +1,4 @@
+import { ANIMATION_CREDIT_COSTS } from '@/lib/billing';
 import { opt } from "@/lib/optionalProps";
 import React, { useState, useMemo, useEffect } from 'react';
 import { Button } from "@/components/ui/button";
@@ -241,7 +242,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
     }
   }, [topicId]);
 
-  const handleGenerateIllustration = async (story: PublishedStory, model: ImageModel, style?: string) => {
+  const handleGenerateIllustration = async (story: PublishedStory, model: ImageModel) => {
     if (generatingIllustrations.has(story.id)) return;
     if (!isProductOwner && (!credits || credits.credits_balance < model.credits)) {
       toast({ title: 'Insufficient Credits', description: `You need ${model.credits} credits.`, variant: 'destructive' });
@@ -249,7 +250,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
     }
     setGeneratingIllustrations(prev => new Set(prev.add(story.id)));
     try {
-      const result = await CreditService.generateStoryIllustration(story.id, model.id, style);
+      const result = await CreditService.generateStoryIllustration(story.id, model.id);
       if (result.success) {
         if (result.satirical_declined) toast({ title: "Standard style used", description: "This story looked too serious for satire, so it got the standard picture style instead.", duration: 8000 });
         if (result.used_fallback) {
@@ -270,7 +271,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
   };
 
   const handleAnimateIllustration = async (story: PublishedStory, quality: 'standard' | 'fast' = 'standard', customPrompt?: string) => {
-    const creditCost = quality === 'fast' ? 1 : 2;
+    const creditCost = ANIMATION_CREDIT_COSTS[quality];
     if (!isProductOwner && (!credits || credits.credits_balance < creditCost)) {
       toast({ title: 'Insufficient Credits', description: `You need ${creditCost} credits.`, variant: 'destructive' });
       return;
@@ -577,7 +578,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
         generating={openStory ? generatingIllustrations.has(openStory.id) : false}
         animating={openStory ? animatingVideos.has(openStory.id) : false}
         publishing={openStory ? publishingNow.has(openStory.id) : false}
-        onGenerateIllustration={(model, style) => openStory && handleGenerateIllustration(openStory, model, style)}
+        onGenerateIllustration={(model) => openStory && handleGenerateIllustration(openStory, model)}
         onAnimate={() => openStory && setAnimationModalStory(openStory)}
         onDeleteAnimation={() => openStory ? handleDeleteAnimation(openStory.id) : Promise.resolve()}
         onDeleteIllustration={() => openStory ? handleDeleteIllustration(openStory.id) : Promise.resolve()}

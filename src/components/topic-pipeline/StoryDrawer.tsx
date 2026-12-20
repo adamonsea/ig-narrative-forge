@@ -98,7 +98,7 @@ interface StoryDrawerProps {
   generating: boolean;
   animating: boolean;
   publishing: boolean;
-  onGenerateIllustration: (model: ImageModel, style?: string) => void;
+  onGenerateIllustration: (model: ImageModel) => void;
   onAnimate: () => void;
   onDeleteAnimation: () => void | Promise<void>;
   onDeleteIllustration: () => void | Promise<void>;
@@ -247,10 +247,11 @@ export function StoryDrawer({
                   </Button>
                 )}
                 <ImageModelSelector
-                  onModelSelect={(model, style) => onGenerateIllustration(model, style)}
+                  onModelSelect={(model) => onGenerateIllustration(model)}
                   isGenerating={generating}
                   hasExistingImage={!!story.cover_illustration_url}
                   illustrationStyle={illustrationStyle as any}
+                  topicId={topicId ?? undefined}
                   size="sm"
                   disabled={pictureDeleting !== null}
                 />

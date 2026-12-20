@@ -1,8 +1,9 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.192.0/testing/asserts.ts'
-import { GROUP_ART_CREDITS, groupArtPrompt, groupStoryText } from '../../story-illustrator/groupArt.ts'
+import { groupArtCredits, groupArtPrompt, groupStoryText } from '../../story-illustrator/groupArt.ts'
 
-Deno.test('group pictures cost the same as a news picture: 1 credit', () => {
-  assertEquals(GROUP_ART_CREDITS, 1)
+Deno.test('group pictures cost the same as a Standard news picture: 1 credit, 3 with reference pictures', () => {
+  assertEquals(groupArtCredits(false), 1)
+  assertEquals(groupArtCredits(true), 3)
 })
 
 Deno.test('group pictures use the news screen-print brief with the event scene as subject', () => {

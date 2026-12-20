@@ -1,3 +1,4 @@
+import { PictureStyleCard } from "@/components/settings/PictureStyleCard";
 import { EventClustersSettings } from "@/components/settings/EventClustersSettings";
 import { feedSwatches } from "@/lib/eventGroupLook";
 import { opt } from "@/lib/optionalProps";
@@ -72,6 +73,7 @@ export interface EditorialTopic {
   default_tone?: "formal" | "conversational" | "engaging" | "satirical" | "rhyming_couplet" | undefined;
   default_writing_style?: "journalistic" | "educational" | "listicle" | "story_driven" | undefined;
   illustration_style?: IllustrationStyle | undefined;
+  picture_style_card?: unknown;
   illustration_primary_color?: string | undefined;
   house_style_notes?: string | null | undefined;
   house_style_examples?: string | null | undefined;
@@ -282,6 +284,7 @@ export function EditorialControlCenter({
         {current === "pictures" && (
           <Page title={label} purpose={purpose}>
             <SettingGroup>
+              <PictureStyleCard topicId={topic.id} illustrationStyle={topic.illustration_style} card={topic.picture_style_card} onSaved={(values) => { patch(values); onUpdate?.(); }} />
               <PictureColourSetting topicId={topic.id} brandingConfig={topic.branding_config} onSaved={(values) => patch(values)} />
               <PublisherPhotosSetting topicId={topic.id} value={topic.use_publisher_photos} onSaved={(values) => patch(values)} />
             </SettingGroup>
@@ -294,19 +297,6 @@ export function EditorialControlCenter({
                 descriptions={topic.landmark_descriptions || {}}
                 photos={topic.landmark_reference_images || {}}
                 setupState={topic.landmark_setup_state || {}}
-                illustrationStyle={topic.illustration_style}
-                onIllustrationStyleChange={async (style) => {
-                  const previous = topic.illustration_style;
-                  patch({ illustration_style: style });
-                  const { error } = await supabase.from("topics").update({ illustration_style: style, updated_at: new Date().toISOString() } as never).eq("id", topic.id);
-                  if (error) {
-                    patch({ illustration_style: previous });
-                    toast({ title: "Could not save the picture style", description: error.message, variant: "destructive" });
-                    return;
-                  }
-                  toast({ title: "Picture style saved" });
-                  onUpdate?.();
-                }}
                 onChange={(values) => patch(values)}
               />
             </section>

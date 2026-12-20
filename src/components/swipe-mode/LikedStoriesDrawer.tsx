@@ -1,3 +1,4 @@
+import { optimizeImageUrl } from '@/lib/imageOptimization';
 import { useState, useEffect } from 'react';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -143,7 +144,7 @@ export const LikedStoriesDrawer = ({
                     {/* Thumbnail */}
                     {story.cover_illustration_url ? (
                       <img 
-                        src={story.cover_illustration_url} 
+                        src={optimizeImageUrl(story.cover_illustration_url, { width: 160, quality: 72 }) ?? story.cover_illustration_url} 
                         alt=""
                         className="w-20 h-14 object-cover rounded-md flex-shrink-0 bg-muted"
                       />

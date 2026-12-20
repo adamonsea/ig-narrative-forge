@@ -1,3 +1,4 @@
+import { ANIMATION_CREDIT_COSTS } from '@/lib/billing';
 import { opt } from "@/lib/optionalProps";
 import { useState, useEffect } from 'react';
 import { Spinner } from '@/components/ui/spinner';
@@ -303,7 +304,7 @@ export const ApprovedStoriesPanel = ({ selectedTopicId }: ApprovedStoriesPanelPr
     }
   };
 
-  const handleGenerateIllustration = async (story: Story, model: ImageModel, style?: string) => {
+  const handleGenerateIllustration = async (story: Story, model: ImageModel) => {
     if (generatingIllustrations.has(story.id)) return;
 
     // Check credits
@@ -319,7 +320,7 @@ export const ApprovedStoriesPanel = ({ selectedTopicId }: ApprovedStoriesPanelPr
     setGeneratingIllustrations(prev => new Set(prev.add(story.id)));
 
     try {
-      const result = await CreditService.generateStoryIllustration(story.id, model.id, style);
+      const result = await CreditService.generateStoryIllustration(story.id, model.id);
       
       if (!result.success) {
         toast({
@@ -363,7 +364,7 @@ export const ApprovedStoriesPanel = ({ selectedTopicId }: ApprovedStoriesPanelPr
   };
 
   const handleAnimateIllustration = async (story: Story, quality: 'standard' | 'fast' = 'standard', customPrompt?: string) => {
-    const creditCost = quality === 'fast' ? 1 : 2;
+    const creditCost = ANIMATION_CREDIT_COSTS[quality];
     
     // Check credits
     if (!isProductOwner && (!credits || credits.credits_balance < creditCost)) {
@@ -631,12 +632,13 @@ export const ApprovedStoriesPanel = ({ selectedTopicId }: ApprovedStoriesPanelPr
                         <div className="flex flex-col gap-2">
                           <div className="flex items-center gap-2">
                             <ImageModelSelector
-                              onModelSelect={(model, style) => {
-                                handleGenerateIllustration(story, model, style);
+                              onModelSelect={(model) => {
+                                handleGenerateIllustration(story, model);
                               }}
                               isGenerating={generatingIllustrations.has(story.id)}
                               hasExistingImage={!!story.cover_illustration_url}
                               illustrationStyle={illustrationStyle as any}
+                  topicId={selectedTopicId ?? undefined}
                             />
                           </div>
                         </div>
@@ -669,11 +671,12 @@ export const ApprovedStoriesPanel = ({ selectedTopicId }: ApprovedStoriesPanelPr
                                 </div>
                                 <div className="flex gap-2">
                                   <ImageModelSelector
-                                    onModelSelect={(model, style) => handleGenerateIllustration(story, model, style)}
+                                    onModelSelect={(model) => handleGenerateIllustration(story, model)}
                                     isGenerating={generatingIllustrations.has(story.id)}
                                     hasExistingImage={false}
                                     size="sm"
                                     illustrationStyle={illustrationStyle as any}
+                  topicId={selectedTopicId ?? undefined}
                                   />
                                   {story.cover_illustration_url && !story.animated_illustration_url && (
                                     <AnimationQualitySelector

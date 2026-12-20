@@ -24,6 +24,8 @@ import { HEALTH_DOT, HEALTH_FILL, HEALTH_TEXT, SourceFigures } from "@/component
 import { LiveFeedControl } from "@/components/feed/LiveFeedControl";
 import { ReadershipLines } from "@/components/readership/ReadershipLines";
 import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
+import { StyleCardFields, StylePreviews, draftFor, type StyleCardDraft } from "@/components/settings/PictureStyleCard";
+import { ImageModelSelector } from "@/components/ImageModelSelector";
 import { AdaptiveLengthControls } from "@/components/settings/AdaptiveLengthControls";
 import { DEFAULT_ADAPTIVE_CARD_LIMITS } from "@/lib/storyLength";
 import { FeedLookPreview } from "@/components/settings/look/FeedLookPreview";
@@ -69,6 +71,16 @@ function Block({ id, title, children }: { id: string; title: string; children: R
       <h2 id={`${id}-t`} className="text-2xl font-semibold">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function StyleCardDemo() {
+  const [draft, setDraft] = useState<StyleCardDraft>(() => draftFor({ illustration_style: "editorial_illustrative" }));
+  return (
+    <div className="space-y-6">
+      <StyleCardFields draft={draft} onChange={setDraft} />
+      <StylePreviews pictures={[]} drawing />
+    </div>
   );
 }
 
@@ -337,6 +349,12 @@ export default function DesignSystem() {
                   actions={<><Button size="sm" variant="ghost">Skip</Button><Button size="sm" variant="outline">Publish</Button></>} />
               </Spec>
             </div>
+            <Spec name="Picture style card · one look per feed; an edit is previewed on three stories before it is used" className="w-full">
+              <StyleCardDemo />
+            </Spec>
+            <Spec name="Story picture menu · Standard or Premium, at this feed's prices">
+              <ImageModelSelector onModelSelect={() => {}} />
+            </Spec>
             <Spec name="Quick pin · tap, then choose a duration">
               <PinButton onPin={async () => {}} />
             </Spec>

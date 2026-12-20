@@ -12,8 +12,8 @@ import { OWNER_PACK_FROM } from './agencyPricing';
 const TOP_UP_CREDITS = OWNER_PACK_FROM.credits;
 const TOP_UP_PRICE_GBP = OWNER_PACK_FROM.price.GBP / 100;
 
-/** Default illustration quality used when a curator generates an image. */
-export const STANDARD_ILLUSTRATION_CREDITS = IMAGE_CREDIT_COSTS['gpt-image-2-medium'];
+/** The picture the estimates use: a Standard illustration in the default look, which sends reference pictures. */
+export const STANDARD_ILLUSTRATION_CREDITS = IMAGE_CREDIT_COSTS.standardWithReferences;
 
 /** Monthly Pro cost (GBP) for a number of illustrations, buying top-ups for anything over the allowance. */
 export function monthlyCostForIllustrations(illustrations: number, creditsEach = STANDARD_ILLUSTRATION_CREDITS): number {
@@ -38,10 +38,10 @@ export function scalingRows(): ScaleRow[] {
 }
 
 export const CREDIT_PRICE_LIST = [
-  { use: 'Standard illustration', credits: STANDARD_ILLUSTRATION_CREDITS },
-  { use: 'Quick illustration', credits: IMAGE_CREDIT_COSTS['gpt-image-2-low'] },
-  { use: 'Autopilot picture', credits: IMAGE_CREDIT_COSTS['gpt-image-2-low'] },
-  { use: 'Premium illustration', credits: IMAGE_CREDIT_COSTS['gpt-image-2-high'] },
+  { use: 'Standard illustration (and Autopilot pictures)', credits: IMAGE_CREDIT_COSTS.standard },
+  { use: 'Standard illustration with reference pictures', credits: IMAGE_CREDIT_COSTS.standardWithReferences },
+  { use: 'Premium illustration', credits: IMAGE_CREDIT_COSTS.premium },
+  { use: 'Premium illustration with reference pictures', credits: IMAGE_CREDIT_COSTS.premiumWithReferences },
   { use: 'Satirical cartoon', credits: SATIRICAL_IMAGE_CREDIT_COST },
   { use: 'Social reel', credits: REEL_CREDIT_COST },
   { use: 'Short animation', credits: ANIMATION_CREDIT_COSTS.fast },

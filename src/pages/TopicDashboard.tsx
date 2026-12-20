@@ -77,6 +77,7 @@ interface Topic {
   default_tone?: 'formal' | 'conversational' | 'engaging' | 'satirical' | 'rhyming_couplet' | undefined;
   default_writing_style?: 'journalistic' | 'educational' | 'listicle' | 'story_driven' | undefined;
   illustration_style?: IllustrationStyle | undefined;
+  picture_style_card?: unknown;
   illustration_primary_color?: string | undefined;
   community_intelligence_enabled?: boolean | undefined;
   community_pulse_frequency?: number | undefined;
@@ -256,6 +257,7 @@ const TopicDashboard = () => {
         competing_regions: topicData.competing_regions || [],
         default_writing_style: (topicData.default_writing_style as 'journalistic' | 'educational' | 'listicle' | 'story_driven') || 'journalistic',
         illustration_style: (topicData.illustration_style as IllustrationStyle) || ILLUSTRATION_STYLES.EDITORIAL_ILLUSTRATIVE,
+        picture_style_card: (topicData as { picture_style_card?: unknown }).picture_style_card ?? null,
         community_config: topicData.community_config as any || { subreddits: [], processing_frequency_hours: 24 }
       }) as unknown as Topic | null);
 

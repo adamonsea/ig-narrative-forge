@@ -65,12 +65,14 @@ export function aiOutcome(status: number | null | undefined, detail = ''): AiOut
 export interface AiCall {
   /** What the call was for, e.g. events_reading, event_writing, slide-generation. */
   job: string;
-  /** gateway | deepseek */
+  /** gateway | deepseek | openai | replicate-* | firecrawl */
   provider: string;
   model: string;
   outcome: AiOutcome;
   inputTokens?: number | null;
   outputTokens?: number | null;
+  /** Provider cost in US dollars, for calls billed outside the gateway (own keys). */
+  costUsd?: number | null;
   topicId?: string | null;
   userId?: string | null;
   /** The events source a reading call was for. */
@@ -95,7 +97,7 @@ export async function recordAiCall(call: AiCall): Promise<void> {
       body: JSON.stringify({
         service_name: call.provider, operation: call.job.slice(0, 60), model: call.model, outcome: call.outcome,
         input_tokens: call.inputTokens ?? null, output_tokens: call.outputTokens ?? null,
-        tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: 0, credits,
+        tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: call.costUsd ?? 0, credits,
         topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null, source_id: call.sourceId ?? null,
         ...(call.ladder ? {
           ladder_run: call.ladder.run || null, rung: call.ladder.rung, check_result: call.ladder.result, failed_checks: call.ladder.failed.slice(0, 12).map((f) => f.slice(0, 80)),
@@ -113,6 +115,8 @@ const JOB_NAMES: [RegExp, string][] = [
   [/^events_reading$/, 'Events reading'],
   [/^event_writing$|^event_copy$/, 'Event writing'],
   [/^image_generation$|picture|illustrat/, 'Pictures'],
+  [/^animation$/, 'Animations'],
+  [/^scrape$|^source_resilience$/, 'Page fetching'],
   [/^slide-|^post-copy|^deepseek|story|rewrite/, 'Stories'],
   [/^event-category-check$|^tagging$|^place-check$|^classify-stories$|taxonomy/, 'Sorting and tags'],
 ];
@@ -210,11 +214,17 @@ export function spendAlerts(rows: SpendRow[], day: string, daysInMonth: number, 
 }
 
 /** The breakdown shown under the alerts: one line per job and model for the day. */
-export function spendBreakdown(rows: SpendRow[], day: string): { job: string; model: string; calls: number; credits: number; usd: number; refused: number }[] {
-  const out = new Map<string, { job: string; model: string; calls: number; credits: number; usd: number; refused: number }>();
+const PROVIDER_NAMES: [RegExp, string][] = [[/^gateway$/, 'Lovable gateway'], [/^deepseek/, 'DeepSeek'], [/^openai/, 'OpenAI'], [/^replicate/, 'Replicate'], [/^firecrawl/, 'Firecrawl']];
+export function providerName(provider: string): string {
+  for (const [re, name] of PROVIDER_NAMES) if (re.test(provider)) return name;
+  return provider;
+}
+
+export function spendBreakdown(rows: SpendRow[], day: string): { job: string; provider: string; model: string; calls: number; credits: number; usd: number; refused: number }[] {
+  const out = new Map<string, { job: string; provider: string; model: string; calls: number; credits: number; usd: number; refused: number }>();
   for (const r of rows.filter((x) => x.day === day)) {
-    const k = `${jobName(r.job)}|${r.model || r.provider}`;
-    const cur = out.get(k) ?? { job: jobName(r.job), model: r.model || r.provider, calls: 0, credits: 0, usd: 0, refused: 0 };
+    const k = `${jobName(r.job)}|${providerName(r.provider)}|${r.model || r.provider}`;
+    const cur = out.get(k) ?? { job: jobName(r.job), provider: providerName(r.provider), model: r.model || r.provider, calls: 0, credits: 0, usd: 0, refused: 0 };
     cur.calls += r.calls; cur.credits += r.credits; cur.usd += r.usd; cur.refused += r.refused;
     out.set(k, cur);
   }

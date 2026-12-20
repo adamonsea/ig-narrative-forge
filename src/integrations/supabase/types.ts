@@ -7023,6 +7023,7 @@ export type Database = {
           parliamentary_last_collection_at: string | null
           parliamentary_last_weekly_roundup_at: string | null
           parliamentary_tracking_enabled: boolean | null
+          picture_style_card: Json | null
           pinned_at: string | null
           pinned_daily_led_at: string | null
           pinned_story_id: string | null
@@ -7112,6 +7113,7 @@ export type Database = {
           parliamentary_last_collection_at?: string | null
           parliamentary_last_weekly_roundup_at?: string | null
           parliamentary_tracking_enabled?: boolean | null
+          picture_style_card?: Json | null
           pinned_at?: string | null
           pinned_daily_led_at?: string | null
           pinned_story_id?: string | null
@@ -7200,6 +7202,7 @@ export type Database = {
           parliamentary_last_collection_at?: string | null
           parliamentary_last_weekly_roundup_at?: string | null
           parliamentary_tracking_enabled?: boolean | null
+          picture_style_card?: Json | null
           pinned_at?: string | null
           pinned_daily_led_at?: string | null
           pinned_story_id?: string | null

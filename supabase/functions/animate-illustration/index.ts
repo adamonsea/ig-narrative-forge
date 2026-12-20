@@ -2,6 +2,7 @@ import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { getUser, unauthorized, topicIdForStory } from '../_shared/auth.ts';
+import { ANIMATION_CREDITS, ANIMATION_COST_USD } from '../_shared/rateCard.ts';
 import { topicOwner, isBillingEnforced, meterUsage, logApiUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts';
 
 const corsHeaders = {
@@ -20,6 +21,7 @@ interface QualityConfig {
   resolution: string;
   creditCost: number;
   estimatedApiCost: string;
+  costUsd: number;
 }
 
 const QUALITY_CONFIGS: Record<AnimationQuality, QualityConfig> = {
@@ -28,16 +30,18 @@ const QUALITY_CONFIGS: Record<AnimationQuality, QualityConfig> = {
     modelVersion: '9c49fe41d6b2a0e62199dc96bee4a9dd3565a4c563f9b80998358f14322c34f6',
     modelSlug: 'wan-video/wan-2.2-i2v-a14b',
     resolution: '720p',
-    creditCost: 50,
+    creditCost: ANIMATION_CREDITS.standard,
     estimatedApiCost: '$1.00',
+    costUsd: ANIMATION_COST_USD.standard,
   },
   fast: {
     // Wan 2.2 i2v Fast - 480p, optimized for speed and cost
     modelVersion: 'febae7d9656309cf8c5df4842b27ae4768c0e47a0e1ce443a5ae81f896956134',
     modelSlug: 'wan-video/wan-2.2-i2v-fast',
     resolution: '480p',
-    creditCost: 8,
+    creditCost: ANIMATION_CREDITS.fast,
     estimatedApiCost: '$0.08',
+    costUsd: ANIMATION_COST_USD.fast,
   },
 };
 
@@ -377,7 +381,7 @@ serve(async (req) => {
       payerId, topicId, actor: isSystem ? 'system' : 'user', kind: 'animation',
       credits: qualityConfig.creditCost, refId: storyId, charged: Boolean(reservedUserId && reservationKey),
     });
-    await logApiUsage(supabase, { service_name: 'replicate-wan', operation: 'animation', user_id: payerId, topic_id: topicId });
+    await logApiUsage(supabase, { service_name: 'replicate-wan', operation: 'animation', user_id: payerId, topic_id: topicId, cost_usd: qualityConfig.costUsd, model: qualityConfig.modelSlug, outcome: 'ok' });
 
     // Get updated credits balance
     const { data: updatedCredits } = payerId ? await supabase
