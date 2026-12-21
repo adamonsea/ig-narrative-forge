@@ -50,7 +50,8 @@ function stripFences(text: string): string {
   return text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
 }
 
-export async function extractArticleWithAi(url: string): Promise<AiExtractedArticle | null> {
+/** `meta` = the feed and news source the page is read for, recorded with the call. */
+export async function extractArticleWithAi(url: string, meta: { topicId?: string | null; sourceId?: string | null; test?: boolean } = {}): Promise<AiExtractedArticle | null> {
   const apiKey = Deno.env.get('LOVABLE_API_KEY');
   if (!apiKey) {
     console.warn('AI extraction skipped: LOVABLE_API_KEY not configured');
@@ -113,13 +114,13 @@ export async function extractArticleWithAi(url: string): Promise<AiExtractedArti
   if (!response.ok) {
     const body = await response.text().catch(() => '');
     console.warn(`AI extraction gateway error [${response.status}] for ${url}: ${body.slice(0, 300)}`);
-    await recordAiCall({ job: 'page-extraction', provider: 'gateway', model: MODEL, outcome: aiOutcome(response.status, body) });
+    await recordAiCall({ job: 'page-extraction', provider: 'gateway', model: MODEL, outcome: aiOutcome(response.status, body), ...meta });
     return null;
   }
 
   try {
     const data = await response.json();
-    await recordAiCall({ job: 'page-extraction', provider: 'gateway', model: MODEL, outcome: 'ok', inputTokens: data?.usage?.prompt_tokens ?? null, outputTokens: data?.usage?.completion_tokens ?? null });
+    await recordAiCall({ job: 'page-extraction', provider: 'gateway', model: MODEL, outcome: 'ok', inputTokens: data?.usage?.prompt_tokens ?? null, outputTokens: data?.usage?.completion_tokens ?? null, ...meta });
     const raw = data?.choices?.[0]?.message?.content;
     if (!raw) return null;
     const parsed = JSON.parse(stripFences(String(raw)));

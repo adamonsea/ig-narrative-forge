@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS public.api_usage_source_created_idx;

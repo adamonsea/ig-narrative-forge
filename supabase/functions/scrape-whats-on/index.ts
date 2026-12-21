@@ -109,13 +109,13 @@ async function readSafely(reader: EventReader, url: string, fallbackName: string
  * its model pass run once, keeping the worker under its compute limit.
  */
 const recentReads = new Map<string, { at: number; result: Promise<ReaderResult> }>();
-function readShared(reader: EventReader, url: string, fallbackName: string): Promise<ReaderResult> {
-  const key = `${reader.kind}|${url}`;
+function readShared(reader: EventReader, url: string, fallbackName: string, topicId: string | null = null): Promise<ReaderResult> {
+  const key = `${reader.kind}|${url}|${topicId ?? ''}`;
   const now = Date.now();
   for (const [k, v] of recentReads) if (now - v.at > 120_000) recentReads.delete(k);
   const hit = recentReads.get(key);
   if (hit) return hit.result;
-  const result = readSafely(reader, url, fallbackName);
+  const result = readSafely(reader, url, fallbackName, null, { topicId });
   recentReads.set(key, { at: now, result });
   result.then((r) => { if (r.error) recentReads.delete(key); });
   return result;
@@ -597,8 +597,8 @@ async function discoverShops(supabase: Db, topicId: string, url?: string) {
   const pasted = url ? platformOf(url) : null;
   const platforms = pasted ? [pasted] : TICKET_PLATFORMS;
   const [searchLinks, platformLinks] = await Promise.all([
-    Promise.all(discoveryQueries(term || '', platforms).map((q) => firecrawlSearch(q, 20))).then((l) => l.flat()),
-    pasted ? Promise.all(platforms.map((p) => firecrawlMap(`https://www.${p.domain}`))).then((l) => l.flat()) : Promise.resolve([] as string[]),
+    Promise.all(discoveryQueries(term || '', platforms).map((q) => firecrawlSearch(q, 20, { topicId }))).then((l) => l.flat()),
+    pasted ? Promise.all(platforms.map((p) => firecrawlMap(`https://www.${p.domain}`, undefined, { topicId }))).then((l) => l.flat()) : Promise.resolve([] as string[]),
   ]);
   const { data: existing } = await supabase.from('event_sources').select('url, name').eq('topic_id', topicId);
   const mine = new Map<string, string>();
@@ -774,7 +774,7 @@ Deno.serve(async (req) => {
       if (!ev) return json({ error: 'Not found' }, 404);
       if (!isSystem && !(await userOwnsTopic(supabase, user!.id, ev.topic_id))) return json({ error: 'Not your feed' }, 403);
       // `ladder` is a test-only override for previews run by the system; an owner's call always uses the job's ladder
-      const result = await generateEventCopy(supabase, { eventId: body.eventId, dryRun: body.dryRun, force: body.force, postDate: body.postDate, ...(isSystem && body.dryRun && body.ladder ? { ladder: body.ladder } : {}) });
+      const result = await generateEventCopy(supabase, { eventId: body.eventId, dryRun: body.dryRun, force: body.force, postDate: body.postDate, ...(isSystem && body.dryRun && body.ladder ? { ladder: body.ladder } : {}), ...(isSystem && body.dryRun ? { test: true } : {}) });
       // Out of credits is an expected outcome (approval writes run in the background), not a failure
       return json(result, result.error && result.error !== 'Not enough credits' ? 400 : 200);
     }
@@ -820,7 +820,7 @@ Deno.serve(async (req) => {
       const kind = shop ? 'ticket_shop' : detected;
       const url = shop ?? pasted;
       const reader = readerFor(kind);
-      const result = await readShared(reader, url, hostOf(url));
+      const result = await readShared(reader, url, hostOf(url), body.topicId);
       const { verdicts, scores } = await judgeAndScore(supabase, profiles, body.topicId, result.events, url, ("name" in body ? body.name : undefined) || result.name);
       const summary = summarise(kind, result, verdicts);
       if (body.action === 'preview') return json({ success: true, ...summary });
@@ -865,7 +865,7 @@ Deno.serve(async (req) => {
         if (clash) return json({ error: 'That address is already in your list.' }, 409);
         const kind = await detectKind(newUrl);
         const reader = readerFor(kind);
-        const result = await readSafely(reader, newUrl, hostOf(newUrl));
+        const result = await readSafely(reader, newUrl, hostOf(newUrl), null, { topicId: source.topic_id, sourceId: source.id });
         const { verdicts, scores } = await judgeAndScore(supabase, profiles, source.topic_id, result.events, newUrl, body.name || source.name);
         if (result.error) return json({ success: false, ...summarise(kind, result, verdicts) }, 422);
         await mirrorLegacyCalendarUrl(supabase, source, kind === 'calendar_feed' ? newUrl : null);

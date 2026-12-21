@@ -476,6 +476,7 @@ export type Database = {
           fallback_reason: string | null
           id: string
           input_tokens: number | null
+          is_test: boolean
           item_ref: string | null
           job_run_id: string | null
           kinds: string[] | null
@@ -503,6 +504,7 @@ export type Database = {
           fallback_reason?: string | null
           id?: string
           input_tokens?: number | null
+          is_test?: boolean
           item_ref?: string | null
           job_run_id?: string | null
           kinds?: string[] | null
@@ -529,6 +531,7 @@ export type Database = {
           fallback_reason?: string | null
           id?: string
           input_tokens?: number | null
+          is_test?: boolean
           item_ref?: string | null
           job_run_id?: string | null
           kinds?: string[] | null
@@ -8382,6 +8385,15 @@ export type Database = {
           model: string
           provider: string
           refused: number
+          usd: number
+        }[]
+      }
+      ai_test_spend_daily: {
+        Args: { p_days?: number }
+        Returns: {
+          calls: number
+          credits: number
+          day: string
           usd: number
         }[]
       }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiOutcome, balanceAlert, DEEPSEEK_BALANCE, fallbackAlert, fallbackReason, gatewayCredits, jobName, parseDeepseekBalance, spendAlerts, type SpendRow } from "../../supabase/functions/_shared/aiSpend";
+import { aiOutcome, balanceAlert, DEEPSEEK_BALANCE, fallbackAlert, fallbackReason, gatewayCredits, jobName, parseDeepseekBalance, spendAlerts, testSpendLine, type SpendRow } from "../../supabase/functions/_shared/aiSpend";
 
 const row = (day: string, job: string, credits: number, extra: Partial<SpendRow> = {}): SpendRow =>
   ({ day, job, provider: "gateway", model: "openai/gpt-6-astra", calls: 10, refused: 0, failed: 0, credits, usd: 0, ...extra });
@@ -83,5 +83,18 @@ describe("DeepSeek watch", () => {
     expect(alert.urgent).toBe(true);
     expect(fallbackAlert(rows, "2026-12-16")).toEqual(expect.objectContaining({ urgent: false, title: "9 calls fell back from DeepSeek to the Lovable gateway" }));
     expect(fallbackAlert(rows, "2026-12-15")).toBeNull();
+  });
+});
+
+describe("test and replay runs", () => {
+  it("are shown on their own line with their spend, and only for the day asked", () => {
+    const rows = [{ day: "2026-12-19", calls: 4, credits: 0.2, usd: 0 }, { day: DAY, calls: 108, credits: 10.18, usd: 0.012 }];
+    expect(testSpendLine(rows, DAY)).toBe("Tests and replays, not counted above: 108 calls, 10.2 credits and $0.01.");
+    expect(testSpendLine(rows, "2026-12-18")).toBeNull();
+    expect(testSpendLine([{ day: DAY, calls: 1, credits: 0, usd: 0 }], DAY)).toBe("Tests and replays, not counted above: 1 call.");
+  });
+  it("counts Firecrawl fetches for events sources and source finding as page fetching", () => {
+    expect(jobName("events_fetch")).toBe("Page fetching");
+    expect(jobName("source_discovery")).toBe("Page fetching");
   });
 });

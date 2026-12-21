@@ -4,6 +4,14 @@
  * Works with a direct key (fc-…) or a Lovable connection key (lovc_…) via the gateway.
  */
 
+import { FIRECRAWL_PAGE_USD, aiOutcome, recordAiCall } from '../_shared/aiSpend.ts';
+
+/** The feed and events source a paid fetch is for, recorded with the call. */
+export interface FetchMeta { topicId?: string | null; sourceId?: string | null; test?: boolean }
+/** One record per Firecrawl call: `credits` is Firecrawl's own count for that kind of call. */
+const note = (job: string, kind: string, status: number | null, credits: number, meta: FetchMeta) =>
+  recordAiCall({ job, provider: 'firecrawl', model: kind, outcome: aiOutcome(status), costUsd: status != null && status >= 200 && status < 300 ? credits * FIRECRAWL_PAGE_USD : 0, ...meta });
+
 const DIRECT = 'https://api.firecrawl.dev/v2';
 const GATEWAY = 'https://connector-gateway.lovable.dev/firecrawl/v2';
 
@@ -21,7 +29,7 @@ function endpoint(): { base: string; headers: Record<string, string> } | null {
 export const firecrawlAvailable = () => endpoint() !== null;
 
 /** The page's raw HTML, or null when Firecrawl isn't set up or the page couldn't be read. */
-export async function firecrawlRawHtml(url: string, timeoutMs = 45000, retried = false): Promise<string | null> {
+export async function firecrawlRawHtml(url: string, timeoutMs = 45000, retried = false, meta: FetchMeta = {}): Promise<string | null> {
   const ep = endpoint();
   if (!ep) return null;
   try {
@@ -33,8 +41,9 @@ export async function firecrawlRawHtml(url: string, timeoutMs = 45000, retried =
     if (res.status === 429 && !retried) {
       const wait = Math.min(30, Number((await res.json().catch(() => ({})))?.retry_after_seconds) || 6);
       await new Promise((r) => setTimeout(r, wait * 1000));
-      return firecrawlRawHtml(url, timeoutMs, true);
+      return firecrawlRawHtml(url, timeoutMs, true, meta);
     }
+    await note('events_fetch', 'scrape', res.status, 1, meta);
     if (!res.ok) {
       console.warn(`firecrawl scrape ${url} failed [${res.status}]: ${(await res.text()).slice(0, 300)}`);
       return null;
@@ -43,12 +52,13 @@ export async function firecrawlRawHtml(url: string, timeoutMs = 45000, retried =
     return data?.data?.rawHtml ?? null;
   } catch (e) {
     console.warn('firecrawl scrape error', e instanceof Error ? e.message : e);
+    await note('events_fetch', 'scrape', null, 0, meta);
     return null;
   }
 }
 
 /** Web search result links for a query (no page content). */
-export async function firecrawlSearch(query: string, limit = 20): Promise<string[]> {
+export async function firecrawlSearch(query: string, limit = 20, meta: FetchMeta = {}): Promise<string[]> {
   const ep = endpoint();
   if (!ep) return [];
   try {
@@ -56,6 +66,8 @@ export async function firecrawlSearch(query: string, limit = 20): Promise<string
       method: 'POST', headers: ep.headers, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ query, limit }),
     });
+    // Firecrawl counts 2 credits per 10 search results asked for
+    await note('source_discovery', 'search', res.status, Math.ceil(limit / 10) * 2, meta);
     if (!res.ok) {
       console.warn(`firecrawl search failed [${res.status}]: ${(await res.text()).slice(0, 300)}`);
       return [];
@@ -70,7 +82,7 @@ export async function firecrawlSearch(query: string, limit = 20): Promise<string
 }
 
 /** Every address Firecrawl can find on a site, subdomains included (no page content). */
-export async function firecrawlMap(url: string, limit = 5000): Promise<string[]> {
+export async function firecrawlMap(url: string, limit = 5000, meta: FetchMeta = {}): Promise<string[]> {
   const ep = endpoint();
   if (!ep) return [];
   try {
@@ -78,6 +90,7 @@ export async function firecrawlMap(url: string, limit = 5000): Promise<string[]>
       method: 'POST', headers: ep.headers, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ url, includeSubdomains: true, limit }),
     });
+    await note('source_discovery', 'map', res.status, 1, meta);
     if (!res.ok) {
       console.warn(`firecrawl map failed [${res.status}]: ${(await res.text()).slice(0, 300)}`);
       return [];

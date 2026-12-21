@@ -25,6 +25,9 @@ export function gatewayCredits(model: string, inputTokens: number | null | undef
   return Math.round((inputTokens * p.input + outputTokens * p.output) * 1e6) / 1e6;
 }
 
+/** What one Firecrawl page costs in US dollars (Hobby plan rate), recorded with every paid page fetch. */
+export const FIRECRAWL_PAGE_USD = 0.006;
+
 /** DeepSeek balance levels, in US dollars: warn below the first, urgent below the second. Change both here. */
 export const DEEPSEEK_BALANCE = { warnUsd: 10, urgentUsd: 5 };
 
@@ -77,6 +80,8 @@ export interface AiCall {
   userId?: string | null;
   /** The events source a reading call was for. */
   sourceId?: string | null;
+  /** A test or replay run of ours: kept out of the daily spend check and shown on its own line. */
+  test?: boolean;
   /** Set on the gateway call that ran because DeepSeek did not answer. */
   fallbackReason?: FallbackReason | null;
   /** Set when the call was one rung of a model ladder (modelLadder.ts). */
@@ -97,7 +102,7 @@ export async function recordAiCall(call: AiCall): Promise<void> {
       body: JSON.stringify({
         service_name: call.provider, operation: call.job.slice(0, 60), model: call.model, outcome: call.outcome,
         input_tokens: call.inputTokens ?? null, output_tokens: call.outputTokens ?? null,
-        tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: call.costUsd ?? 0, credits,
+        tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: call.costUsd ?? 0, credits, is_test: call.test === true,
         topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null, source_id: call.sourceId ?? null,
         ...(call.ladder ? {
           ladder_run: call.ladder.run || null, rung: call.ladder.rung, check_result: call.ladder.result, failed_checks: call.ladder.failed.slice(0, 12).map((f) => f.slice(0, 80)),
@@ -116,7 +121,7 @@ const JOB_NAMES: [RegExp, string][] = [
   [/^event_writing$|^event_copy$/, 'Event writing'],
   [/^image_generation$|picture|illustrat/, 'Pictures'],
   [/^animation$/, 'Animations'],
-  [/^scrape$|^source_resilience$/, 'Page fetching'],
+  [/^scrape$|^source_resilience$|^events_fetch$|^source_discovery$/, 'Page fetching'],
   [/^slide-|^post-copy|^deepseek|story|rewrite/, 'Stories'],
   [/^event-category-check$|^tagging$|^place-check$|^classify-stories$|taxonomy/, 'Sorting and tags'],
 ];
@@ -162,6 +167,16 @@ export function fallbackAlert(rows: FallbackRow[], day: string): SpendAlert | nu
 }
 
 const round = (n: number) => Math.round(n * 10) / 10;
+
+/** One row of ai_test_spend_daily: our own test and replay runs on a London day. */
+export interface TestSpendRow { day: string; calls: number; credits: number; usd: number }
+/** The separate line for test and replay runs; null when there were none that day. Never part of an alert. */
+export function testSpendLine(rows: TestSpendRow[], day: string): string | null {
+  const r = rows.find((x) => x.day === day);
+  if (!r || r.calls <= 0) return null;
+  const spend = [r.credits > 0 ? `${round(r.credits)} credits` : '', r.usd > 0 ? `$${r.usd.toFixed(2)}` : ''].filter(Boolean).join(' and ');
+  return `Tests and replays, not counted above: ${r.calls} call${r.calls === 1 ? '' : 's'}${spend ? `, ${spend}` : ''}.`;
+}
 
 /**
  * `day` is the complete London day being judged (yesterday); `rows` cover it and the 7 days before.

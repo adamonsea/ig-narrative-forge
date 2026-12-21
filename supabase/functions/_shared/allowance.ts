@@ -173,7 +173,7 @@ export async function meterUsage(service: any, input: MeterInput): Promise<Meter
 }
 
 /** Log a provider call to api_usage with payer and feed. Never throws. */
-export async function logApiUsage(service: any, row: { service_name: string; operation: string; cost_usd?: number; tokens_used?: number; user_id?: string | null; topic_id?: string | null; region?: string | null; model?: string | null; outcome?: 'ok' | 'failed' | 'refused' | null }) {
+export async function logApiUsage(service: any, row: { service_name: string; operation: string; cost_usd?: number; tokens_used?: number; user_id?: string | null; topic_id?: string | null; region?: string | null; model?: string | null; outcome?: 'ok' | 'failed' | 'refused' | null; /** the news or events source a paid read was for */ source_id?: string | null; is_test?: boolean }) {
   try {
     const { error } = await service.from('api_usage').insert({ tokens_used: 0, cost_usd: 0, region: null, ...row });
     if (error) console.warn('api_usage insert failed (non-critical):', error.message);

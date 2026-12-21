@@ -7,6 +7,7 @@ import { robotsAllows } from './robotsPolicy.ts';
 import { isLookout, lookoutPlace, outsideNetworkSection } from './lookout.ts';
 import { parseNearbyPlaces } from './news-values.ts';
 import { logApiUsage } from './allowance.ts';
+import { FIRECRAWL_PAGE_USD } from './aiSpend.ts';
 
 export function readPage(html: string, url: string): {items:SourceItem[];links:string[]} {
   if(!html || /captcha|cf-chl-|Just a moment|Verify you are human/i.test(html.slice(0,10000))) return {items:[],links:[]};
@@ -53,7 +54,7 @@ export async function probeSource(service:any, topicId:string, url:string, optio
     firecrawlUsed=true;
     const headers:Record<string,string>={'Content-Type':'application/json',Authorization:`Bearer ${gateway?lovable:key}`};if(gateway)headers['X-Connection-Api-Key']=key;
     const res=await fetch(`${gateway?'https://connector-gateway.lovable.dev/firecrawl/v2':'https://api.firecrawl.dev/v2'}/scrape`,{method:'POST',headers,signal:AbortSignal.timeout(30000),body:JSON.stringify({url:u,formats:['rawHtml'],onlyMainContent:false})});
-    await logApiUsage(service,{service_name:'firecrawl',operation:'source_resilience',topic_id:topicId,user_id:topic.created_by,cost_usd:0});
+    await logApiUsage(service,{service_name:'firecrawl',operation:'source_resilience',topic_id:topicId,user_id:topic.created_by,cost_usd:FIRECRAWL_PAGE_USD,source_id:options.sourceId??null,outcome:res.ok?'ok':'failed'});
     if(!res.ok){console.warn('Source repair provider',res.status,(await res.text()).slice(0,300));return null;}const body=await res.json();return body?.data?.rawHtml??null;
   };
   try {

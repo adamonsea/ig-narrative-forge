@@ -119,7 +119,7 @@ export async function attemptDeepRecovery(
     const articles: any[] = [];
     let aiPagesUsed = 0;
     for (const candidate of fresh.slice(0, budgetLeft)) {
-      const extracted = await extractArticleWithAi(candidate.url);
+      const extracted = await extractArticleWithAi(candidate.url, { topicId: params.topicId, sourceId: params.sourceId });
       aiPagesUsed++;
       if (extracted) {
         articles.push({

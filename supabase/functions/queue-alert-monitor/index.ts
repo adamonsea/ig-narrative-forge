@@ -6,7 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
-import { balanceAlert, fallbackAlert, fetchDeepseekBalance, ladderAlerts, spendAlerts, spendBreakdown, type FallbackRow, type LadderItemsRow, type LadderRungRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
+import { balanceAlert, fallbackAlert, fetchDeepseekBalance, ladderAlerts, spendAlerts, spendBreakdown, testSpendLine, type FallbackRow, type LadderItemsRow, type LadderRungRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
 import { ESCALATION_ALERT } from "../_shared/modelLadder.ts";
 
 const corsHeaders = {
@@ -201,6 +201,9 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
       day: String(r.day), job: r.job, rung: Number(r.rung), model: r.model, calls: Number(r.calls), credits: Number(r.credits), passed: Number(r.passed),
       failed: Number(r.failed), flagged: Number(r.flagged), errors: Number(r.errors), samples: Number(r.samples), mismatches: Number(r.mismatches),
     })).sort((a, b) => a.job.localeCompare(b.job) || a.rung - b.rung);
+    // Our own test and replay runs: left out of the figures above, shown on their own line.
+    const { data: testData } = await supabase.rpc("ai_test_spend_daily", { p_days: 2 });
+    const tests = testSpendLine(((testData ?? []) as any[]).map((r) => ({ day: String(r.day), calls: Number(r.calls), credits: Number(r.credits), usd: Number(r.usd) })), day);
     const [y, m] = london(new Date()).split("-").map(Number);
     const alerts = [
       balanceAlert(deepseekUsd),
@@ -217,11 +220,11 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
       await new Resend(resendApiKey).emails.send({
         from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
         subject: `${alerts[0]!.urgent ? "Urgent: " : "AI spend check: "}${alerts[0]!.title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`,
-        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Provider</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>${rungLines ? `<p>By rung (cheapest first):</p><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="right">Rung</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Credits</th><th align="right">Passed</th><th align="right">Failed</th><th align="right">Check reads</th></tr>${rungLines}</table>` : ""}`,
+        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Provider</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>${tests ? `<p>${escapeHtml(tests)}</p>` : ""}${rungLines ? `<p>By rung (cheapest first):</p><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="right">Rung</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Credits</th><th align="right">Passed</th><th align="right">Failed</th><th align="right">Check reads</th></tr>${rungLines}</table>` : ""}`,
       });
     }
     await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
-    return { day, alerts, rungs };
+    return { day, alerts, rungs, tests };
   } catch (e) { console.error("AI spend check failed", e); return null; }
 }
 

@@ -53,6 +53,8 @@ export interface LlmFetchOptions {
   /** Recorded with the call, so spend can be read per feed and per events source. */
   topicId?: string | null;
   sourceId?: string | null;
+  /** A test or replay run: recorded as a test. */
+  test?: boolean;
   /** The caller records the call itself (a model-ladder rung, which records its check result too). */
   noRecord?: boolean;
 }
@@ -128,7 +130,7 @@ export async function llmFetch(
     let usage: { prompt_tokens?: number; completion_tokens?: number } | null = null;
     if (resp && !body.stream) usage = await resp.clone().json().then((d) => d?.usage ?? null).catch(() => null);
     if (options.noRecord) return;
-    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null, fallbackReason: reason, topicId: options.topicId ?? null, sourceId: options.sourceId ?? null });
+    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null, fallbackReason: reason, topicId: options.topicId ?? null, sourceId: options.sourceId ?? null, ...(options.test ? { test: true } : {}) });
   };
 
   for (let i = 0; i < available.length; i++) {

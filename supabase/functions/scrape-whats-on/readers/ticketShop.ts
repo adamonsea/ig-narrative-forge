@@ -10,7 +10,7 @@ import { ticketShopOrigin } from '../platforms.ts';
 import { addDays, londonToday } from '../extract.ts';
 import { allowedByRobots, DAYS_AHEAD } from '../read.ts';
 import { toPlainText } from './calendarFeed.ts';
-import { firecrawlRawHtml } from '../firecrawl.ts';
+import { firecrawlRawHtml, type FetchMeta } from '../firecrawl.ts';
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; CuratrEvents/1.0; +https://curatr.pro)';
 const MAX_PAGES = 3;
@@ -154,7 +154,7 @@ export function shopName(data: Record<string, unknown>, origin: string): string 
 
 // ---------- network ----------
 
-async function fetchShopPage(url: string): Promise<Record<string, unknown> | null> {
+async function fetchShopPage(url: string, meta: FetchMeta = {}): Promise<Record<string, unknown> | null> {
   try {
     const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' }, redirect: 'follow', signal: AbortSignal.timeout(15000) });
     const html = await res.text();
@@ -163,7 +163,7 @@ async function fetchShopPage(url: string): Promise<Record<string, unknown> | nul
       if (data) return data;
     }
   } catch { /* fall through to Firecrawl */ }
-  const html = await firecrawlRawHtml(url);
+  const html = await firecrawlRawHtml(url, undefined, false, meta);
   return html ? shopPageData(html) : null;
 }
 
@@ -173,7 +173,8 @@ export const ticketShopReader: EventReader = {
   externalId: (sourceId, key) => `${sourceId}:${key}`,
   detect: (url) => Promise.resolve(ticketShopOrigin(url) !== null),
 
-  async read(url): Promise<ReaderResult> {
+  async read(url, _prior, opts): Promise<ReaderResult> {
+    const meta: FetchMeta = { topicId: opts?.topicId ?? null, sourceId: opts?.sourceId ?? null };
     const origin = ticketShopOrigin(url);
     if (!origin) return { events: [], method: null, name: url, error: 'That isn’t an organiser’s ticket shop.' };
     const fallbackName = new URL(origin).hostname.split('.')[0];
@@ -190,7 +191,7 @@ export const ticketShopReader: EventReader = {
       const events: ReaderEvent[] = [];
       let next: string | null = start;
       for (let page = 0; next && page < MAX_PAGES; page++) {
-        const data = await fetchShopPage(next);
+        const data = await fetchShopPage(next, meta);
         if (!data) break;
         reached = true;
         if (page === 0) { name = shopName(data, origin); listed = start.endsWith('/') && hasEventLists(data); }

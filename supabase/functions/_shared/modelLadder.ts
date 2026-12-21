@@ -195,12 +195,12 @@ export async function underSampleCap(job: LadderJob, random = Math.random): Prom
 }
 
 /** One api_usage row per rung, with its check result. */
-export function recordLadderCall(r: RungRecord, extra: { topicId?: string | null; sourceId?: string | null } = {}): Promise<void> {
+export function recordLadderCall(r: RungRecord, extra: { topicId?: string | null; sourceId?: string | null; test?: boolean } = {}): Promise<void> {
   const m = MODELS[r.model];
   return recordAiCall({
     job: r.job, provider: m.provider, model: m.id, outcome: r.usage.outcome,
     inputTokens: r.usage.inputTokens ?? null, outputTokens: r.usage.outputTokens ?? null,
-    topicId: extra.topicId ?? null, sourceId: extra.sourceId ?? null,
+    topicId: extra.topicId ?? null, sourceId: extra.sourceId ?? null, ...(extra.test ? { test: true } : {}),
     ladder: { run: r.run, rung: r.rung, result: r.result, failed: r.failed, kinds: r.kinds, itemRef: r.itemRef, escalated: r.escalated },
   });
 }

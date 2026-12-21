@@ -20,7 +20,7 @@ export const READER_MODEL_IDS = Object.fromEntries(Object.entries(MODELS).map(([
 /** Characters of page text sent to the reader at most. */
 export const READER_MAX_CHARS = 24000;
 
-export interface ReadMeta { sourceId?: string | null; topicId?: string | null }
+export interface ReadMeta { sourceId?: string | null; topicId?: string | null; /** a test or replay run of ours: recorded as a test */ test?: boolean }
 
 const CandidateSchema = z.object({
   events: z.array(z.object({
@@ -101,7 +101,7 @@ async function viaDeepseek(prompt: string, meta: ReadMeta): Promise<Reading> {
         thinking: { type: 'disabled' },
         messages: [{ role: 'system', content: CHEAPER_INSTRUCTIONS + JSON_SHAPE }, { role: 'user', content: prompt }],
       },
-    }, { context: 'events_reading', deepseekOnly: true, noRecord: true, sourceId: meta.sourceId, topicId: meta.topicId });
+    }, { context: 'events_reading', deepseekOnly: true, noRecord: true, sourceId: meta.sourceId, topicId: meta.topicId, ...(meta.test ? { test: true } : {}) });
     if (!resp.ok) return failed(resp.status, (await resp.text().catch(() => '')).slice(0, 400));
     const data = await resp.json();
     const raw = String(data?.choices?.[0]?.message?.content ?? '').replace(/^```(?:json)?\s*|\s*```$/g, '');

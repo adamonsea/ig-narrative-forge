@@ -6,7 +6,7 @@
  */
 import type { PriorRead } from '../pageFingerprint.ts';
 /** The reader chosen for this source, and what the reading call is recorded against. */
-export interface ReadOptions { model?: string | null; sourceId?: string | null; topicId?: string | null; /** the page's last accepted read, and whether to try one rung lower (text-read pages) */ lastGood?: unknown; stepDown?: boolean }
+export interface ReadOptions { model?: string | null; sourceId?: string | null; topicId?: string | null; /** the page's last accepted read, and whether to try one rung lower (text-read pages) */ lastGood?: unknown; stepDown?: boolean; /** a test or replay run of ours: recorded as a test */ test?: boolean }
 export type EventSourceKind = 'whats_on_page' | 'calendar_feed' | 'ticket_shop';
 
 export interface ReaderEvent {

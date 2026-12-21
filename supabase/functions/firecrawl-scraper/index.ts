@@ -65,7 +65,8 @@ function extractArticlesFromMarkdown(markdown: string, sourceUrl: string): Extra
 async function trackUsage(
   supabase: ReturnType<typeof createClient>,
   operation: string,
-  topicId?: string
+  topicId?: string,
+  sourceId?: string
 ): Promise<void> {
   try {
     await supabase.from('api_usage').insert({
@@ -74,6 +75,9 @@ async function trackUsage(
       tokens_used: 1, // 1 credit per page
       cost_usd: 0.006, // Hobby plan rate
       region: topicId,
+      topic_id: topicId ?? null,
+      source_id: sourceId ?? null,
+      outcome: 'ok',
     });
   } catch (error) {
     console.warn('Failed to track Firecrawl usage:', error);
@@ -198,7 +202,7 @@ serve(async (req) => {
     }
 
     // Track successful usage
-    await trackUsage(supabase, 'scrape', topicId);
+    await trackUsage(supabase, 'scrape', topicId, sourceId);
 
     // Extract articles from response
     const markdown = data.data?.markdown || data.markdown || '';

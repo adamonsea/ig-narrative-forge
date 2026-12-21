@@ -1,3 +1,10 @@
+## Premium sources: measuring only (21 Dec)
+- [x] Paid reads now carry feed and source: AI page reading for news, Firecrawl for ticket shops, repairs and source finding. Test and replay runs marked as tests, left out of the daily spend check and shown on their own email line. 20 Dec's test runs marked.
+- [x] 108 live sources classed from existing records, no probes: 69 Standard, 36 Premium, 3 Unreadable. List saved to Files.
+- [x] "event_writing rung 1 = Astra, 108 calls": our replay's Astra-only arm (18 events, 6 runs, nothing saved). Not a bug.
+- [ ] Adam: the dollar price of one Lovable credit on his plan, and DeepSeek's price per call, to turn credits into owner prices exactly.
+- [ ] Not built (by design): charging, anything owners see, changes to reading.
+
 ## Super admin clean-up, trimmed (20 Dec)
 - [x] Six areas at their own addresses (overview, customers, agencies, costs, growth, tools) with a one-line description each; old ?tab= links, /admin/ai-costs and the design compare links redirect. Existing panels moved only. Reference-size switch now only in Costs.
 - [x] Stage B: queue manager screen, source cleanup, cartoon bench, experiments screen, waitlist (screens and all six functions; /waitlist/welcome opens home), design compare pages, eight uncalled repair functions and the retired-area switches removed. No calls to any of them in 7 days. Tables and Archive downloads kept.

@@ -311,7 +311,7 @@ async function readFeed(url: string, text: string, type: string, today: string):
  * its kind of page needs it), check each reading, climb one rung while a check fails.
  */
 async function ladderRead(html: string, text: string, url: string, today: string, opts: ReadOptions): Promise<{ events: WhatsOnEvent[]; candidates: number; reader: NonNullable<ReadResult['reader']> } | { error: string }> {
-  const meta = { sourceId: opts.sourceId ?? null, topicId: opts.topicId ?? null };
+  const meta = { sourceId: opts.sourceId ?? null, topicId: opts.topicId ?? null, ...(opts.test ? { test: true } : {}) };
   // The model ladder: start on the rung this page last passed on (or higher if its kind of page needs it),
   // check each reading, and climb one rung while a check fails. The reference reader's reading is always kept.
   const live = opts.forceLadder || LADDER_LIVE.events_reading;
@@ -380,8 +380,8 @@ export async function replayLadder(url: string, opts: ReadOptions = {}) {
   const today = londonToday();
   const text = htmlToText(page.text);
   const [ref, viaLadder] = await Promise.all([
-    listEvents(page.text, text, page.finalUrl, today, DEFAULT_READER, { sourceId: opts.sourceId ?? null, topicId: opts.topicId ?? null }),
-    ladderRead(page.text, text, page.finalUrl, today, { ...opts, forceLadder: true }),
+    listEvents(page.text, text, page.finalUrl, today, DEFAULT_READER, { sourceId: opts.sourceId ?? null, topicId: opts.topicId ?? null, test: true }),
+    ladderRead(page.text, text, page.finalUrl, today, { ...opts, forceLadder: true, test: true }),
   ]);
   if ('fault' in ref) return { error: 'reference reader failed' };
   if ('error' in viaLadder) return { error: viaLadder.error };

@@ -95,7 +95,7 @@ export interface EventCopyResult {
   writer?: { model: string; tried: string[]; failed: string[]; kinds: string[]; stated?: unknown; steps?: unknown; ticket?: unknown };
 }
 
-export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?: boolean; force?: boolean; postDate?: string; /** test only: a ladder to use instead of the job's */ ladder?: readonly RungModel[] }): Promise<EventCopyResult> {
+export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?: boolean; force?: boolean; postDate?: string; /** test only: a ladder to use instead of the job's */ ladder?: readonly RungModel[]; /** a test or replay run of ours: recorded as a test */ test?: boolean }): Promise<EventCopyResult> {
   const { eventId: event_id, dryRun = false, force = false } = opts;
   const postDate = opts.postDate ?? lisbonDate();
   const { data: e } = await db.from('events').select('*').eq('id', event_id).maybeSingle();
@@ -154,7 +154,7 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
     job: 'event_writing', ladder, start, kinds, itemRef: event_id,
     attempt: (model) => suggest(e, profile, sourceText, postDate, model),
     check: (out) => writerCheckFailures(out as never, { event: e, languages, sourceText, eventDate, endDate: e.end_date, postDate, edited }),
-    record: (r) => recordLadderCall(r, { topicId: e.topic_id }),
+    record: (r) => recordLadderCall(r, { topicId: e.topic_id, test: Boolean(opts.test || opts.ladder?.length) }),
     ...(dryRun || opts.ladder?.length ? {} : { sample: { should: () => underSampleCap('event_writing'), differences: (a: Suggestion, t: Suggestion) => writerSampleDifferences(a as never, t as never) } }),
   });
   if (!written.output) throw new Error(written.error ?? 'No AI output');
