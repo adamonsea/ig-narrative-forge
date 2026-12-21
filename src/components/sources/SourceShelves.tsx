@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Loader2, Play, RefreshCw, RotateCcw } from "lucide-react";
+import { ChevronDown, RotateCcw } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -11,15 +12,58 @@ import { SourceCard, SourceIcon, hostOf, type SourceFigure } from "./SourceCard"
 import { isLookout } from "@/lib/lookout";
 import type { ManualGather } from "@/hooks/useManualGather";
 import { SourceGatherControl } from "./SourceGatherControl";
-import { SourceValueLine } from "./SourceValueLine";
-import { SourceCheckLine } from "./SourceCheckLine";
+import { SourceStatusButton } from "./SourceStatusButton";
 import { checkLine } from "@/lib/sourceCheck";
-import { isLowValue, medianCostPerKept } from "@/lib/sourceValue";
+import { feedStatuses, gatherSummary, isPremium, needsALook, sourceStatus, statusKey, type SourceStatus, type SummaryPart } from "@/lib/sourceStatus";
+import { settingsPath } from "@/lib/settingsSections";
+import { useNavigate } from "@/lib/router-compat";
+import { dur } from "@/lib/motion";
+import type { SourceValue } from "@/lib/sourceValue";
 import { NewsSourcePanel, type NewsSourceSettings, type NewsSourceView } from "./NewsSourcePanel";
 
 interface Rhythm { source_id: string; added_at: string | null; last_arrival_at: string | null; arrival_days: string[] | null; last7: number[] | null }
 
-interface NewsCard { source: NewsSourceView; verdict: HealthVerdict; dots: number[]; gap: number | null; lastArrivalAt: string | null; name: string; health: HealthVerdict["health"] }
+interface NewsCard { source: NewsSourceView; verdict: HealthVerdict; dots: number[]; gap: number | null; lastArrivalAt: string | null; name: string; health: HealthVerdict["health"]; status: SourceStatus | null }
+
+/** A source the status lookup has no row for still shows repeated failed reads. */
+const bare = (kind: "news" | "events", id: string): SourceValue => ({ kind, source_id: id, kept: 0, credits: 0, quiet_reads: 0, last_new_at: null, listing: false, needs_review: true });
+/** The card's fill follows its one status; a just-added source with nothing yet stays neutral. */
+const toneOf = (status: SourceStatus | null, verdict: HealthVerdict): HealthVerdict["health"] => status?.tone ?? (verdict.health === "new" ? "new" : "healthy");
+
+/** How long the gather summary stays before it fades. */
+const SUMMARY_MS = 8000;
+const FILTER_LABEL = { attention: "need a look", new: "brought something new", off_topic: "off-topic", cant_read: "can't read" } as const;
+type Filter = { key: keyof typeof FILTER_LABEL; ids?: string[] };
+
+/** One short line after a Gather; each part filters the list. It fades unless the pointer or focus is on it. */
+function GatherSummaryLine({ stamp, lead, parts, onPick }: { stamp: string; lead: string | null; parts: SummaryPart[]; onPick: (p: SummaryPart) => void }) {
+  const [phase, setPhase] = useState<"shown" | "fading" | "gone">("shown");
+  const [held, setHeld] = useState(false);
+  useEffect(() => { setPhase("shown"); }, [stamp]);
+  useEffect(() => {
+    if (held || phase === "gone") return;
+    const id = window.setTimeout(() => setPhase(phase === "shown" ? "fading" : "gone"), phase === "shown" ? SUMMARY_MS : dur.reveal * 1000);
+    return () => window.clearTimeout(id);
+  }, [phase, held]);
+  if (phase === "gone") return null;
+  return (
+    <p role="status" className={cn("flex flex-wrap items-center gap-x-2 text-base text-muted-foreground transition-opacity", phase === "fading" && !held && "opacity-0")}
+      style={{ transitionDuration: `${dur.reveal}s` }}
+      onMouseEnter={() => { setHeld(true); setPhase("shown"); }} onMouseLeave={() => setHeld(false)}
+      onFocus={() => { setHeld(true); setPhase("shown"); }} onBlur={() => setHeld(false)}>
+      {lead && <span>{lead}</span>}
+      {parts.map((part, i) => (
+        <span key={part.key} className="inline-flex items-center gap-x-2">
+          {(i > 0 || lead) && <span aria-hidden="true">·</span>}
+          <button type="button" onClick={() => onPick(part)}
+            className="relative rounded font-medium text-foreground underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {part.text}
+          </button>
+        </span>
+      ))}
+    </p>
+  );
+}
 
 export interface SourceShelvesProps {
   topicId: string;
@@ -99,6 +143,13 @@ export function SourceShelves(p: SourceShelvesProps) {
     }, staleTime: 60_000,
   });
 
+  const now = p.manual.now || Date.now();
+  const values = useMemo(() => p.manual.sourceValues ?? [], [p.manual.sourceValues]);
+  const valueOf = (kind: "news" | "events", id: string) => values.find((v) => v.kind === kind && v.source_id === id);
+  const statuses = useMemo(() => feedStatuses(values, now), [values, now]);
+  const statusFor = (kind: "news" | "events", id: string, failing: boolean): SourceStatus | null =>
+    statuses.get(statusKey(kind, id)) ?? (failing ? sourceStatus(bare(kind, id), null, now) : null);
+
   const cards = useMemo(() => {
     const byId = new Map((rhythm ?? []).map((r) => [r.source_id, r]));
     return p.sources.map<NewsCard>((source) => {
@@ -114,23 +165,32 @@ export function SourceShelves(p: SourceShelvesProps) {
       });
       const heal = heals?.find((h) => h.source_id === source.id);
       const stillBroken = verdict.health === 'failing' && (!r?.last_arrival_at || !heal || Date.parse(r.last_arrival_at) < Date.parse(heal.created_at));
-      return { source: { ...source, heal_state: stillBroken ? heal?.status ?? 'waiting' : undefined, heal_tried: stillBroken ? heal?.tried ?? undefined : undefined, heal_method: stillBroken ? heal?.method : undefined, heal_firecrawl: stillBroken ? heal?.firecrawl_used : undefined, heal_rss_url: stillBroken ? heal?.rss_url : undefined }, verdict, dots: r?.last7 ?? Array(7).fill(0), gap: typicalGapDays(arrivalDays), lastArrivalAt: r?.last_arrival_at ?? null, name: source.source_name, health: verdict.health };
+      return { source: { ...source, heal_state: stillBroken ? heal?.status ?? 'waiting' : undefined, heal_tried: stillBroken ? heal?.tried ?? undefined : undefined, heal_method: stillBroken ? heal?.method : undefined, heal_firecrawl: stillBroken ? heal?.firecrawl_used : undefined, heal_rss_url: stillBroken ? heal?.rss_url : undefined }, verdict, dots: r?.last7 ?? Array(7).fill(0), gap: typicalGapDays(arrivalDays), lastArrivalAt: r?.last_arrival_at ?? null, name: source.source_name, ...(() => { const status = statusFor("news", source.id, verdict.health === "failing"); return { status, health: toneOf(status, verdict) }; })() };
     });
-  }, [p.sources, rhythm, today, heals]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.sources, rhythm, today, heals, statuses]);
 
   const activeNews = cards.filter((c) => c.source.is_active !== false).sort(attentionOrder);
   const archivedNews = cards.filter((c) => c.source.is_active === false).sort((a, b) => a.name.localeCompare(b.name));
 
   const deck = useEventSourcesDeck(p.topicId, p.eventsReloadKey, p.manual);
-  const eventCards = deck.sources.map((s) => ({ ...s, health: s.verdict.health }));
+  const eventCards = deck.sources.map((s) => { const status = statusFor("events", s.id, s.verdict.health === "failing"); return { ...s, status, health: toneOf(status, s.verdict) }; });
   const activeEvents = eventCards.filter((s) => s.is_active !== false).sort(attentionOrder);
   const archivedEvents = eventCards.filter((s) => s.is_active === false).sort((a, b) => a.name.localeCompare(b.name));
 
-  // Value is judged across the sources still switched on; archived ones no longer cost anything.
-  const values = p.manual.sourceValues ?? [];
-  const valueOf = (kind: "news" | "events", id: string) => values.find((v) => v.kind === kind && v.source_id === id);
-  const liveIds = new Set([...activeNews.map((c) => `news:${c.source.id}`), ...activeEvents.map((s) => `events:${s.id}`)]);
-  const median = medianCostPerKept(values.filter((v) => liveIds.has(`${v.kind}:${v.source_id}`)));
+  // One filter at a time: the Desk's "need a look" link, or a part of the gather summary.
+  const navigate = useNavigate();
+  const [filter, setFilter] = useState<Filter | null>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("sources") === "attention" ? { key: "attention" } : null);
+  const passes = (kind: "news" | "events", id: string, status: SourceStatus | null) =>
+    !filter || (filter.key === "attention" ? needsALook(status) : kind === "news" && !!filter.ids?.includes(id));
+  const shownNews = activeNews.filter((c) => passes("news", c.source.id, c.status));
+  const shownEvents = activeEvents.filter((s) => passes("events", s.id, s.status));
+  const adjustTopics = () => { const slug = window.location.pathname.match(/\/topic\/([^/]+)/)?.[1]; if (slug) navigate(settingsPath(slug, "coverage")); };
+
+  const gs = p.manual.status;
+  const justGathered = gs?.status === "done" && gs.source_kind !== "events" && !!gs.finished_at && now - Date.parse(gs.finished_at) < 60_000;
+  const summary = justGathered ? gatherSummary(values, gs?.requested_at) : null;
 
   const [openNews, setOpenNews] = useState<string | null>(null);
   const [openEvent, setOpenEvent] = useState<string | null>(null);
@@ -161,7 +221,7 @@ export function SourceShelves(p: SourceShelvesProps) {
   const opened = cards.find((c) => c.source.id === openNews) ?? null;
   // A new source that can't be read gets the same help as a broken one, from its first check.
   const openedValue = opened ? valueOf("news", opened.source.id) : undefined;
-  const openedCheck = checkLine(openedValue?.first_check, { method: openedValue?.last_method, error: openedValue?.last_error, aiPages: openedValue?.last_ai_pages }, p.manual.now || Date.now());
+  const openedCheck = checkLine(openedValue?.first_check, { method: openedValue?.last_method, error: openedValue?.last_error, aiPages: openedValue?.last_ai_pages }, now);
   const newsOpen = opened && !opened.source.heal_state && openedCheck?.state === 'unreadable'
     ? { ...opened, source: { ...opened.source, heal_state: 'unreadable', heal_tried: openedValue?.first_check?.tried, heal_method: openedValue?.first_check?.method, heal_firecrawl: openedValue?.first_check?.firecrawlUsed, heal_rss_url: openedValue?.first_check?.rssUrl ?? undefined } }
     : opened;
@@ -170,26 +230,33 @@ export function SourceShelves(p: SourceShelvesProps) {
 
   return (
     <div className="space-y-8">
+      {(summary || filter) && (
+        <div className="space-y-2">
+          {summary && gs?.finished_at && <GatherSummaryLine stamp={gs.finished_at} lead={summary.lead} parts={summary.parts} onPick={(part) => setFilter({ key: part.key, ids: part.ids })} />}
+          {filter && (
+            <p className="flex flex-wrap items-center gap-3 text-base">
+              <span>Showing: {FILTER_LABEL[filter.key]}</span>
+              <Button type="button" size="sm" variant="outline" className="min-h-11 text-base" onClick={() => setFilter(null)}>Show all</Button>
+            </p>
+          )}
+        </div>
+      )}
       <Shelf id="shelf-news" title="News">
-        {activeNews.length === 0 ? (
+        {shownNews.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-center text-base text-muted-foreground">
-            {p.loading ? "Loading…" : "No news sources yet."}
+            {p.loading ? "Loading…" : filter ? "None." : "No news sources yet."}
           </p>
         ) : (
           <div className={GRID}>
-            {activeNews.map((c) => {
+            {shownNews.map((c) => {
               const value = valueOf("news", c.source.id);
-              const check = checkLine(value?.first_check, { method: value?.last_method, error: value?.last_error, aiPages: value?.last_ai_pages }, p.manual.now || Date.now());
               const busy = p.gatheringId === c.source.id || (p.manual.view.phase === 'gathering' && p.manual.status?.source_kind !== 'events' && (!p.manual.status?.source_id || p.manual.status.source_id === c.source.id));
               return (
                 <SourceCard key={c.source.id} name={c.name} domain={c.source.canonical_domain || hostOf(c.source.feed_url)} kind="news" lookout={isLookout(c.source.scraping_config, c.source.feed_url)}
-                  health={c.health} healthLabel={c.verdict.label} dots={c.dots}
+                  health={c.health} dots={c.dots} premium={!!value && isPremium(value)}
+                  status={<SourceStatusButton status={c.status} name={c.name} onAlternative={() => setOpenNews(c.source.id)}
+                    onArchive={() => p.onArchive(c.source)} onAdjust={adjustTopics} />}
                   figures={periodFigures(periodOf.get(`news:${c.source.id}`), "Stories")} busy={busy}
-                  footer={(check || value) && <>
-                    {check && <SourceCheckLine line={check} />}
-                    {value && check?.state !== 'checking' && <SourceValueLine value={value} low={isLowValue(value, median)} name={c.name}
-                      onArchive={() => p.onArchive(c.source)} onRemove={() => p.onRemove(c.source)} />}
-                  </>}
                   onOpen={() => setOpenNews(c.source.id)}
                   action={
                     <SourceGatherControl manual={p.manual} sourceId={c.source.id} name={c.name}
@@ -203,18 +270,16 @@ export function SourceShelves(p: SourceShelvesProps) {
       </Shelf>
 
       <Shelf id="shelf-events" title="Events">
-        {activeEvents.length === 0 ? (
-          <p className="rounded-xl border border-dashed p-6 text-center text-base text-muted-foreground">No events sources yet.</p>
+        {shownEvents.length === 0 ? (
+          <p className="rounded-xl border border-dashed p-6 text-center text-base text-muted-foreground">{filter ? "None." : "No events sources yet."}</p>
         ) : (
           <div className={GRID}>
-            {activeEvents.map((s) => {
-              const value = valueOf("events", s.id);
+            {shownEvents.map((s) => {
               const busy = deck.busy === s.id || (p.manual.view.phase === 'gathering' && p.manual.status?.source_kind === 'events' && p.manual.status.source_id === s.id);
               return (
-                <SourceCard key={s.id} name={s.name} domain={host(s.url)} kind="events" health={s.health} healthLabel={s.verdict.label}
+                <SourceCard key={s.id} name={s.name} domain={host(s.url)} kind="events" health={s.health}
                   dots={s.dots} busy={busy}
-                  footer={value && <SourceValueLine value={value} low={isLowValue(value, median)} name={s.name}
-                    onArchive={() => deck.archive(s)} onRemove={() => { void deck.remove(s); }} />}
+                  status={<SourceStatusButton status={s.status} name={s.name} onAlternative={() => setOpenEvent(s.id)} onArchive={() => deck.archive(s)} />}
                   figures={[{ key: "c", label: "C", tip: "Coming up in the feed now", value: s.upcoming }, ...periodFigures(periodOf.get(`events:${s.id}`), "Events")]} onOpen={() => setOpenEvent(s.id)}
                   action={
                     <SourceGatherControl manual={p.manual} sourceId={s.id} kind="events" name={s.name}

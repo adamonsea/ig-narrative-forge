@@ -1424,7 +1424,8 @@ export const UnifiedSourceManager = ({
       {gatherError && <InlineError message={gatherError} actionLabel="Refresh" onAction={loadGatherStatus} />}
       {!gatherError && gv.phase !== 'gathering' && gv.result && !gatherFeedback && gatherStatus?.finished_at && (nowTick - Date.parse(gatherStatus.finished_at)) < 10 * 60000 && (
         gv.result.ok
-          ? <p role="status" className="text-sm text-muted-foreground">{gv.result.message}</p>
+          // A news Gather's result is the one summary line above the source list.
+          ? (gatherStatus.source_kind === 'events' || mode !== 'topic') && <p role="status" className="text-sm text-muted-foreground">{gv.result.message}</p>
           : <InlineError message={gv.result.message} actionLabel="Refresh" onAction={() => { loadSources(); onSourcesChange(); loadGatherStatus(); }} />
       )}
       {gatherFeedback && !gatheringAll && !gatheringSource && (

@@ -7,11 +7,12 @@ export interface SourceValue extends SourceValueFigures {
   kind: 'news' | 'events'; source_id: string; quiet_reads: number; last_new_at: string | null; listing: boolean;
   /** A new source's first check and how it was last read (news only). */
   first_check?: import('./sourceCheck').FirstCheck | null; added_at?: string | null; last_method?: string | null; last_error?: string | null; last_ai_pages?: number | null;
+  /** Switched on for this feed, repeated failed reads, and its last six reads (newest first). */
+  is_active?: boolean | null; needs_review?: boolean | null; reads?: import('./sourceStatus').SourceRead[] | null;
 }
 
 /** A source costs "far more" when each kept item costs more than this many times the feed's median. */
 export const LOW_VALUE_TIMES = 5;
-export const LOW_VALUE_TIP = 'This source used credits but brought in little in the last 30 days.';
 
 export function creditsLabel(credits: number): string {
   if (!(credits > 0)) return '0 credits';

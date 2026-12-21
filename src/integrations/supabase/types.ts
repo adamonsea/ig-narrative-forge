@@ -9476,6 +9476,7 @@ export type Database = {
           credits: number
           deepseek_calls: number
           first_check: Json
+          is_active: boolean
           kept: number
           kind: string
           last_ai_pages: number
@@ -9483,7 +9484,9 @@ export type Database = {
           last_method: string
           last_new_at: string
           listing: boolean
+          needs_review: boolean
           quiet_reads: number
+          reads: Json
           source_id: string
         }[]
       }

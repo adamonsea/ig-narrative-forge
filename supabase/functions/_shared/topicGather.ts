@@ -9,6 +9,8 @@ import { resolveDomainProfile } from './domain-profiles.ts';
 // and every one of them fails soft so existing behaviour is never disrupted.
 import { attemptDeepRecovery } from './deep-recovery.ts';
 import { recordScrapeRun } from './scrape-run-logger.ts';
+/** Platform cuts a request off at 150s; a read still going at this point leaves a record first. */
+const READ_WATCHDOG_MS = 130_000;
 import { probeSource, readKnownSource } from './sourceHealRuntime.ts';
 import { shouldRepair } from './sourceHeal.ts';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from './auth.ts';
@@ -763,8 +765,9 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
                   low_relevance: storeResult.rejectedLowRelevance || 0,
                   low_quality: storeResult.rejectedLowQuality || 0,
                   competing_region: storeResult.rejectedCompeting || 0,
-                  duplicates: storeResult.duplicatesSkipped || 0
-                }
+                  duplicates: storeResult.duplicatesSkipped || 0,
+                  ...(storeResult.rejectedItems?.length ? { items: storeResult.rejectedItems } : {})
+                } as any
               });
 
               return result;
@@ -1195,6 +1198,8 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
             }
             console.error('');
             recordFailure(source.normalizedUrl);
+            await recordScrapeRun(supabase, { source_id: source.source_id, topic_id: topicId, method: 'none', methods_tried: [],
+              error_code: 'read_error', error_detail: sourceError instanceof Error ? sourceError.message : String(sourceError) });
 
             return {
               sourceId: source.source_id,
@@ -1209,8 +1214,15 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
 
         // A normal run must finish storage and logging before reporting its result.
         // The previous 30s race returned failure while that same work kept running.
+        // A read that never ends is cut off by the platform before it can record anything, so the source
+        // looked as if it had never been read. Leave a record shortly before that point; a read that does
+        // finish records its own, newer result.
+        const watchdog = testMode ? undefined : setTimeout(() => {
+          void recordScrapeRun(supabase, { source_id: source.source_id, topic_id: topicId, method: 'none', methods_tried: [],
+            error_code: 'no_response', error_detail: 'The read did not finish in time' });
+        }, READ_WATCHDOG_MS);
         try {
-          const result = await awaitSourceResult(sourcePromise, testMode);
+          const result = await awaitSourceResult(sourcePromise, testMode).finally(() => clearTimeout(watchdog));
 
           // The source's rhythm: anything new resets it; a read that worked but brought nothing new is quiet, not a failure.
           if (!testMode) {

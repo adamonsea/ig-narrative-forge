@@ -5,6 +5,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { InlineError } from '@/components/ui/editorial';
 import { agoLabel } from '@/lib/gatherState';
+import { valueLine, type SourceValueFigures } from '@/lib/sourceValue';
 import type { ManualGather } from '@/hooks/useManualGather';
 
 /** Timing stays on demand; the feed's existing queue rules stay unchanged. */
@@ -22,7 +23,8 @@ export function SourceGatherControl({ manual, sourceId, kind = 'news', name, las
         <RefreshCw className="mr-2 h-4 w-4" aria-hidden="true" />
         {gathering || manual.pending ? 'Gathering…' : 'Gather'}
       </Button>
-      <SourceGatherTimes manual={manual} lastGatheredAt={lastGatheredAt} label={`Gather information for ${name}`} rhythm={manual.rhythmFor?.(kind, sourceId) ?? null} />
+      <SourceGatherTimes manual={manual} lastGatheredAt={lastGatheredAt} label={`Gather information for ${name}`} rhythm={manual.rhythmFor?.(kind, sourceId) ?? null}
+        value={manual.sourceValues?.find((v) => v.kind === kind && v.source_id === sourceId) ?? null} />
       </div>
       {showTimes && manual.error && <InlineError message={manual.error} actionLabel="Refresh" onAction={manual.refresh} />}
       {showTimes && !manual.error && status?.source_id === sourceId && status.source_kind === kind && view.result &&
@@ -33,7 +35,7 @@ export function SourceGatherControl({ manual, sourceId, kind = 'news', name, las
   );
 }
 
-export function SourceGatherTimes({ manual, lastGatheredAt, label = 'Gather information', rhythm = null }: { manual: ManualGather; lastGatheredAt: string | null; label?: string; rhythm?: string | null }) {
+export function SourceGatherTimes({ manual, lastGatheredAt, label = 'Gather information', rhythm = null, value = null }: { manual: ManualGather; lastGatheredAt: string | null; label?: string; rhythm?: string | null; value?: SourceValueFigures | null }) {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
   const last = lastGatheredAt ? Date.parse(lastGatheredAt) : NaN;
@@ -42,6 +44,7 @@ export function SourceGatherTimes({ manual, lastGatheredAt, label = 'Gather info
       {manual.view.phase === 'gathering' && <p>Gathering. Stories will arrive in the Story pool.</p>}
       <p>{Number.isFinite(last) ? `Gathered ${agoLabel(Math.max(0, manual.now - last))}` : 'Not gathered yet'}</p>
       {rhythm && <p>{rhythm}</p>}
+      {value && <p>{valueLine(value)}</p>}
       {manual.view.cooldownLine && <p>{manual.view.cooldownLine}</p>}
       <p>{manual.view.nextLine ?? 'Automatic gather off'}</p>
     </>}

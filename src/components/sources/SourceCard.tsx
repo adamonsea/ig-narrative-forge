@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { DeskCard } from "@/components/topic-pipeline/DeskCard";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { SourceHealth } from "@/lib/sourceHealth";
+import { PREMIUM_TIP } from "@/lib/sourceStatus";
 import { SourceDots } from "./SourceDots";
 
 /** Muted fill for the whole card: the health colour is the card's background, not a bright edge. */
@@ -74,26 +75,36 @@ export function SourceFigures({ figures }: { figures: SourceFigure[] }) {
 }
 
 /**
- * One source on the Sources tab. At rest: a muted health-coloured fill, name, 7-day dots and a mini W/M/Y table.
+ * One source on the Sources tab. At rest: a muted fill, name, at most one status, 7-day dots and a mini W/M/Y table.
  * Hover (or first tap) shows Gather; click opens the side panel with everything else.
  */
-export function SourceCard({ name, domain, kind, health, healthLabel, dots, figures, action, busy, onOpen, lookout, footer }: {
-  name: string; domain: string; kind: "news" | "events"; health: SourceHealth; healthLabel: string; lookout?: boolean | undefined;
-  dots: number[]; figures: SourceFigure[]; action?: ReactNode | undefined; busy?: boolean | undefined; onOpen: () => void; footer?: ReactNode;
+export function SourceCard({ name, domain, kind, health, status, dots, figures, action, busy, onOpen, lookout, premium }: {
+  name: string; domain: string; kind: "news" | "events"; health: SourceHealth; lookout?: boolean | undefined;
+  /** The one status (SourceStatusButton), or nothing when the source is fine. */
+  status?: ReactNode | undefined; premium?: boolean | undefined;
+  dots: number[]; figures: SourceFigure[]; action?: ReactNode | undefined; busy?: boolean | undefined; onOpen: () => void;
 }) {
-  const flagged = health === "failing" || health === "quiet";
   return (
     <DeskCard
       title={name}
       visual={<SourceIcon domain={domain} kind={kind} />}
       onOpen={onOpen}
       keepActions={busy}
-      footer={footer}
       className={cn(HEALTH_FILL[health])}
-      badges={flagged || lookout ? (
-        <span className="flex gap-3">
-          {flagged && <span className={cn("text-sm font-medium", HEALTH_TEXT[health])}>{healthLabel}</span>}
+      badges={status || lookout || premium ? (
+        <span className="flex items-center gap-3">
+          {status}
           {lookout && <span className="text-sm text-muted-foreground">Lookout</span>}
+          {premium && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} onClick={(e) => e.stopPropagation()} className="cursor-default rounded text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Premium<span className="sr-only">. {PREMIUM_TIP}</span>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{PREMIUM_TIP}</TooltipContent>
+            </Tooltip>
+          )}
         </span>
       ) : null}
       meta={

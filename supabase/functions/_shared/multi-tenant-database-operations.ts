@@ -40,6 +40,8 @@ export interface MultiTenantResult {
   topicArticlesCreated: number
   duplicatesSkipped: number
   rejectedLowRelevance: number  // Rejected due to low relevance
+  /** Up to five of the stories left out as off-topic, so the owner can see them on the source. */
+  rejectedItems?: { title: string; url: string }[]
   rejectedLowQuality: number  // Rejected due to low quality
   rejectedCompeting: number  // Rejected due to competing region
   errors: string[]
@@ -321,6 +323,9 @@ export class MultiTenantDatabaseOperations {
             if (relevanceScore < relevanceThreshold) {
               console.log(`      - Relevance too low: ${relevanceScore} < ${relevanceThreshold}`)
               result.rejectedLowRelevance++
+              if (article.title && article.source_url && (result.rejectedItems ??= []).length < 5) {
+                result.rejectedItems.push({ title: String(article.title).slice(0, 160), url: article.source_url })
+              }
             }
             if (qualityScore < qualityThreshold) {
               console.log(`      - Quality too low: ${qualityScore} < ${qualityThreshold}`)

@@ -21,8 +21,8 @@ import { DeskCard, DeskBadge, MetaLine, PinButton, PublishSplitButton, ShelfLabe
 import { AutopilotPill, GlanceTiles, PoolSummary } from "@/components/topic-pipeline/PoolGlance";
 import { AttentionTag } from "@/components/events/DeskEvents";
 import { HEALTH_DOT, HEALTH_FILL, HEALTH_TEXT, SourceFigures } from "@/components/sources/SourceCard";
-import { SourceValueLine } from "@/components/sources/SourceValueLine";
-import { SourceCheckLine } from "@/components/sources/SourceCheckLine";
+import { SourceStatusButton } from "@/components/sources/SourceStatusButton";
+import type { SourceStatus } from "@/lib/sourceStatus";
 import { LiveFeedControl } from "@/components/feed/LiveFeedControl";
 import { ReadershipLines } from "@/components/readership/ReadershipLines";
 import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
@@ -318,15 +318,16 @@ export default function DesignSystem() {
                 { key: "y", label: "Y", tip: "Events in the feed, last 12 months", value: 140 },
               ]} />
             </div>
-            <div className="flex flex-wrap items-start gap-8">
-              <SourceValueLine name="Example" value={{ kept: 12, credits: 3.4 }} />
-              <SourceValueLine name="Example" low value={{ kept: 0, credits: 2.1 }} onArchive={() => {}} onRemove={() => {}} />
-            </div>
-            <div className="flex flex-wrap items-start gap-8">
-              <SourceCheckLine line={{ state: 'checking', text: 'Checking this source…' }} />
-              <SourceCheckLine line={{ state: 'fine', text: 'Reads fine' }} />
-              <SourceCheckLine line={{ state: 'premium', text: 'Premium reading' }} />
-              <SourceCheckLine line={{ state: 'unreadable', text: "We can't read this site", reason: 'This site blocks automatic reading.' }} />
+            <div className="flex flex-wrap items-center gap-8">
+              {([
+                { key: "checking", label: "Checking", sentence: "Checking this source.", tone: "new" },
+                { key: "cant_read", label: "Can't read", sentence: "This site blocks automatic reading.", tone: "failing" },
+                { key: "off_topic", label: "Off-topic", sentence: "Finds articles, but none match your feed's topics.", tone: "quiet", items: [{ title: "An example filtered headline", url: "https://example.com/a" }] },
+                { key: "low_value", label: "Low value", sentence: "Used 15 credits, kept nothing in 30 days.", tone: "quiet" },
+                { key: "quiet", label: "Quiet", sentence: "Nothing new since 2 Dec. Checked weekly.", tone: "new" },
+              ] as SourceStatus[]).map((st) => (
+                <SourceStatusButton key={st.key} name="Example" status={st} onAlternative={() => {}} onArchive={() => {}} onAdjust={() => {}} />
+              ))}
             </div>
           </Block>
 
