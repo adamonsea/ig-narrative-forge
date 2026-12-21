@@ -9,3 +9,4 @@
 
 - Gather timing is shown only through the shared `SourceGatherTimes` hover/tap control beside Gather, never card footers or repeated header lines; it keeps cooldown details accessible without clutter.
 - Sources headers put actions below the title on phones and allow action groups to wrap; fixed-size controls must never squeeze the heading into overlapping text.
+- Source value (kept and credits, last 30 days, "Low value") comes only from the guarded `get_topic_source_value` (loaded once in `useManualGather`, with the rhythm) and the pure rules in `src/lib/sourceValue.ts`, shown by `SourceValueLine`; super admin reads the same figures through `admin_feed_sources`, so owners and admin never disagree and the low-value rule is tested once.

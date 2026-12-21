@@ -2,15 +2,18 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown } from "lucide-react";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InlineError } from "@/components/ui/editorial";
 import { supabase } from "@/integrations/supabase/client";
+import { creditsLabel, isLowValue, medianCostPerKept, valueLine } from "@/lib/sourceValue";
 
 export interface AdminSource {
   id: string; kind: "news" | "events"; name: string | null; url: string | null; active: boolean;
   last_run_at: string | null; last_stored: number | null; last_method: string | null; last_error: string | null;
   stored_7d: number | null; runs_7d: number | null; health: string | null; health_reason: string | null;
+  kept_30d?: number | null; credits_30d?: number | null; deepseek_30d?: number | null;
 }
 export interface AdminFeedSources { topic_id: string; name: string; slug: string; owner: string; sources: AdminSource[] }
 
@@ -36,8 +39,18 @@ function status(s: AdminSource): { text: string; tone: string } {
   return { text: "Healthy", tone: "text-pop" };
 }
 
-function SourceRow({ s }: { s: AdminSource }) {
+const figures = (s: AdminSource) => ({ kept: Number(s.kept_30d) || 0, credits: Number(s.credits_30d) || 0, deepseek_calls: s.deepseek_30d ?? 0 });
+export const feedCredits = (f: AdminFeedSources) => f.sources.reduce((n, s) => n + figures(s).credits, 0);
+
+/** Feeds, and the sources inside each, dearest first. */
+export function byCredits(feeds: AdminFeedSources[]): AdminFeedSources[] {
+  return [...feeds].sort((a, b) => feedCredits(b) - feedCredits(a))
+    .map((f) => ({ ...f, sources: [...f.sources].sort((a, b) => figures(b).credits - figures(a).credits) }));
+}
+
+function SourceRow({ s, low }: { s: AdminSource; low: boolean }) {
   const st = status(s);
+  const v = figures(s);
   const meta = [
     s.kind === "news" ? "News" : "Events",
     s.last_method,
@@ -46,12 +59,16 @@ function SourceRow({ s }: { s: AdminSource }) {
   ].filter(Boolean).join(" · ");
   return (
     <li className="space-y-1 px-4 py-3">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_9rem_8rem]">
         {s.url ? (
           <a href={s.url} target="_blank" rel="noopener noreferrer" className="truncate text-base underline underline-offset-4">{s.name || s.url}</a>
         ) : <span className="truncate text-base">{s.name}</span>}
-        <span className={`text-sm font-medium ${st.tone}`}>{st.text}</span>
+        <span className="hidden text-right text-sm tabular-nums sm:block">{v.kept} kept</span>
+        <span className="hidden text-right text-sm tabular-nums sm:block">{valueLine(v).split(" · ")[1]}</span>
+        <span className={`text-right text-sm font-medium ${st.tone}`}>{st.text}</span>
       </div>
+      <p className="text-sm tabular-nums text-muted-foreground sm:hidden">{valueLine(v)}</p>
+      {low && <p className="text-sm font-medium text-attention-foreground">Low value</p>}
       <p className="text-sm text-muted-foreground">{meta}</p>
       {s.active && (s.last_error || (s.health === "broken" && s.health_reason)) && (
         <p className="break-words text-sm text-destructive-ink">{s.last_error || s.health_reason}</p>
@@ -60,8 +77,10 @@ function SourceRow({ s }: { s: AdminSource }) {
   );
 }
 
-function FeedRow({ f }: { f: AdminFeedSources }) {
+function FeedRow({ f, sorted }: { f: AdminFeedSources; sorted: boolean }) {
   const flagged = f.sources.filter(needsLook).length;
+  const median = medianCostPerKept(f.sources.filter((s) => s.active).map(figures));
+  const rows = sorted ? f.sources : [...f.sources].sort((a, b) => Number(needsLook(b)) - Number(needsLook(a)));
   return (
     <Collapsible asChild>
       <li>
@@ -69,7 +88,7 @@ function FeedRow({ f }: { f: AdminFeedSources }) {
           <span className="min-w-0">
             <span className="block truncate text-base font-medium">{f.name}</span>
             <span className="block truncate text-sm text-muted-foreground">
-              {f.owner} · {f.sources.length} {f.sources.length === 1 ? "source" : "sources"}
+              {f.owner} · {f.sources.length} {f.sources.length === 1 ? "source" : "sources"} · {creditsLabel(feedCredits(f))}
               {flagged > 0 && <span className="text-destructive-ink"> · {flagged} to check</span>}
             </span>
           </span>
@@ -78,7 +97,7 @@ function FeedRow({ f }: { f: AdminFeedSources }) {
         <CollapsibleContent>
           {f.sources.length === 0 ? <p className="px-4 pb-3 text-sm text-muted-foreground">No sources.</p> : (
             <ul className="divide-y border-t bg-muted/40">
-              {[...f.sources].sort((a, b) => Number(needsLook(b)) - Number(needsLook(a))).map((s) => <SourceRow key={`${s.kind}-${s.id}`} s={s} />)}
+              {rows.map((s) => <SourceRow key={`${s.kind}-${s.id}`} s={s} low={s.active && isLowValue(figures(s), median)} />)}
             </ul>
           )}
         </CollapsibleContent>
@@ -91,6 +110,7 @@ function FeedRow({ f }: { f: AdminFeedSources }) {
 export function FeedSourcesPanel() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [sorted, setSorted] = useState(false);
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["admin-feed-sources"],
     enabled: open,
@@ -100,7 +120,10 @@ export function FeedSourcesPanel() {
       return (data as unknown as AdminFeedSources[]) ?? [];
     },
   });
-  const feeds = useMemo(() => (data ?? []).filter((f) => matchesFeed(f, q)), [data, q]);
+  const feeds = useMemo(() => {
+    const shown = (data ?? []).filter((f) => matchesFeed(f, q));
+    return sorted ? byCredits(shown) : shown;
+  }, [data, q, sorted]);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen} asChild>
@@ -111,13 +134,18 @@ export function FeedSourcesPanel() {
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="space-y-4 pt-4" aria-busy={isLoading}>
-            <Input aria-label="Filter sources" placeholder="Feed, customer or source" value={q} onChange={(e) => setQ(e.target.value)} className="h-11 max-w-md" />
+            <div className="flex flex-wrap items-center gap-3">
+              <Input aria-label="Filter sources" placeholder="Feed, customer or source" value={q} onChange={(e) => setQ(e.target.value)} className="h-11 max-w-md flex-1 basis-64" />
+              <Button type="button" variant="outline" className="min-h-11 text-base" aria-pressed={sorted} onClick={() => setSorted((v) => !v)}>
+                {sorted ? "Sorted by credits" : "Sort by credits"}
+              </Button>
+            </div>
             {isLoading ? <Skeleton className="h-32 w-full rounded-xl" /> : isError ? (
               <InlineError message="Couldn't load sources." actionLabel="Try again" onAction={() => void refetch()} />
             ) : feeds.length === 0 ? (
               <p className="text-base text-muted-foreground">No match.</p>
             ) : (
-              <ul className="divide-y rounded-xl border bg-card">{feeds.map((f) => <FeedRow key={f.topic_id} f={f} />)}</ul>
+              <ul className="divide-y rounded-xl border bg-card">{feeds.map((f) => <FeedRow key={f.topic_id} f={f} sorted={sorted} />)}</ul>
             )}
           </div>
         </CollapsibleContent>

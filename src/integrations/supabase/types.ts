@@ -8098,6 +8098,17 @@ export type Database = {
           success_rate: number
         }[]
       }
+      _impl_source_value: {
+        Args: { p_topic_id?: string }
+        Returns: {
+          credits: number
+          deepseek_calls: number
+          kept: number
+          kind: string
+          source_id: string
+          topic_id: string
+        }[]
+      }
       _impl_topic_engagement_averages: {
         Args: { p_days?: number; p_topic_id: string }
         Returns: {
@@ -9424,17 +9435,6 @@ export type Database = {
           term: string
         }[]
       }
-      get_topic_source_checks: {
-        Args: { p_topic_id: string }
-        Returns: {
-          kind: string
-          last_new_at: string
-          listing: boolean
-          next_check_after: string
-          quiet_reads: number
-          source_id: string
-        }[]
-      }
       get_topic_source_periods: {
         Args: { p_topic_id: string }
         Returns: {
@@ -9467,6 +9467,19 @@ export type Database = {
           source_name: string
           stories_published_7d: number
           stories_published_total: number
+        }[]
+      }
+      get_topic_source_value: {
+        Args: { p_topic_id: string }
+        Returns: {
+          credits: number
+          deepseek_calls: number
+          kept: number
+          kind: string
+          last_new_at: string
+          listing: boolean
+          quiet_reads: number
+          source_id: string
         }[]
       }
       get_topic_sources: {

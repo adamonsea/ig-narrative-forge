@@ -11,6 +11,8 @@ import { SourceCard, SourceIcon, hostOf, type SourceFigure } from "./SourceCard"
 import { isLookout } from "@/lib/lookout";
 import type { ManualGather } from "@/hooks/useManualGather";
 import { SourceGatherControl } from "./SourceGatherControl";
+import { SourceValueLine } from "./SourceValueLine";
+import { isLowValue, medianCostPerKept } from "@/lib/sourceValue";
 import { NewsSourcePanel, type NewsSourceSettings, type NewsSourceView } from "./NewsSourcePanel";
 
 interface Rhythm { source_id: string; added_at: string | null; last_arrival_at: string | null; arrival_days: string[] | null; last7: number[] | null }
@@ -122,6 +124,12 @@ export function SourceShelves(p: SourceShelvesProps) {
   const activeEvents = eventCards.filter((s) => s.is_active !== false).sort(attentionOrder);
   const archivedEvents = eventCards.filter((s) => s.is_active === false).sort((a, b) => a.name.localeCompare(b.name));
 
+  // Value is judged across the sources still switched on; archived ones no longer cost anything.
+  const values = p.manual.sourceValues ?? [];
+  const valueOf = (kind: "news" | "events", id: string) => values.find((v) => v.kind === kind && v.source_id === id);
+  const liveIds = new Set([...activeNews.map((c) => `news:${c.source.id}`), ...activeEvents.map((s) => `events:${s.id}`)]);
+  const median = medianCostPerKept(values.filter((v) => liveIds.has(`${v.kind}:${v.source_id}`)));
+
   const [openNews, setOpenNews] = useState<string | null>(null);
   const [openEvent, setOpenEvent] = useState<string | null>(null);
   const reviewId = p.reviewSource?.id ?? null;
@@ -162,11 +170,14 @@ export function SourceShelves(p: SourceShelvesProps) {
         ) : (
           <div className={GRID}>
             {activeNews.map((c) => {
+              const value = valueOf("news", c.source.id);
               const busy = p.gatheringId === c.source.id || (p.manual.view.phase === 'gathering' && p.manual.status?.source_kind !== 'events' && (!p.manual.status?.source_id || p.manual.status.source_id === c.source.id));
               return (
                 <SourceCard key={c.source.id} name={c.name} domain={c.source.canonical_domain || hostOf(c.source.feed_url)} kind="news" lookout={isLookout(c.source.scraping_config, c.source.feed_url)}
                   health={c.health} healthLabel={c.verdict.label} dots={c.dots}
                   figures={periodFigures(periodOf.get(`news:${c.source.id}`), "Stories")} busy={busy}
+                  footer={value && <SourceValueLine value={value} low={isLowValue(value, median)} name={c.name}
+                    onArchive={() => p.onArchive(c.source)} onRemove={() => p.onRemove(c.source)} />}
                   onOpen={() => setOpenNews(c.source.id)}
                   action={
                     <SourceGatherControl manual={p.manual} sourceId={c.source.id} name={c.name}
@@ -185,10 +196,13 @@ export function SourceShelves(p: SourceShelvesProps) {
         ) : (
           <div className={GRID}>
             {activeEvents.map((s) => {
+              const value = valueOf("events", s.id);
               const busy = deck.busy === s.id || (p.manual.view.phase === 'gathering' && p.manual.status?.source_kind === 'events' && p.manual.status.source_id === s.id);
               return (
                 <SourceCard key={s.id} name={s.name} domain={host(s.url)} kind="events" health={s.health} healthLabel={s.verdict.label}
                   dots={s.dots} busy={busy}
+                  footer={value && <SourceValueLine value={value} low={isLowValue(value, median)} name={s.name}
+                    onArchive={() => deck.archive(s)} onRemove={() => { void deck.remove(s); }} />}
                   figures={[{ key: "c", label: "C", tip: "Coming up in the feed now", value: s.upcoming }, ...periodFigures(periodOf.get(`events:${s.id}`), "Events")]} onOpen={() => setOpenEvent(s.id)}
                   action={
                     <SourceGatherControl manual={p.manual} sourceId={s.id} kind="events" name={s.name}

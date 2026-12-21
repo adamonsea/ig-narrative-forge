@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { gatherView, MANUAL_GATHER_COOLDOWN_MIN, type GatherStatus } from '@/lib/gatherState';
 import { rhythmLine } from '@/lib/sourceRhythm';
+import type { SourceValue } from '@/lib/sourceValue';
 
-interface SourceCheck { kind: 'news' | 'events'; source_id: string; quiet_reads: number; last_new_at: string | null; listing: boolean }
+type SourceCheck = SourceValue;
 
 /** All normal manual requests share the feed's server-enforced queue and clock. */
 export function useManualGather(topicId: string | undefined, onFinished?: () => void) {
@@ -17,11 +18,11 @@ export function useManualGather(topicId: string | undefined, onFinished?: () => 
   finished.current = onFinished;
   const requesting = useRef(false);
   const [checks, setChecks] = useState<SourceCheck[]>([]);
-  // How often each quiet source is read; shown on demand beside Gather. A failed load simply shows no line.
+  // What each source kept and cost, and how often a quiet one is read. A failed load simply shows no line.
   const loadChecks = useCallback(async () => {
     if (!topicId) return;
-    const { data } = await supabase.rpc('get_topic_source_checks' as any, { p_topic_id: topicId });
-    if (Array.isArray(data)) setChecks(data as unknown as SourceCheck[]);
+    const { data } = await supabase.rpc('get_topic_source_value' as any, { p_topic_id: topicId });
+    if (Array.isArray(data)) setChecks((data as unknown as SourceCheck[]).map((r) => ({ ...r, kept: Number(r.kept) || 0, credits: Number(r.credits) || 0 })));
   }, [topicId]);
   useEffect(() => { setChecks([]); void loadChecks(); }, [loadChecks]);
   const refresh = useCallback(async () => {
@@ -99,8 +100,8 @@ export function useManualGather(topicId: string | undefined, onFinished?: () => 
     const c = checks.find((x) => x.kind === kind && x.source_id === sourceId);
     return c ? rhythmLine(c.quiet_reads, c.last_new_at, now || Date.now(), { listing: c.listing }) : null;
   };
-  return { status, view, error, refresh, request, now, pending, loaded, canGather: loaded && !pending && view.canGather, rhythmFor };
+  return { status, view, error, refresh, request, now, pending, loaded, canGather: loaded && !pending && view.canGather, rhythmFor, sourceValues: checks };
 }
 
 type Model = ReturnType<typeof useManualGather>;
-export type ManualGather = Omit<Model, 'rhythmFor'> & Partial<Pick<Model, 'rhythmFor'>>;
+export type ManualGather = Omit<Model, 'rhythmFor' | 'sourceValues'> & Partial<Pick<Model, 'rhythmFor' | 'sourceValues'>>;

@@ -21,6 +21,7 @@ import { DeskCard, DeskBadge, MetaLine, PinButton, PublishSplitButton, ShelfLabe
 import { AutopilotPill, GlanceTiles, PoolSummary } from "@/components/topic-pipeline/PoolGlance";
 import { AttentionTag } from "@/components/events/DeskEvents";
 import { HEALTH_DOT, HEALTH_FILL, HEALTH_TEXT, SourceFigures } from "@/components/sources/SourceCard";
+import { SourceValueLine } from "@/components/sources/SourceValueLine";
 import { LiveFeedControl } from "@/components/feed/LiveFeedControl";
 import { ReadershipLines } from "@/components/readership/ReadershipLines";
 import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
@@ -315,6 +316,10 @@ export default function DesignSystem() {
                 { key: "m", label: "M", tip: "Events in the feed, last 30 days", value: 31 },
                 { key: "y", label: "Y", tip: "Events in the feed, last 12 months", value: 140 },
               ]} />
+            </div>
+            <div className="flex flex-wrap items-start gap-8">
+              <SourceValueLine name="Example" value={{ kept: 12, credits: 3.4 }} />
+              <SourceValueLine name="Example" low value={{ kept: 0, credits: 2.1 }} onArchive={() => {}} onRemove={() => {}} />
             </div>
           </Block>
 

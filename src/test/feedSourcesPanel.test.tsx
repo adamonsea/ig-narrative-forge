@@ -32,7 +32,7 @@ describe("customer sources in super admin", () => {
     fireEvent.click(screen.getByRole("button", { name: "Customer sources" }));
     const row = await screen.findByRole("button", { name: /Adventure Travel Dispatch/ });
     expect(rpc).toHaveBeenCalledWith("admin_feed_sources");
-    expect(row.textContent).toContain("owner@example.com · 2 sources · 1 to check");
+    expect(row.textContent).toContain("owner@example.com · 2 sources · 0 credits · 1 to check");
     expect(screen.queryByText("The Trek")).toBeNull();
     fireEvent.click(row);
     const links = screen.getAllByRole("link").map((a) => a.textContent);
