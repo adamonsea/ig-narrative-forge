@@ -457,7 +457,9 @@ serve(async (req) => {
               success: true,
               storyId: storyId,
               slideCount: generationResult.slideCount || generationResult.slides_count,
-              sourceType: generationResult.source_type
+              sourceType: generationResult.source_type,
+              // Kept so the publisher knows the owner chose this one (old items the owner approves still go out).
+              ...((job.result_data as any)?.owner_approved === true ? { owner_approved: true } : {})
             }
           })
           .eq('id', job.id);

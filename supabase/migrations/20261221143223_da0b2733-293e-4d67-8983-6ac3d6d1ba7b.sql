@@ -1,0 +1,2 @@
+ALTER TABLE public.stories ADD COLUMN IF NOT EXISTS autopilot_held_at timestamptz;
+COMMENT ON COLUMN public.stories.autopilot_held_at IS 'Set once when publish-ready-stories moved an old news item (over AUTOPILOT_MAX_AGE_HOURS when written) back to drafts; a set value means the owner decides and it is never held again.';

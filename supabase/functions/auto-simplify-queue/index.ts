@@ -10,6 +10,7 @@ import {
   type NewsValuesConfig,
 } from '../_shared/news-values.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
+import { staleForAutopilot, AUTOPILOT_MAX_AGE_HOURS } from '../_shared/autopilotAge.ts';
 
 
 const corsHeaders = {
@@ -303,7 +304,7 @@ Deno.serve(async (req) => {
 
       const { data: articles, error: articlesError } = await supabase
         .from('topic_articles')
-        .select('id, shared_content_id, content_quality_score, topic_id, shared_article_content(title, body, url)')
+        .select('id, shared_content_id, content_quality_score, topic_id, created_at, shared_article_content(title, body, url, published_at)')
         .eq('topic_id', topic_id)
         .eq('processing_status', 'new')
         // Own guard: Own arrivals are only ever approved by a person (flag off = every row, as before).
@@ -335,6 +336,7 @@ Deno.serve(async (req) => {
       const localityGateActive = topicType === 'regional' && !!newsValues && !!topicDefaultsMap[topic_id]?.hasAnchors;
       let topicHeldForLocality = 0;
       let topicHeldForCategory = 0;
+      let topicTooOld = 0;
 
       // Per-category feed settings (enabled / threshold / radius). Fails open.
       const categoryGate = await loadCategoryGate(supabase, topic_id);
@@ -351,7 +353,7 @@ Deno.serve(async (req) => {
         // Content comes from the JOIN above. Supabase returns the embedded row as
         // an object (or null). Normalise to a single record.
         const embedded = article.shared_article_content;
-        let sharedContent: { title: string | null; body: string | null; url: string | null } | null =
+        let sharedContent: { title: string | null; body: string | null; url: string | null; published_at?: string | null } | null =
           Array.isArray(embedded) ? (embedded[0] ?? null) : (embedded ?? null);
 
         // Defensive fallback: if the JOIN somehow returned no content but we need
@@ -359,10 +361,17 @@ Deno.serve(async (req) => {
         if (!sharedContent && (familySafe || negativeKeywords.length > 0 || localityGateActive || categoryGate.active) && article.shared_content_id) {
           const { data } = await supabase
             .from('shared_article_content')
-            .select('title, body, url')
+            .select('title, body, url, published_at')
             .eq('id', article.shared_content_id)
             .maybeSingle();
           sharedContent = data;
+        }
+
+        // Old news is the owner's call: Autopilot never writes an item past the age limit, however it
+        // came back into the pool. It stays in the Story pool, untouched. An owner's own run is by hand.
+        if (staleForAutopilot({ sourceDate: sharedContent?.published_at, arrival: article.created_at, at: Date.now(), byHand: !!ownerTopicId })) {
+          topicTooOld++;
+          continue;
         }
 
         // Family-safe (owner's choice): drop adult, violent and gambling stories early.
@@ -538,6 +547,10 @@ Deno.serve(async (req) => {
 
       if (topicHeldForLocality > 0) {
         console.log(`  🧭 Locality gate held ${topicHeldForLocality} article(s) for manual review in topic ${topic_id}`);
+      }
+
+      if (topicTooOld > 0) {
+        console.log(`  🕰️ Left ${topicTooOld} article(s) over ${AUTOPILOT_MAX_AGE_HOURS}h old in the pool for the owner in topic ${topic_id}`);
       }
 
       if (topicHeldForCategory > 0) {

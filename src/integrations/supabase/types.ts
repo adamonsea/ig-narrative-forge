@@ -5138,6 +5138,7 @@ export type Database = {
           article_id: string | null
           audience_expertise: string | null
           author: string | null
+          autopilot_held_at: string | null
           constituency: string | null
           cover_framing: Json | null
           cover_illustration_prompt: string | null
@@ -5193,6 +5194,7 @@ export type Database = {
           article_id?: string | null
           audience_expertise?: string | null
           author?: string | null
+          autopilot_held_at?: string | null
           constituency?: string | null
           cover_framing?: Json | null
           cover_illustration_prompt?: string | null
@@ -5247,6 +5249,7 @@ export type Database = {
           article_id?: string | null
           audience_expertise?: string | null
           author?: string | null
+          autopilot_held_at?: string | null
           constituency?: string | null
           cover_framing?: Json | null
           cover_illustration_prompt?: string | null

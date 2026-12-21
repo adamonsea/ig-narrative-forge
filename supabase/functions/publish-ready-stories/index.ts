@@ -4,6 +4,7 @@ import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 import { storySimilarity, PUBLISH_DUPLICATE_THRESHOLD } from '../_shared/story-similarity.ts';
 import { pickDueReleases } from '../_shared/dripSchedule.ts';
+import { staleForAutopilot, AUTOPILOT_MAX_AGE_HOURS } from '../_shared/autopilotAge.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
 import { needsPublishIllustration, PUBLISH_ILLUSTRATION_MODEL } from '../_shared/illustration-gate.ts';
 
@@ -57,7 +58,9 @@ serve(async (req) => {
         scheduled_publish_at,
         duplicate_of_story_id,
         duplicate_similarity,
-        is_own
+        is_own,
+        created_at,
+        autopilot_held_at
       `)
       .eq('status', 'ready');
 
@@ -111,20 +114,24 @@ serve(async (req) => {
     const storiesToPublish: string[] = [];
     const futureStories: Array<{id: string; title: string; date: string; reason: string}> = [];
     const dripQueuedStories: Array<{id: string; title: string; scheduled_at: string | null; reason: string}> = [];
+    const staleHeldStories: Array<{id: string; title: string}> = [];
     const duplicateHeldStories: Array<{id: string; title: string; matched: string; score: number}> = [];
 
     for (const story of readyStories) {
       // Get the topic ID for this story
       let topicId: string | null = null;
+      let sourceDate: string | null = null;
+      let arrival: string | null = null;
       
       if (story.topic_article_id) {
         const { data: topicArticle } = await supabase
           .from('topic_articles')
-          .select('topic_id, shared_content_id')
+          .select('topic_id, shared_content_id, created_at')
           .eq('id', story.topic_article_id)
           .single();
         
         topicId = topicArticle?.topic_id || null;
+        arrival = (topicArticle as any)?.created_at ?? null;
         
         // Check for future article date
         if (topicArticle?.shared_content_id) {
@@ -135,11 +142,30 @@ serve(async (req) => {
             .single();
           
           if (content?.published_at) {
+            sourceDate = content.published_at;
             const pubDate = new Date(content.published_at);
             if (pubDate > new Date()) {
               futureStories.push({ id: story.id, title: story.title, date: content.published_at, reason: 'future_article_date' });
               continue;
             }
+          }
+        }
+
+        // OLD NEWS: an item that was already past the age limit when it was written never goes out on its
+        // own. It moves to drafts once, for the owner to publish or archive. What the owner approved,
+        // wrote or publishes by hand is never held (own pieces, an owner-approved write, or already held once).
+        const wasStale = staleForAutopilot({ sourceDate, arrival, at: Date.parse((story as any).created_at) || Date.now() });
+        if (wasStale && !(story as any).autopilot_held_at && !story.is_own) {
+          const { data: job } = await supabase.from('content_generation_queue').select('result_data')
+            .eq('topic_article_id', story.topic_article_id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+          if ((job?.result_data as any)?.owner_approved !== true) {
+            const { error: staleError } = await supabase.from('stories')
+              .update({ status: 'draft', is_published: false, scheduled_publish_at: null, drip_queued_at: null, autopilot_held_at: new Date().toISOString() })
+              .eq('id', story.id);
+            if (staleError) console.error(`Failed to hold old story ${story.id}:`, staleError);
+            staleHeldStories.push({ id: story.id, title: story.title });
+            console.log(`🕰️ Holding "${story.title}": over ${AUTOPILOT_MAX_AGE_HOURS}h old when written, moved to drafts for the owner`);
+            continue;
           }
         }
       } else if (story.article_id) {
