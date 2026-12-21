@@ -1,6 +1,6 @@
 import { ANIMATION_CREDIT_COSTS } from '@/lib/billing';
 import { opt } from "@/lib/optionalProps";
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, Loader2, Clock, XCircle, AlertCircle, Eye, RotateCcw, Zap, Check, Columns2, Pin } from "lucide-react";
 import { formatDistanceToNow, format, isFuture } from "date-fns";
@@ -24,6 +24,7 @@ import { StoryDrawer, type PublishedStory } from "./StoryDrawer";
 import { DuplicateCompareDrawer } from "./DuplicateCompareDrawer";
 import { StoryFilters, type StorySort, type StoryTypeFilter } from "./StoryFilters";
 import { liveHeadline } from "@/lib/liveHeadline";
+import { writingState } from "@/lib/writingProgress";
 
 /** Best-effort source label for a story. */
 const storySourceLabel = (s: { publication_name?: string | null | undefined; source_url?: string | null | undefined }): string =>
@@ -121,8 +122,38 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
   const [animationModalStory, setAnimationModalStory] = useState<PublishedStory | null>(null);
   const [reelStory, setReelStory] = useState<PublishedStory | null>(null);
 
+  // A story that has just finished writing says so for a few seconds, once it has landed in this list.
+  const [justWritten, setJustWritten] = useState<{ id: string; title: string }[]>([]);
+  const seenWriting = useRef<MultiTenantQueueItem[]>([]);
+  const cancelledIds = useRef(new Set<string>());
+  const [retrying, setRetrying] = useState<Set<string>>(new Set());
+  const writingKey = processingItems.map((i) => i.id).join(',');
+  useEffect(() => {
+    const still = new Set(processingItems.map((i) => i.id));
+    const gone = seenWriting.current.filter((i) => !still.has(i.id) && !cancelledIds.current.has(i.id))
+      .map((i) => ({ id: i.id, title: i.article_title || i.title || '' })).filter((i) => i.title);
+    seenWriting.current = processingItems;
+    if (gone.length === 0) return;
+    setJustWritten((prev) => [...prev, ...gone]);
+    window.setTimeout(() => setJustWritten((prev) => prev.filter((x) => !gone.some((g) => g.id === x.id))), 8000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writingKey]);
+  const landed = justWritten.filter((w) => stories.some((s) => s.title === w.title));
+
+  /** Puts a story that failed to write back at the front for the next writing pass. */
+  const handleRetryWriting = async (queueId: string) => {
+    setRetrying(prev => new Set(prev.add(queueId)));
+    try {
+      await supabase.from('content_generation_queue').update({ error_message: null, attempts: 0 }).eq('id', queueId).eq('status', 'pending');
+      onRefresh();
+    } finally {
+      setRetrying(prev => { const next = new Set(prev); next.delete(queueId); return next; });
+    }
+  };
+
   const handleCancelQueueItem = async (queueId: string) => {
     if (!onCancelProcessing) return;
+    cancelledIds.current.add(queueId);
     setCancellingQueue(prev => new Set(prev.add(queueId)));
     try {
       await onCancelProcessing(queueId);
@@ -380,14 +411,24 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
         />
       </div>}
 
-      {/* Being written, or failed: slim rows with cancel */}
-      {processingItems.length > 0 && (
+      {/* On their way: waiting, being written, or failed with a retry */}
+      {(processingItems.length > 0 || landed.length > 0) && (
         <ul className="space-y-2">
+          {landed.map((item) => (
+            <li key={`done-${item.id}`} role="status" className="flex items-center gap-3 rounded-lg bg-muted/50 px-3 py-2">
+              <Check className="h-4 w-4 shrink-0 text-pop" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base text-muted-foreground">{item.title}</p>
+                <p className="text-sm text-muted-foreground">{feedOrder ? 'Published' : 'Written'}</p>
+              </div>
+            </li>
+          ))}
           {processingItems.map((item) => {
-            const failed = item.status === 'failed';
+            const w = writingState(item);
+            const failed = w.state === 'failed';
             return (
               <li key={item.id} className="flex items-center gap-3 rounded-lg bg-muted/50 px-3 py-2">
-                {item.status === 'processing' ? (
+                {w.state === 'writing' ? (
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center" aria-hidden="true"><span className="live-pulse h-2 w-2 rounded-full bg-pop" /></span>
                 ) : failed ? (
                   <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
@@ -396,17 +437,23 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-base text-muted-foreground">{item.article_title || item.title || 'New story'}</p>
-                  <p className={`truncate text-sm ${failed ? 'text-destructive' : 'text-muted-foreground'}`}>
-                    {failed ? (item.error_message || 'Failed') : item.status === 'processing' ? 'Writing…' : 'Queued'}
+                  <p role={failed ? 'alert' : 'status'} className={`text-sm ${failed ? 'text-destructive-ink' : 'text-muted-foreground'}`}>
+                    {w.label}{w.note ? ` · ${w.note}` : ''}
                   </p>
                 </div>
+                {failed && (
+                  <Button variant="outline" size="sm" className="min-h-11 shrink-0 text-base" onClick={() => handleRetryWriting(item.id)} disabled={retrying.has(item.id)}>
+                    Retry
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                  className="h-11 w-11 shrink-0 text-muted-foreground hover:text-destructive"
                   onClick={() => handleCancelQueueItem(item.id)}
                   disabled={cancellingQueue.has(item.id)}
                   aria-label="Cancel"
+                  title="Cancel"
                 >
                   {cancellingQueue.has(item.id) ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
                 </Button>

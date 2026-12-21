@@ -21,6 +21,10 @@ import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
 import { InfoHint, InlineError } from '@/components/ui/editorial';
 import { gatherFailure, gatherResult } from '@/lib/gatherFeedback';
 import { useManualGather } from '@/hooks/useManualGather';
+import { useServerFn } from '@tanstack/react-start';
+import { testSource, type SourceReadResult } from '@/lib/sourceResilience.functions';
+import { stripTracking } from '@/lib/cleanUrl';
+import type { FirstCheck } from '@/lib/sourceCheck';
 import { SourceGatherTimes } from '@/components/sources/SourceGatherControl';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
@@ -597,7 +601,7 @@ export const UnifiedSourceManager = ({
 
     try {
       setLoading(true);
-      const normalizedUrl = normalizeUrl(src.feed_url.trim());
+      const normalizedUrl = stripTracking(normalizeUrl(src.feed_url.trim()));
       const domain = extractDomainFromUrl(normalizedUrl);
       
       if (mode === 'topic' && topicId) {
@@ -687,6 +691,7 @@ export const UnifiedSourceManager = ({
               added_via: 'unified_source_manager',
               added_at: new Date().toISOString(),
               original_name: src.source_name.trim(),
+              first_check: { state: 'checking', at: new Date().toISOString() },
               ...(override?.reading ? { feed_url: override.reading.url, resilience: { method: override.reading.method, headlines_only: override.reading.outcome === 'partial' } } : {}),
             }
           });
@@ -694,10 +699,6 @@ export const UnifiedSourceManager = ({
           if (linkError) throw linkError;
           sourceId = existingSource.id;
 
-          toast({
-            title: 'Done',
-            description: `Existing source "${existingSource.source_name}" linked to topic`,
-          });
         } else {
           // Create new source with Arc API config if detected
           const scrapingConfig: any = {};
@@ -745,36 +746,17 @@ export const UnifiedSourceManager = ({
               added_via: 'unified_source_manager',
               added_at: new Date().toISOString(),
               created_with_topic: true,
+              first_check: { state: 'checking', at: new Date().toISOString() },
               ...(override?.reading ? { feed_url: override.reading.url, resilience: { method: override.reading.method, headlines_only: override.reading.outcome === 'partial' } } : {}),
             }
           });
 
           if (linkError) throw linkError;
 
-          toast({
-            title: 'Done',
-            description: 'New content source created and linked to topic',
-          });
         }
 
-        // Trigger initial scraping for the source
-        try {
-          if (currentTopic) {
-            const scraperFunction = getScraperFunction(currentTopic.topic_type, normalizedUrl);
-            const requestBody = createScraperRequestBody(
-              currentTopic.topic_type,
-              normalizedUrl,
-              { topicId, sourceId, region: currentTopic.region || region }
-            );
-            
-            await supabase.functions.invoke(scraperFunction, {
-              body: requestBody
-            });
-          }
-        } catch (scrapeError) {
-        console.error('Initial content gathering failed:', scrapeError);
-          // Don't show error to user as source was still added successfully
-        }
+        // The first read runs in the background: the source is saved, so the owner can carry on.
+        void runFirstCheck(sourceId, normalizedUrl);
       } else {
         // For non-topic mode, use the original approach
         const sourceData = {
@@ -1061,6 +1043,47 @@ export const UnifiedSourceManager = ({
   const manual = useManualGather(mode === 'topic' ? topicId : undefined, () => {
     loadSources(); onSourcesChange(); setEventSourcesReload(n => n + 1);
   });
+  const checkSource = useServerFn(testSource);
+  /**
+   * A new source's first read, off the owner's path: check how the site reads, save the result on this feed's
+   * link to the source, then gather once if it can be read. A blocked site is never retried round its block.
+   */
+  const runFirstCheck = async (sourceId: string, url: string) => {
+    if (!topicId) return;
+    const feedId = topicId;
+    const save = async (check: FirstCheck, extra: Record<string, unknown> = {}) => {
+      const { data } = await supabase.from('topic_sources').select('source_config').eq('topic_id', feedId).eq('source_id', sourceId).maybeSingle();
+      await supabase.from('topic_sources')
+        .update({ source_config: { ...((data?.source_config as Record<string, unknown> | null) ?? {}), ...extra, first_check: check } as any })
+        .eq('topic_id', feedId).eq('source_id', sourceId);
+      void manual.reloadValues();
+    };
+    void manual.reloadValues();
+    let read: SourceReadResult | null = null;
+    try { read = await checkSource({ data: { topicId: feedId, url } }); } catch { /* the first gather below still says how it reads */ }
+    const readable = !read || (read.outcome !== 'unreadable' && !read.events);
+    const at = new Date().toISOString();
+    try {
+      if (read) {
+        await save(
+          { state: readable ? 'checking' : 'done', at, outcome: read.outcome, method: read.method, firecrawlUsed: read.firecrawlUsed, rssUrl: read.rssUrl, tried: read.tried, events: read.events },
+          readable ? { feed_url: read.url, resilience: { method: read.method, headlines_only: read.outcome === 'partial' } } : {},
+        );
+      }
+      if (readable) {
+        try {
+          if (currentTopic) {
+            await supabase.functions.invoke(getScraperFunction(currentTopic.topic_type, read?.url ?? url), {
+              body: createScraperRequestBody(currentTopic.topic_type, read?.url ?? url, { topicId: feedId, sourceId, region: currentTopic.region || region }),
+            });
+          }
+        } catch (e) { console.error('First gather failed', e); }
+        await save({ state: 'done', at, ...(read ? { outcome: read.outcome, method: read.method, firecrawlUsed: read.firecrawlUsed, rssUrl: read.rssUrl, tried: read.tried } : {}) });
+      }
+    } catch (e) { console.error('First source check failed', e); }
+    await loadSources();
+    onSourcesChange();
+  };
   const gatherStatus = manual.status;
   const gatherError = manual.error;
   const nowTick = manual.now;

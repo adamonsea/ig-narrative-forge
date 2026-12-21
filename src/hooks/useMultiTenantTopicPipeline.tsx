@@ -80,6 +80,7 @@ export interface MultiTenantQueueItem {
   title?: string | undefined;
   article_title?: string | undefined;
   article_url?: string | undefined;
+  word_count?: number | null | undefined;
 }
 
 export interface MultiTenantStory {
@@ -313,7 +314,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
             writing_style,
             topic_articles!inner(
               id, topic_id,
-              shared_content:shared_article_content(title, url)
+              shared_content:shared_article_content(title, url, word_count)
             )
           `)
           .eq('topic_articles.topic_id', topicId)
@@ -575,7 +576,8 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
             writing_style: item.writing_style || 'journalistic',
             title,
             article_title: title,
-            article_url: item.topic_articles?.shared_content?.url || ''
+            article_url: item.topic_articles?.shared_content?.url || '',
+            word_count: item.topic_articles?.shared_content?.word_count ?? null
           };
         }).sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
       }

@@ -100,8 +100,8 @@ export function useManualGather(topicId: string | undefined, onFinished?: () => 
     const c = checks.find((x) => x.kind === kind && x.source_id === sourceId);
     return c ? rhythmLine(c.quiet_reads, c.last_new_at, now || Date.now(), { listing: c.listing }) : null;
   };
-  return { status, view, error, refresh, request, now, pending, loaded, canGather: loaded && !pending && view.canGather, rhythmFor, sourceValues: checks };
+  return { status, view, error, refresh, request, now, pending, loaded, canGather: loaded && !pending && view.canGather, rhythmFor, sourceValues: checks, reloadValues: loadChecks };
 }
 
 type Model = ReturnType<typeof useManualGather>;
-export type ManualGather = Omit<Model, 'rhythmFor' | 'sourceValues'> & Partial<Pick<Model, 'rhythmFor' | 'sourceValues'>>;
+export type ManualGather = Omit<Model, 'rhythmFor' | 'sourceValues' | 'reloadValues'> & Partial<Pick<Model, 'rhythmFor' | 'sourceValues' | 'reloadValues'>>;

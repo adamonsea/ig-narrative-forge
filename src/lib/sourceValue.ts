@@ -3,7 +3,11 @@
  * Figures come only from the guarded `get_topic_source_value` (owners) and `admin_feed_sources` (super admin).
  */
 export interface SourceValueFigures { kept: number; credits: number; deepseek_calls?: number | null }
-export interface SourceValue extends SourceValueFigures { kind: 'news' | 'events'; source_id: string; quiet_reads: number; last_new_at: string | null; listing: boolean }
+export interface SourceValue extends SourceValueFigures {
+  kind: 'news' | 'events'; source_id: string; quiet_reads: number; last_new_at: string | null; listing: boolean;
+  /** A new source's first check and how it was last read (news only). */
+  first_check?: import('./sourceCheck').FirstCheck | null; added_at?: string | null; last_method?: string | null; last_error?: string | null; last_ai_pages?: number | null;
+}
 
 /** A source costs "far more" when each kept item costs more than this many times the feed's median. */
 export const LOW_VALUE_TIMES = 5;

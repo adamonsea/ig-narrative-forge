@@ -22,6 +22,7 @@ import { AutopilotPill, GlanceTiles, PoolSummary } from "@/components/topic-pipe
 import { AttentionTag } from "@/components/events/DeskEvents";
 import { HEALTH_DOT, HEALTH_FILL, HEALTH_TEXT, SourceFigures } from "@/components/sources/SourceCard";
 import { SourceValueLine } from "@/components/sources/SourceValueLine";
+import { SourceCheckLine } from "@/components/sources/SourceCheckLine";
 import { LiveFeedControl } from "@/components/feed/LiveFeedControl";
 import { ReadershipLines } from "@/components/readership/ReadershipLines";
 import { StoryLengthSelect } from "@/components/settings/StoryLengthSelect";
@@ -320,6 +321,12 @@ export default function DesignSystem() {
             <div className="flex flex-wrap items-start gap-8">
               <SourceValueLine name="Example" value={{ kept: 12, credits: 3.4 }} />
               <SourceValueLine name="Example" low value={{ kept: 0, credits: 2.1 }} onArchive={() => {}} onRemove={() => {}} />
+            </div>
+            <div className="flex flex-wrap items-start gap-8">
+              <SourceCheckLine line={{ state: 'checking', text: 'Checking this source…' }} />
+              <SourceCheckLine line={{ state: 'fine', text: 'Reads fine' }} />
+              <SourceCheckLine line={{ state: 'premium', text: 'Premium reading' }} />
+              <SourceCheckLine line={{ state: 'unreadable', text: "We can't read this site", reason: 'This site blocks automatic reading.' }} />
             </div>
           </Block>
 

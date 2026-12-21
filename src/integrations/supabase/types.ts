@@ -9472,10 +9472,15 @@ export type Database = {
       get_topic_source_value: {
         Args: { p_topic_id: string }
         Returns: {
+          added_at: string
           credits: number
           deepseek_calls: number
+          first_check: Json
           kept: number
           kind: string
+          last_ai_pages: number
+          last_error: string
+          last_method: string
           last_new_at: string
           listing: boolean
           quiet_reads: number

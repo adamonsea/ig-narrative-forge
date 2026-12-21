@@ -12,6 +12,8 @@ import { isLookout } from "@/lib/lookout";
 import type { ManualGather } from "@/hooks/useManualGather";
 import { SourceGatherControl } from "./SourceGatherControl";
 import { SourceValueLine } from "./SourceValueLine";
+import { SourceCheckLine } from "./SourceCheckLine";
+import { checkLine } from "@/lib/sourceCheck";
 import { isLowValue, medianCostPerKept } from "@/lib/sourceValue";
 import { NewsSourcePanel, type NewsSourceSettings, type NewsSourceView } from "./NewsSourcePanel";
 
@@ -156,7 +158,13 @@ export function SourceShelves(p: SourceShelvesProps) {
 
   const closeNews = () => { setOpenNews(null); p.onReviewClose?.(); };
   const closeEvent = () => { setOpenEvent(null); p.onReviewClose?.(); };
-  const newsOpen = cards.find((c) => c.source.id === openNews) ?? null;
+  const opened = cards.find((c) => c.source.id === openNews) ?? null;
+  // A new source that can't be read gets the same help as a broken one, from its first check.
+  const openedValue = opened ? valueOf("news", opened.source.id) : undefined;
+  const openedCheck = checkLine(openedValue?.first_check, { method: openedValue?.last_method, error: openedValue?.last_error, aiPages: openedValue?.last_ai_pages }, p.manual.now || Date.now());
+  const newsOpen = opened && !opened.source.heal_state && openedCheck?.state === 'unreadable'
+    ? { ...opened, source: { ...opened.source, heal_state: 'unreadable', heal_tried: openedValue?.first_check?.tried, heal_method: openedValue?.first_check?.method, heal_firecrawl: openedValue?.first_check?.firecrawlUsed, heal_rss_url: openedValue?.first_check?.rssUrl ?? undefined } }
+    : opened;
   const eventOpen: EventSourceCardData | null = deck.sources.find((s) => s.id === openEvent) ?? null;
   const archivedCount = archivedNews.length + archivedEvents.length;
 
@@ -171,13 +179,17 @@ export function SourceShelves(p: SourceShelvesProps) {
           <div className={GRID}>
             {activeNews.map((c) => {
               const value = valueOf("news", c.source.id);
+              const check = checkLine(value?.first_check, { method: value?.last_method, error: value?.last_error, aiPages: value?.last_ai_pages }, p.manual.now || Date.now());
               const busy = p.gatheringId === c.source.id || (p.manual.view.phase === 'gathering' && p.manual.status?.source_kind !== 'events' && (!p.manual.status?.source_id || p.manual.status.source_id === c.source.id));
               return (
                 <SourceCard key={c.source.id} name={c.name} domain={c.source.canonical_domain || hostOf(c.source.feed_url)} kind="news" lookout={isLookout(c.source.scraping_config, c.source.feed_url)}
                   health={c.health} healthLabel={c.verdict.label} dots={c.dots}
                   figures={periodFigures(periodOf.get(`news:${c.source.id}`), "Stories")} busy={busy}
-                  footer={value && <SourceValueLine value={value} low={isLowValue(value, median)} name={c.name}
-                    onArchive={() => p.onArchive(c.source)} onRemove={() => p.onRemove(c.source)} />}
+                  footer={(check || value) && <>
+                    {check && <SourceCheckLine line={check} />}
+                    {value && check?.state !== 'checking' && <SourceValueLine value={value} low={isLowValue(value, median)} name={c.name}
+                      onArchive={() => p.onArchive(c.source)} onRemove={() => p.onRemove(c.source)} />}
+                  </>}
                   onOpen={() => setOpenNews(c.source.id)}
                   action={
                     <SourceGatherControl manual={p.manual} sourceId={c.source.id} name={c.name}
