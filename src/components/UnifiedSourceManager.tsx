@@ -4,6 +4,7 @@ import { definedOnly } from "@/lib/optionalProps";
 import { useState, useEffect, useCallback } from 'react';
 import { AddSourceSheet, type NewNewsSource } from '@/components/sources/AddSourceSheet';
 import { SourceShelves } from '@/components/sources/SourceShelves';
+import { SocialSourcesShelf } from '@/components/sources/SocialSourcesShelf';
 import { BackfillFold } from '@/components/sources/SourcePanelParts';
 import { detectSourceKind, isEventsSourceKind } from '@/lib/whatsOn';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -1710,6 +1711,7 @@ export const UnifiedSourceManager = ({
           onReviewClose={onReviewClose}
         />
       )}
+      {mode === 'topic' && topicId && <SocialSourcesShelf topicId={topicId} />}
 
       {/* Sources List (global/region modes) */}
       {mode !== 'topic' && (

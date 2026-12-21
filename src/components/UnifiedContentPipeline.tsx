@@ -14,6 +14,7 @@ import { AutopilotPill, EventHorizonGlance, PoolSummary, PublishedGlance, useAut
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useMultiTenantTopicPipeline, MultiTenantArticle } from "@/hooks/useMultiTenantTopicPipeline";
+import { SocialPoolShelf } from "@/components/topic-pipeline/SocialPoolShelf";
 import { useMultiTenantActions } from "@/hooks/useMultiTenantActions";
 import MultiTenantArticlesList from "@/components/topic-pipeline/MultiTenantArticlesList";
 
@@ -590,6 +591,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
               <PublishedGlance topicId={selectedTopicId} />
             </PoolSummary>
           )}
+          {selectedTopicId && <SocialPoolShelf topicId={selectedTopicId} />}
           {storiesToCheck.length > 0 && (
             <section aria-labelledby="stories-to-check" className="space-y-2 rounded-xl border border-attention/50 bg-attention-soft p-3">
               <h4 id="stories-to-check" className="flex items-center gap-2 text-base font-semibold text-attention-foreground">

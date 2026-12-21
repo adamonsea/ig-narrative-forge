@@ -3,7 +3,7 @@
 DO $test$
 DECLARE
   owner_a uuid; owner_b uuid; feed_a uuid; feed_b uuid; src_a uuid; src_b uuid;
-  n integer; passed integer := 0; v jsonb; sc_b uuid; ta_b uuid; ta_cross uuid; own_flag boolean;
+  n integer; passed integer := 0; v jsonb; soc_b uuid; item_b uuid; sc_b uuid; ta_b uuid; ta_cross uuid; own_flag boolean;
 BEGIN
   SELECT jsonb_agg(id ORDER BY id) INTO v FROM (
     SELECT DISTINCT t.created_by id FROM public.topics t
@@ -25,6 +25,13 @@ BEGIN
     VALUES ('zztest shared', 'https://zztest.example/news', 'zztest.example', feed_b, 'Zztest Town') RETURNING id INTO src_b;
   INSERT INTO public.topic_newsletter_signups(topic_id, email, is_active)
     VALUES (feed_b, 'zztest-subscriber@curatr.invalid', true);
+  -- Social sources: B follows a channel and has one approved Short on its private feed.
+  UPDATE public.topics SET social_sources_enabled = true WHERE id IN (feed_a, feed_b);
+  INSERT INTO public.social_sources(topic_id, platform, account_id, account_name, url)
+    VALUES (feed_b, 'youtube', 'UCzztest', 'zztest channel', 'https://www.youtube.com/channel/UCzztest') RETURNING id INTO soc_b;
+  INSERT INTO public.social_items(topic_id, source_id, platform, external_id, account_id, account_name, title, url, published_at, status)
+    VALUES (feed_b, soc_b, 'youtube', 'zzvid', 'UCzztest', 'zztest channel', 'zztest short', 'https://www.youtube.com/shorts/zzvid', now(), 'approved')
+    RETURNING id INTO item_b;
   -- Own content: B's Own source and one Own arrival on B's feed.
   UPDATE public.content_sources SET is_own = true, own_mode = 'as_written', own_path = 'https://zztest.example/news/' WHERE id = src_b;
   INSERT INTO public.shared_article_content(url, normalized_url, title, body, source_domain)
@@ -91,11 +98,41 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
   SELECT count(*) INTO n FROM public.get_topic_own_stories(feed_b);
   IF n <> 0 THEN RAISE EXCEPTION 'A can list B''s Own stories'; END IF; passed := passed + 1;
+  -- Social sources: A reaches none of B's channels or Shorts, by table, lookup or action.
+  BEGIN
+    SELECT count(*) INTO n FROM public.social_sources WHERE topic_id = feed_b;
+    IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s channels'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  BEGIN
+    SELECT count(*) INTO n FROM public.social_items WHERE topic_id = feed_b;
+    IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s Shorts'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  IF public.get_topic_social(feed_b) IS NOT NULL THEN RAISE EXCEPTION 'A can list B''s channels and Shorts'; END IF; passed := passed + 1;
+  IF public.get_topic_social(feed_a) IS NULL THEN RAISE EXCEPTION 'Owner A cannot list own channels'; END IF; passed := passed + 1;
+  BEGIN
+    PERFORM public.set_social_item_status(item_b, 'skipped');
+    RAISE EXCEPTION 'A can decide B''s Short';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  BEGIN
+    PERFORM public.set_social_source_active(soc_b, false);
+    RAISE EXCEPTION 'A can archive B''s channel';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  SELECT count(*) INTO n FROM public.get_topic_social_items(feed_b);
+  IF n <> 0 THEN RAISE EXCEPTION 'A can see Shorts on B''s private feed'; END IF; passed := passed + 1;
   -- Guard helpers are revoked from app roles; check them with A's claims as the database owner.
   EXECUTE 'RESET ROLE';
   IF NOT public.can_manage_topic(feed_a) THEN RAISE EXCEPTION 'Owner A cannot manage own feed'; END IF; passed := passed + 1;
   IF public.can_manage_topic(feed_b) THEN RAISE EXCEPTION 'A can manage B''s feed'; END IF; passed := passed + 1;
   IF public.can_view_topic_stats(feed_b) THEN RAISE EXCEPTION 'A can view B''s stats'; END IF; passed := passed + 1;
+
+  -- Positive control: B previews and decides its own Short.
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claim.sub', owner_b::text, true);
+  PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', owner_b, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  SELECT count(*) INTO n FROM public.get_topic_social_items(feed_b);
+  IF n <> 1 THEN RAISE EXCEPTION 'Owner B cannot preview own Short'; END IF; passed := passed + 1;
+  IF NOT public.set_social_item_status(item_b, 'approved') THEN RAISE EXCEPTION 'Owner B cannot decide own Short'; END IF; passed := passed + 1;
 
   -- Anonymous readers never see the private feed.
   EXECUTE 'RESET ROLE';
@@ -105,6 +142,12 @@ BEGIN
   EXECUTE 'SET LOCAL ROLE anon';
   SELECT count(*) INTO n FROM public.topics WHERE id = feed_b;
   IF n <> 0 THEN RAISE EXCEPTION 'Anonymous reader can see private feed'; END IF; passed := passed + 1;
+  SELECT count(*) INTO n FROM public.get_topic_social_items(feed_b);
+  IF n <> 0 THEN RAISE EXCEPTION 'Anonymous reader can see Shorts on a private feed'; END IF; passed := passed + 1;
+  BEGIN
+    PERFORM public.get_topic_social(feed_b);
+    RAISE EXCEPTION 'Anonymous caller can list channels';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
   EXECUTE 'RESET ROLE';
 
   -- Data audit: nothing has ever crossed owners.

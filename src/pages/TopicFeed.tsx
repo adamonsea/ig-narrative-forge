@@ -59,6 +59,9 @@ const InlinePWACard = React.lazy(() => import("@/components/onboarding/InlinePWA
 import { useParliamentaryInsightCards } from "@/hooks/useParliamentaryInsightCards";
 import { useParliamentaryDigestCards } from "@/hooks/useParliamentaryDigestCards";
 import { InlineEmailSignupCard } from "@/components/feed/InlineEmailSignupCard";
+import { ShortCard } from "@/components/feed/ShortCard";
+import { useFeedShorts } from "@/hooks/useFeedShorts";
+import { shortSlot } from "@/lib/feedCardPositions";
 
 // Optimization #7: Lazy-load interstitial card components to reduce initial bundle
 const SentimentCard = React.lazy(() => import("@/components/SentimentCard").then(m => ({ default: m.SentimentCard })));
@@ -372,6 +375,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
   const [chosenView, setChosenView] = useState<FeedView>('all');
   const { events: feedEventsRaw, isLoading: eventsLoading, hasMore: eventsHasMore, loadingMore: eventsLoadingMore, loadMore: loadMoreEvents } = useEventsFeed(topic?.id, individualCards || (eventsInFeed && chosenView === 'events'));
   const eventCurrency = (topic as any)?.event_currency ?? null;
+  const { data: feedShorts } = useFeedShorts(topic?.id, FEATURES.socialSources && topic?.social_sources_enabled === true);
   const whatsOnToday = londonToday();
   const whatsOnClock = londonTime().slice(0, 4); // re-group every 10 minutes
   const whatsOn = useMemo(() => readerEventSets(whatsOnSets(whatsOnEvents ?? [], whatsOnToday, londonTime()), publicThemes ?? []), [whatsOnEvents, publicThemes, whatsOnToday, whatsOnClock]);
@@ -936,6 +940,10 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
         );
       }
 
+      // YouTube Shorts the owner approved: one per position, newest first
+      const short = feedShorts?.length ? feedShorts[shortSlot(storyIndex)] : undefined;
+      if (short) items.push(<div key={`short-${short.id}`} className="w-full max-w-2xl"><ShortCard item={short} /></div>);
+
       return items;
     };
 
@@ -973,7 +981,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
     parliamentaryVotes, hasParliamentaryData, parliamentaryDigestVotes,
     hasParliamentaryDigest, topicMetadata, filterMatchesMap, isOwnFeed,
     eventsInFeed, whatsOn, whatsOnToday, eventsLed, individualCards, feedEvents, eventRun, feedBrand, eventsHasMore, eventCurrency,
-    feedView, eventsInView, pinsFirst
+    feedView, eventsInView, pinsFirst, feedShorts
   ]);
 
   if (loading) {

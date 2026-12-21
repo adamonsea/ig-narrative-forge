@@ -59,7 +59,7 @@ export function mapInsightSettings(data: any | null): InsightSettings {
 
 export const INSIGHT_SELECT = "play_mode_enabled,quiz_cards_enabled,sift_enabled,this_time_last_month_enabled,parliamentary_cards_enabled,events_cards_enabled,reader_event_submissions";
 export const PUBLIC_TOPIC_SELECT = "id,name,description,topic_type,region,slug,is_public,is_active,created_at";
-export const FULL_TOPIC_SELECT = "keywords,landmarks,organizations,branding_config,donation_enabled,donation_config,automated_insights_enabled,illustration_primary_color,events_enabled,feed_lead,event_cards,event_currency,story_cover_style,ai_summary_tag";
+export const FULL_TOPIC_SELECT = "keywords,landmarks,organizations,branding_config,donation_enabled,donation_config,automated_insights_enabled,illustration_primary_color,events_enabled,feed_lead,event_cards,event_currency,story_cover_style,ai_summary_tag,social_sources_enabled";
 
 async function call<T>(path: string, body?: unknown): Promise<T | null> {
   try {

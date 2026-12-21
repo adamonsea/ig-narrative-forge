@@ -302,6 +302,38 @@ export function eventSetAtSlot<T extends { themeId?: string }>(sets: T[], slot: 
   return timeSets.length ? timeSets[(slot - sets.length) % timeSets.length] : undefined;
 }
 
+// ---------- Shorts ----------
+
+/** The first Short follows this story (or event, in an events-led feed). */
+export const SHORT_FIRST_AFTER = 2;
+/** Then no more often than every this-many. */
+export const SHORT_MIN_GAP = 6;
+
+/**
+ * Positions a Short follows: after story 2, then at least 6 apart, never in a gap another
+ * extra card or the What's on set can use. Each position shows one Short, newest first, once.
+ */
+export function shortPositions(maxPosition: number = 100): number[] {
+  const taken = new Set<number>(whatsOnPositions(maxPosition + SHORT_MIN_GAP));
+  for (const type of Object.keys(FEED_CARD_POSITIONS) as (keyof typeof FEED_CARD_POSITIONS)[]) {
+    for (const p of getCardPositions(type, maxPosition + SHORT_MIN_GAP)) taken.add(p);
+  }
+  const out: number[] = [];
+  let next = SHORT_FIRST_AFTER;
+  while (next <= maxPosition) {
+    while (taken.has(next)) next += 1;
+    if (next > maxPosition) break;
+    out.push(next);
+    next += SHORT_MIN_GAP;
+  }
+  return out;
+}
+
+/** Which Short (0 = newest) follows this position, or -1 when none does. */
+export function shortSlot(storyIndex: number): number {
+  return storyIndex >= 1 ? shortPositions(storyIndex).indexOf(storyIndex) : -1;
+}
+
 // ---------- Events-led feeds ----------
 
 export type FeedLead = 'news' | 'events';

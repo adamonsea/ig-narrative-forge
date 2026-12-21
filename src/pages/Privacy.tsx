@@ -119,6 +119,16 @@ const Privacy = () => {
               <li>ElevenLabs: audio versions of briefings</li>
               <li>Firecrawl: reading source web pages</li>
             </ul>
+            <h3 className="text-lg font-semibold mt-6 mb-2">YouTube</h3>
+            <p className="text-muted-foreground leading-relaxed">
+              Some feeds show YouTube Shorts from channels the feed's owner follows. Curatr uses YouTube API
+              Services to list those Shorts, and keeps a Short's title, cover and link for no more than 30 days.
+              No reader data is sent to YouTube unless you press play: the video then loads in YouTube's own
+              player, and YouTube may collect data under the{" "}
+              <a href="https://www.google.com/policies/privacy" className="underline" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>.
+              By playing a Short you agree to the{" "}
+              <a href="https://www.youtube.com/t/terms" className="underline" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.
+            </p>
           </section>
 
           <section>

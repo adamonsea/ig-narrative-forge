@@ -1,0 +1,3 @@
+SELECT cron.unschedule('social-gather-sweep');
+SELECT cron.schedule('social-gather-sweep', '20 2,6,18 * * *',
+  $$SELECT net.http_post(url:='https://curatr.pro/api/public/social-sweep', headers:=jsonb_build_object('Content-Type','application/json','x-sync-secret',(SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'search_sync_secret')), body:='{"action":"sweep"}'::jsonb, timeout_milliseconds:=120000) as request_id;$$);

@@ -7,6 +7,7 @@ import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
 import { balanceAlert, fallbackAlert, fetchDeepseekBalance, ladderAlerts, spendAlerts, spendBreakdown, testSpendLine, type FallbackRow, type LadderItemsRow, type LadderRungRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
+import { quotaAlert, quotaDayStart, quotaLine } from "../_shared/socialSources.ts";
 import { ESCALATION_ALERT } from "../_shared/modelLadder.ts";
 
 const corsHeaders = {
@@ -204,9 +205,15 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
     // Our own test and replay runs: left out of the figures above, shown on their own line.
     const { data: testData } = await supabase.rpc("ai_test_spend_daily", { p_days: 2 });
     const tests = testSpendLine(((testData ?? []) as any[]).map((r) => ({ day: String(r.day), calls: Number(r.calls), credits: Number(r.credits), usd: Number(r.usd) })), day);
+    // YouTube Data API: free, but capped per day (Pacific Time). Calls and quota units so far in the current quota day.
+    const { data: ytData } = await supabase.from("api_usage").select("quota_units").eq("service_name", "youtube").eq("is_test", false)
+      .gte("created_at", new Date(quotaDayStart(Date.now())).toISOString()).limit(20000);
+    const ytCalls = (ytData ?? []).length;
+    const ytUnits = ((ytData ?? []) as any[]).reduce((n, r) => n + (Number(r.quota_units) || 0), 0);
     const [y, m] = london(new Date()).split("-").map(Number);
     const alerts = [
       balanceAlert(deepseekUsd),
+      quotaAlert(ytUnits),
       fallbackAlert(await fallbackRows(supabase), day),
       ...spendAlerts(rows, day, new Date(Date.UTC(y!, m!, 0)).getUTCDate()),
       ...ladderAlerts(ladderItems, day, ESCALATION_ALERT),
@@ -220,11 +227,11 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
       await new Resend(resendApiKey).emails.send({
         from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
         subject: `${alerts[0]!.urgent ? "Urgent: " : "AI spend check: "}${alerts[0]!.title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`,
-        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p><ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Provider</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>${tests ? `<p>${escapeHtml(tests)}</p>` : ""}${rungLines ? `<p>By rung (cheapest first):</p><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="right">Rung</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Credits</th><th align="right">Passed</th><th align="right">Failed</th><th align="right">Check reads</th></tr>${rungLines}</table>` : ""}`,
+        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p>${ytCalls ? `<p>${escapeHtml(quotaLine(ytCalls, ytUnits))}</p>` : ""}<ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Provider</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>${tests ? `<p>${escapeHtml(tests)}</p>` : ""}${rungLines ? `<p>By rung (cheapest first):</p><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="right">Rung</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Credits</th><th align="right">Passed</th><th align="right">Failed</th><th align="right">Check reads</th></tr>${rungLines}</table>` : ""}`,
       });
     }
     await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
-    return { day, alerts, rungs, tests };
+    return { day, alerts, rungs, tests, youtube: { calls: ytCalls, units: ytUnits } };
   } catch (e) { console.error("AI spend check failed", e); return null; }
 }
 

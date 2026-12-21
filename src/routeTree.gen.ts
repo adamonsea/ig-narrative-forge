@@ -51,6 +51,7 @@ import { Route as PlaySlugRouteImport } from './routes/play/$slug'
 import { Route as StudioMcpRouteImport } from './routes/studio/mcp'
 import { Route as WaitlistWelcomeRouteImport } from './routes/waitlist/welcome'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as ApiPublicSocialSweepRouteImport } from './routes/api/public/social-sweep'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as DashboardTopicSlugRouteImport } from './routes/dashboard/topic/$slug'
 import { Route as DashboardWidgetsIndexRouteImport } from './routes/dashboard/widgets/index'
@@ -288,6 +289,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSocialSweepRoute = ApiPublicSocialSweepRouteImport.update({
+  id: '/api/public/social-sweep',
+  path: '/api/public/social-sweep',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   id: '/api/public/stripe-webhook',
   path: '/api/public/stripe-webhook',
@@ -465,6 +471,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof DashboardIndexRoute
   '/design/': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
@@ -533,6 +540,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardIndexRoute
   '/design': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
@@ -603,6 +611,7 @@ export interface FileRoutesById {
   '/dashboard/': typeof DashboardIndexRoute
   '/design/': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
@@ -674,6 +683,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/design/'
     | '/.lovable/oauth/consent'
+    | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
@@ -742,6 +752,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/design'
     | '/.lovable/oauth/consent'
+    | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
@@ -811,6 +822,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/design/'
     | '/.lovable/oauth/consent'
+    | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
@@ -881,6 +893,7 @@ export interface RootRouteChildren {
   DashboardIndexRoute: typeof DashboardIndexRoute
   DesignIndexRoute: typeof DesignIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicSocialSweepRoute: typeof ApiPublicSocialSweepRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   DashboardTopicSlugRoute: typeof DashboardTopicSlugRoute
   DashboardWidgetsTestRoute: typeof DashboardWidgetsTestRoute
@@ -1190,6 +1203,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/social-sweep': {
+      id: '/api/public/social-sweep'
+      path: '/api/public/social-sweep'
+      fullPath: '/api/public/social-sweep'
+      preLoaderRoute: typeof ApiPublicSocialSweepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/stripe-webhook': {
       id: '/api/public/stripe-webhook'
       path: '/api/public/stripe-webhook'
@@ -1450,6 +1470,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardIndexRoute: DashboardIndexRoute,
   DesignIndexRoute: DesignIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicSocialSweepRoute: ApiPublicSocialSweepRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   DashboardTopicSlugRoute: DashboardTopicSlugRoute,
   DashboardWidgetsTestRoute: DashboardWidgetsTestRoute,

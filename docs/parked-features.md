@@ -129,3 +129,5 @@ reporting; not needed for the core product yet.
 **Hidden:** Settings → What we look for → Family-safe switch; the Family-safe choice in new-feed setup.
 **Kept:** `topics.family_safe` (no feed had it on). Separate and still active: `brand_safe_pictures` — fandom/brand feeds never get drawn characters or logos.
 **Redeploy on return:** `auto-simplify-queue`, `enhanced-content-generator`, `suggest-feed-setup`.
+
+- `socialSources` (YouTube Shorts as a source): master switch on; each feed's `topics.social_sources_enabled` decides (off unless set). Off = no Sources shelf, no reads, no feed cards. Server code is in the app (`src/lib/social.server.ts`), so a flip needs a publish, not a function deploy.

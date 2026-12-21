@@ -8,6 +8,7 @@ const source = { source_id: 'test-source', source_name: 'Test news', feed_url: '
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mock.toast }) }));
 vi.mock('@/hooks/useDailyContentAvailability', () => ({ useDailyContentAvailability: () => ({ availability: null, loading: false, refreshAvailability: vi.fn(), runContentMonitor: vi.fn() }) }));
 vi.mock('@/components/sources/AddSourceSheet', () => ({ AddSourceSheet: () => null }));
+vi.mock('@/components/sources/SocialSourcesShelf', () => ({ SocialSourcesShelf: () => null }));
 vi.mock('@/components/sources/SourcePanelParts', () => ({ BackfillFold: () => null }));
 vi.mock('@/components/sources/SourceShelves', () => ({ SourceShelves: (p: { sources: { id: string; source_name: string }[]; onGather: (s: unknown) => void }) => <div>{p.sources.map(s => <button key={s.id} onClick={() => p.onGather(s)}>Gather from {s.source_name} now</button>)}</div> }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {

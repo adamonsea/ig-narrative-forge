@@ -69,6 +69,7 @@ interface Topic {
   event_currency?: string | null | undefined;
   story_cover_style?: string | null | undefined;
   ai_summary_tag?: boolean | undefined;
+  social_sources_enabled?: boolean | undefined;
   community_intelligence_enabled?: boolean | undefined;
   community_pulse_frequency?: number | undefined;
   automated_insights_enabled?: boolean | undefined;
@@ -322,7 +323,7 @@ export const useHybridTopicFeedWithKeywords = (slug: string, firstScreen: FeedFi
           .ilike('slug', slug),
         supabase
           .from('topics')
-          .select('keywords, landmarks, organizations, branding_config, donation_enabled, donation_config, automated_insights_enabled, illustration_primary_color, events_enabled, feed_lead, event_cards, event_currency, story_cover_style, ai_summary_tag')
+          .select('keywords, landmarks, organizations, branding_config, donation_enabled, donation_config, automated_insights_enabled, illustration_primary_color, events_enabled, feed_lead, event_cards, event_currency, story_cover_style, ai_summary_tag, social_sources_enabled')
           .ilike('slug', slug)
           .eq(privatePreview ? 'is_active' : 'is_public', true)
           .single()
@@ -376,6 +377,7 @@ export const useHybridTopicFeedWithKeywords = (slug: string, firstScreen: FeedFi
         event_currency: (fullTopicData as any)?.event_currency ?? null,
         story_cover_style: (fullTopicData as any)?.story_cover_style ?? 'split',
         ai_summary_tag: (fullTopicData as any)?.ai_summary_tag === true,
+        social_sources_enabled: (fullTopicData as any)?.social_sources_enabled === true,
       };
 
       console.log('🔍 loadTopic: Setting topic object:', topicObject);

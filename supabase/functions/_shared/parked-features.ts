@@ -28,6 +28,8 @@ export const FEATURES = {
   ownContent: true,
   /** Agency accounts: agency credit pots, per-feed subscription and included credits, pauses. Off = no agency screens; agency feeds bill as normal feeds (also switch off the `agencies` feature_flags row). */
   agencies: true,
+  /** Social sources (YouTube Shorts first): the master switch. On = each feed's own `topics.social_sources_enabled` decides (off for every feed unless set). Off = no screens, no reads, no feed cards. */
+  socialSources: true,
 } as const;
 
 export type ParkedFeature = keyof typeof FEATURES;

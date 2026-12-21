@@ -485,6 +485,7 @@ export type Database = {
           operation: string
           outcome: string | null
           output_tokens: number | null
+          quota_units: number | null
           region: string | null
           rung: number | null
           service_name: string
@@ -513,6 +514,7 @@ export type Database = {
           operation: string
           outcome?: string | null
           output_tokens?: number | null
+          quota_units?: number | null
           region?: string | null
           rung?: number | null
           service_name: string
@@ -540,6 +542,7 @@ export type Database = {
           operation?: string
           outcome?: string | null
           output_tokens?: number | null
+          quota_units?: number | null
           region?: string | null
           rung?: number | null
           service_name?: string
@@ -4809,6 +4812,168 @@ export type Database = {
           },
         ]
       }
+      social_items: {
+        Row: {
+          account_id: string
+          account_name: string
+          created_at: string
+          decided_at: string | null
+          external_id: string
+          id: string
+          linked_url: string | null
+          platform: string
+          published_at: string
+          refreshed_at: string
+          source_id: string
+          status: string
+          tags: string[]
+          thumbnail_url: string | null
+          title: string
+          topic_id: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          account_name: string
+          created_at?: string
+          decided_at?: string | null
+          external_id: string
+          id?: string
+          linked_url?: string | null
+          platform: string
+          published_at: string
+          refreshed_at?: string
+          source_id: string
+          status?: string
+          tags?: string[]
+          thumbnail_url?: string | null
+          title: string
+          topic_id: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          account_id?: string
+          account_name?: string
+          created_at?: string
+          decided_at?: string | null
+          external_id?: string
+          id?: string
+          linked_url?: string | null
+          platform?: string
+          published_at?: string
+          refreshed_at?: string
+          source_id?: string
+          status?: string
+          tags?: string[]
+          thumbnail_url?: string | null
+          title?: string
+          topic_id?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_items_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "social_sources"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_items_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_items_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      social_sources: {
+        Row: {
+          account_id: string
+          account_name: string
+          added_by: string | null
+          created_at: string
+          failed_reads: number
+          handle: string | null
+          id: string
+          is_active: boolean
+          last_checked_at: string | null
+          last_error: string | null
+          last_new_at: string | null
+          next_check_after: string | null
+          platform: string
+          quiet_reads: number
+          topic_id: string
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          account_name: string
+          added_by?: string | null
+          created_at?: string
+          failed_reads?: number
+          handle?: string | null
+          id?: string
+          is_active?: boolean
+          last_checked_at?: string | null
+          last_error?: string | null
+          last_new_at?: string | null
+          next_check_after?: string | null
+          platform: string
+          quiet_reads?: number
+          topic_id: string
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          account_id?: string
+          account_name?: string
+          added_by?: string | null
+          created_at?: string
+          failed_reads?: number
+          handle?: string | null
+          id?: string
+          is_active?: boolean
+          last_checked_at?: string | null
+          last_error?: string | null
+          last_new_at?: string | null
+          next_check_after?: string | null
+          platform?: string
+          quiet_reads?: number
+          topic_id?: string
+          updated_at?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_sources_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_sources_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       source_attributions: {
         Row: {
           article_id: string
@@ -7082,6 +7247,7 @@ export type Database = {
           region: string | null
           rss_enabled: boolean | null
           slug: string | null
+          social_sources_enabled: boolean
           story_adaptive_max_cards: number
           story_adaptive_min_cards: number
           story_cover_style: string
@@ -7172,6 +7338,7 @@ export type Database = {
           region?: string | null
           rss_enabled?: boolean | null
           slug?: string | null
+          social_sources_enabled?: boolean
           story_adaptive_max_cards?: number
           story_adaptive_min_cards?: number
           story_cover_style?: string
@@ -7261,6 +7428,7 @@ export type Database = {
           region?: string | null
           rss_enabled?: boolean | null
           slug?: string | null
+          social_sources_enabled?: boolean
           story_adaptive_max_cards?: number
           story_adaptive_min_cards?: number
           story_cover_style?: string
@@ -9438,6 +9606,20 @@ export type Database = {
           term: string
         }[]
       }
+      get_topic_social: { Args: { p_topic_id: string }; Returns: Json }
+      get_topic_social_items: {
+        Args: { p_topic_id: string }
+        Returns: {
+          account_name: string
+          external_id: string
+          id: string
+          platform: string
+          published_at: string
+          thumbnail_url: string
+          title: string
+          url: string
+        }[]
+      }
       get_topic_source_periods: {
         Args: { p_topic_id: string }
         Returns: {
@@ -9990,6 +10172,14 @@ export type Database = {
       set_smaller_picture_references: {
         Args: { p_on: boolean }
         Returns: undefined
+      }
+      set_social_item_status: {
+        Args: { p_item_id: string; p_status: string }
+        Returns: boolean
+      }
+      set_social_source_active: {
+        Args: { p_active: boolean; p_source_id: string }
+        Returns: boolean
       }
       set_story_pin: {
         Args: { p_hours: number; p_story_id: string; p_topic_id: string }

@@ -119,5 +119,24 @@ except Exception:
     status, body = 0, "network error"
 check("Desk health and review source refuse anonymous callers", status in (401, 403) or (status == 200 and json.loads(body) == []), str(status))
 
+# Social sweep lives in the app (server route): it must refuse a caller without the job secret, and a forged one.
+def app_call(headers):
+    req = urllib.request.Request("http://localhost:8080/api/public/social-sweep", data=b'{"action":"fixture","topicId":"%s","fixture":{}}' % FEED.encode(),
+                                 headers={"Content-Type": "application/json", **headers}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r: return r.status
+    except urllib.error.HTTPError as e: return e.code
+    except Exception: return 0
+s1, s2 = app_call({}), app_call({"x-sync-secret": "forged", "Authorization": f"Bearer {FORGED}"})
+check("social sweep refuses callers without the job secret", s1 == 401 and s2 == 401, f"none {s1}, forged {s2}")
+for fn in ("get_topic_social", "set_social_source_active"):
+    req = urllib.request.Request(f"{SUPA}/rest/v1/rpc/{fn}", data=json.dumps({"p_topic_id": FEED} if fn == "get_topic_social" else {"p_source_id": SOURCE, "p_active": False}).encode(),
+                                 headers={"Content-Type": "application/json", "apikey": ANON, "Authorization": f"Bearer {ANON}"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=40) as r: status = r.status
+    except urllib.error.HTTPError as e: status = e.code
+    except Exception: status = 0
+    check(f"{fn} refuses anonymous callers", status in (401, 403), str(status))
+
 print(f"\n{sum(results)}/{len(results)} passed")
 sys.exit(0 if all(results) else 1)
