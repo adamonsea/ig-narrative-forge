@@ -21,6 +21,7 @@ import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
 import { InfoHint, InlineError } from '@/components/ui/editorial';
 import { gatherFailure, gatherResult } from '@/lib/gatherFeedback';
 import { useManualGather } from '@/hooks/useManualGather';
+import { gatherSummary } from '@/lib/sourceStatus';
 import { useServerFn } from '@tanstack/react-start';
 import { testSource, type SourceReadResult } from '@/lib/sourceResilience.functions';
 import { stripTracking } from '@/lib/cleanUrl';
@@ -1425,7 +1426,7 @@ export const UnifiedSourceManager = ({
       {!gatherError && gv.phase !== 'gathering' && gv.result && !gatherFeedback && gatherStatus?.finished_at && (nowTick - Date.parse(gatherStatus.finished_at)) < 10 * 60000 && (
         gv.result.ok
           // A news Gather's result is the one summary line above the source list.
-          ? (gatherStatus.source_kind === 'events' || mode !== 'topic') && <p role="status" className="text-sm text-muted-foreground">{gv.result.message}</p>
+          ? (gatherStatus.source_kind === 'events' || mode !== 'topic' || !gatherSummary(manual.sourceValues ?? [], gatherStatus.requested_at)) && <p role="status" className="text-sm text-muted-foreground">{gv.result.message}</p>
           : <InlineError message={gv.result.message} actionLabel="Refresh" onAction={() => { loadSources(); onSourcesChange(); loadGatherStatus(); }} />
       )}
       {gatherFeedback && !gatheringAll && !gatheringSource && (
