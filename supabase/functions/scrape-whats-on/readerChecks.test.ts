@@ -1,6 +1,6 @@
 import { describe, it } from "https://deno.land/std@0.224.0/testing/bdd.ts";
 import { expect } from "https://deno.land/std@0.224.0/expect/mod.ts";
-import { parseLastGood, readerCheckFailures, readerKinds, type LastGoodRead } from "./readerChecks.ts";
+import { emptyIsFailure, parseLastGood, readerCheckFailures, readerKinds, type LastGoodRead } from "./readerChecks.ts";
 import type { ListedEvent } from "./readerChoice.ts";
 
 const TODAY = "2026-12-20";
@@ -62,5 +62,19 @@ describe("kinds of page", () => {
     expect(parseLastGood(null)).toBe(null);
     expect(parseLastGood({ events: "x" })).toBe(null);
     expect(parseLastGood({ events: [ev(1), { nope: 1 }], runs: true })?.events.length).toBe(1);
+  });
+});
+
+describe("nothing found is quiet, not a failure", () => {
+  const today = "2026-12-21";
+  const listing = (dates: string[]) => ({ events: dates.map((d) => ({ title: "A", start_date: d, start_time: null, venue: null })) });
+  it("an empty page that was empty last time does not go up to the dearest reader", () => {
+    expect(emptyIsFailure(0, listing([]), today)).toBe(false);
+    expect(emptyIsFailure(0, listing(["2026-12-01"]), today)).toBe(false);
+  });
+  it("an empty reading of a page that listed coming events is a drop, and a first read is checked", () => {
+    expect(emptyIsFailure(0, listing(["2026-12-28"]), today)).toBe(true);
+    expect(emptyIsFailure(0, null, today)).toBe(true);
+    expect(emptyIsFailure(3, null, today)).toBe(false);
   });
 });

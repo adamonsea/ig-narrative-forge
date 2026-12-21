@@ -29,6 +29,15 @@ export function parseLastGood(v: unknown): LastGoodRead | null {
   return { events, runs: o.runs === true, ...(typeof o.at === 'string' ? { at: o.at } : {}) };
 }
 
+/**
+ * Whether an empty reading counts as a failed one. Nothing found is quiet, not a failure: it only
+ * fails when the last good read listed events still to come (a drop), or the page has no good read yet.
+ */
+export function emptyIsFailure(found: number, last: LastGoodRead | null | undefined, today: string): boolean {
+  if (found > 0) return false;
+  return !last || upcoming(last, today).length > 0;
+}
+
 /** Kinds of page, known before it is read. */
 export function readerKinds(textLength: number, last: LastGoodRead | null | undefined): string[] {
   const kinds = [textLength >= LONG_PAGE_CHARS ? 'page:long' : textLength < SHORT_PAGE_CHARS ? 'page:short' : 'page:medium'];

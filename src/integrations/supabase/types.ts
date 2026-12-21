@@ -1984,11 +1984,13 @@ export type Database = {
           last_error: string | null
           last_event_count: number | null
           last_good_read: Json | null
+          last_new_at: string | null
           method: string | null
           name: string
           next_check_after: string | null
           page_fingerprint: string | null
           page_read_at: string | null
+          quiet_reads: number
           reader_model: string | null
           reader_model_checked_at: string | null
           topic_id: string
@@ -2009,11 +2011,13 @@ export type Database = {
           last_error?: string | null
           last_event_count?: number | null
           last_good_read?: Json | null
+          last_new_at?: string | null
           method?: string | null
           name: string
           next_check_after?: string | null
           page_fingerprint?: string | null
           page_read_at?: string | null
+          quiet_reads?: number
           reader_model?: string | null
           reader_model_checked_at?: string | null
           topic_id: string
@@ -2033,11 +2037,13 @@ export type Database = {
           last_error?: string | null
           last_event_count?: number | null
           last_good_read?: Json | null
+          last_new_at?: string | null
           method?: string | null
           name?: string
           next_check_after?: string | null
           page_fingerprint?: string | null
           page_read_at?: string | null
+          quiet_reads?: number
           reader_model?: string | null
           reader_model_checked_at?: string | null
           topic_id?: string
@@ -5047,6 +5053,34 @@ export type Database = {
         }
         Relationships: []
       }
+      source_page_reads: {
+        Row: {
+          outcome: string
+          read_at: string
+          source_id: string | null
+          topic_id: string
+          tries: number
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          outcome: string
+          read_at?: string
+          source_id?: string | null
+          topic_id: string
+          tries?: number
+          url: string
+        }
+        Update: {
+          outcome?: string
+          read_at?: string
+          source_id?: string | null
+          topic_id?: string
+          tries?: number
+          url?: string
+        }
+        Relationships: []
+      }
       source_status_audit: {
         Row: {
           change_reason: string | null
@@ -6833,6 +6867,9 @@ export type Database = {
           created_at: string
           id: string
           is_active: boolean
+          last_new_at: string | null
+          next_check_after: string | null
+          quiet_reads: number
           source_config: Json | null
           source_id: string
           topic_id: string
@@ -6843,6 +6880,9 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          last_new_at?: string | null
+          next_check_after?: string | null
+          quiet_reads?: number
           source_config?: Json | null
           source_id: string
           topic_id: string
@@ -6852,6 +6892,9 @@ export type Database = {
           created_at?: string
           id?: string
           is_active?: boolean
+          last_new_at?: string | null
+          next_check_after?: string | null
+          quiet_reads?: number
           source_config?: Json | null
           source_id?: string
           topic_id?: string
@@ -9379,6 +9422,17 @@ export type Database = {
           baseline_count: number
           recent_count: number
           term: string
+        }[]
+      }
+      get_topic_source_checks: {
+        Args: { p_topic_id: string }
+        Returns: {
+          kind: string
+          last_new_at: string
+          listing: boolean
+          next_check_after: string
+          quiet_reads: number
+          source_id: string
         }[]
       }
       get_topic_source_periods: {

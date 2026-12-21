@@ -10,7 +10,7 @@ import { textCandidates, READER_MAX_CHARS, type ReadMeta } from './textReader.ts
 import { READER_FAILED } from '../_shared/eventSourceFailures.ts';
 import { CHEAPER_READERS, DEFAULT_READER, MATCHING_RUNS, chooseReader, eventDifferences, isReaderModel, sameEvents, type ListedEvent, type ReaderModel } from './readerChoice.ts';
 import { canSkipRead, pageFingerprint, type PriorRead } from './pageFingerprint.ts';
-import { HISTORY_CHECKS, parseLastGood, readerCheckFailures, readerKinds, type LastGoodRead, type RawCandidate } from './readerChecks.ts';
+import { HISTORY_CHECKS, emptyIsFailure, parseLastGood, readerCheckFailures, readerKinds, type LastGoodRead, type RawCandidate } from './readerChecks.ts';
 import { LADDERS, LADDER_LIVE, MODELS, ladderStats, recordLadderCall, runLadder, startRung, underSampleCap, type Attempt, type CallUsage } from '../_shared/modelLadder.ts';
 import { recordAiCall } from '../_shared/aiSpend.ts';
 
@@ -330,7 +330,9 @@ async function ladderRead(html: string, text: string, url: string, today: string
     const r = await listEvents(html, text, url, today, model, meta, false);
     return 'fault' in r ? { ok: false, error: r.fault, usage: r.usage } : { ok: true, output: r, usage: r.usage };
   };
-  const check = (r: Good) => (live ? readerCheckFailures({ raw: r.raw, events: asListed(r.events) }, text, last, today) : r.events.length ? [] : ['empty']);
+  // Not live: an empty reading goes up to the reference reader only when it is a drop (the last good read listed
+  // upcoming events) or the page has never been read. A page that was empty last time and is empty again is quiet.
+  const check = (r: Good) => (live ? readerCheckFailures({ raw: r.raw, events: asListed(r.events) }, text, last, today) : emptyIsFailure(r.events.length, last, today) ? ['empty'] : []);
   const result = await runLadder<Good>({
     job: 'events_reading', ladder, start, kinds, itemRef: opts.sourceId ?? url, attempt, check,
     record: (r) => recordLadderCall(r, meta),

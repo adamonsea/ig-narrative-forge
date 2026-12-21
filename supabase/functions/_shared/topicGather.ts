@@ -13,6 +13,7 @@ import { probeSource, readKnownSource } from './sourceHealRuntime.ts';
 import { shouldRepair } from './sourceHeal.ts';
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from './auth.ts';
 import { isArchivedFeed } from './liveFeeds.ts';
+import { dueForScheduledRead, rhythmAfterRead, quietGapDays } from './sourceRhythm.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -30,6 +31,8 @@ interface UniversalScrapeRequest {
   singleSourceMode?: boolean;
   enforceStrictScope?: boolean; // Opt-in strict scope enforcement
   batchSize?: number; // Number of sources to process in parallel (default: 3)
+  /** One of our own timed gathers: quiet sources may wait out their rhythm. An owner's Gather never sets it. */
+  scheduled?: boolean;
 }
 
 // Circuit breaker for failed URLs (simple in-memory cache)
@@ -255,7 +258,8 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
       singleSourceMode = false,
       maxAgeDays,  // Can be overridden, otherwise uses topic setting
       enforceStrictScope = false, // Default: allow RSS/HTML fallbacks
-      batchSize = 3 // Process 3 sources at a time by default
+      batchSize = 3, // Process 3 sources at a time by default
+      scheduled = false
     } = await req.json() as UniversalScrapeRequest;
 
     { const _deny = await requireTopicManager(req, supabase, topicId, corsHeaders); if (_deny) return _deny; }
@@ -346,7 +350,7 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
           method: 'POST', signal,
           headers: { Authorization: `Bearer ${supabaseServiceKey}`, apikey: supabaseServiceKey, 'Content-Type': 'application/json' },
           body: JSON.stringify({ topicId, sourceIds: [source.source_id], forceRescrape, testMode,
-            maxSources: 1, maxAgeDays: effectiveMaxAgeDays, singleSourceMode: true, enforceStrictScope, batchSize: 1 }),
+            maxSources: 1, maxAgeDays: effectiveMaxAgeDays, singleSourceMode: true, enforceStrictScope, batchSize: 1, scheduled }),
         });
         if (!response.ok) throw new Error(`Source request returned HTTP ${response.status}`);
         const data = await response.json();
@@ -631,6 +635,18 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
           };
         }
 
+        // Quiet sources wait out their rhythm on our own timed gathers; an owner's Gather always reads.
+        const { data: rhythm } = await supabase.from('topic_sources').select('quiet_reads, last_new_at, next_check_after').eq('topic_id', topicId).eq('source_id', source.source_id).maybeSingle();
+        if (scheduled === true && !dueForScheduledRead(rhythm?.next_check_after, Date.now())) {
+          console.log(`🌙 QUIET: "${source.source_name}" has brought nothing new for ${rhythm?.quiet_reads} reads; next read ${rhythm?.next_check_after}`);
+          return {
+            sourceId: source.source_id, sourceName: source.source_name, success: true, status: 'skipped_quiet',
+            message: 'Nothing new lately, so this source is read less often until something arrives.',
+            articlesFound: 0, articlesScraped: 0,
+          };
+        }
+        const readStartedAt = new Date().toISOString();
+
         if (forceRescrape) {
           console.log(`🔓 FORCE RESCRAPE: Bypassing cooldown for "${source.source_name}"`);
         }
@@ -816,7 +832,9 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
                   urls_new: recovery.urlsNew,
                   articles_stored: recovery.stored,
                   ai_pages_used: recovery.aiPagesUsed,
-                  error_code: recovery.stored > 0 ? null : 'zero_extraction',
+                  ...(recovery.skipped ? { rejections: recovery.skipped } : {}),
+                  // Pages found but none needing a read is a quiet run, not a failure
+                  error_code: recovery.stored > 0 || recovery.quiet ? null : 'zero_extraction',
                   error_detail: recovery.error || null
                 });
 
@@ -1132,7 +1150,8 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
                 urls_new: lastResort.urlsNew,
                 articles_stored: lastResort.stored,
                 ai_pages_used: lastResort.aiPagesUsed,
-                error_code: lastResort.stored > 0 ? null : 'all_methods_failed',
+                ...(lastResort.skipped ? { rejections: lastResort.skipped } : {}),
+                error_code: lastResort.stored > 0 || lastResort.quiet ? null : 'all_methods_failed',
                 error_detail: lastResort.error || scrapeResult.errors.join(', ').slice(0, 900) || null
               });
 
@@ -1192,6 +1211,18 @@ export const handleTopicGather = async (req: Request): Promise<Response> => {
         // The previous 30s race returned failure while that same work kept running.
         try {
           const result = await awaitSourceResult(sourcePromise, testMode);
+
+          // The source's rhythm: anything new resets it; a read that worked but brought nothing new is quiet, not a failure.
+          if (!testMode) {
+            try {
+              const { count } = await supabase.from('topic_articles').select('id', { count: 'exact', head: true })
+                .eq('topic_id', topicId).eq('source_id', source.source_id).gte('created_at', readStartedAt);
+              const outcome = (count ?? 0) > 0 ? 'new' : result.success ? 'quiet' : 'failed';
+              const next = rhythmAfterRead(rhythm ?? {}, outcome, scheduled === true, Date.now());
+              await supabase.from('topic_sources').update(next).eq('topic_id', topicId).eq('source_id', source.source_id);
+              if (next.next_check_after) console.log(`🌙 ${source.source_name}: quiet for ${next.quiet_reads} reads, now read every ${quietGapDays(next.quiet_reads, next.last_new_at, Date.now())} day(s)`);
+            } catch (e) { console.warn('(non-fatal) could not save source rhythm', e instanceof Error ? e.message : e); }
+          }
 
           // Update last_scraped_at for successful scrapes (including empty results)
           if (result.success) {

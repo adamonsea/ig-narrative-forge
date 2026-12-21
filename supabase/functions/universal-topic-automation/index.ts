@@ -213,7 +213,8 @@ serve(async (req) => {
           {
             body: {
               topicId: topic.id,
-              forceRescrape: true
+              forceRescrape: true,
+              scheduled: true
             }
           }
         );

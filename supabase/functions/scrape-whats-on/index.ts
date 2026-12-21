@@ -1,3 +1,4 @@
+import { rhythmAfterRead } from '../_shared/sourceRhythm.ts';
 import { isArchivedFeed } from '../_shared/liveFeeds.ts';
 import { failureStateAfterCheck } from '../_shared/eventSourceFailures.ts';
 import { categorizeEvent } from '../_shared/eventCategories.ts';
@@ -89,7 +90,7 @@ const Body = z.discriminatedUnion('action', [
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
-interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean; last_event_count?: number | null; page_fingerprint?: string | null; page_read_at?: string | null; reader_model?: string | null; reader_model_checked_at?: string | null; last_good_read?: unknown }
+interface Source { id: string; topic_id: string; url: string; name: string; kind: string; method?: string | null; consecutive_empty_checks?: number; consecutive_failures?: number; auto_publish?: boolean; last_event_count?: number | null; page_fingerprint?: string | null; page_read_at?: string | null; reader_model?: string | null; reader_model_checked_at?: string | null; last_good_read?: unknown; quiet_reads?: number | null; last_new_at?: string | null; next_check_after?: string | null }
 
 // ---------- reading ----------
 
@@ -504,8 +505,19 @@ async function pickReader(supabase: Db, source: { id: string; topic_id: string; 
   return result;
 }
 
+/**
+ * The source's rhythm after a clean read (sourceRhythm.ts): a new event resets it, nothing new adds to the quiet count
+ * on our own timed reads, and the gap before the next timed read grows. A failed read keeps its own failure wait.
+ */
+async function rhythmFields(supabase: Db, source: Source, startedAt: string, scheduled: boolean, error: string | null, listed: number) {
+  if (error) return {};
+  const { count } = await supabase.from('events').select('id', { count: 'exact', head: true }).eq('event_source_id', source.id).gte('created_at', startedAt);
+  return rhythmAfterRead(source, (count ?? 0) > 0 ? 'new' : 'quiet', scheduled, Date.now(), { listing: listed > 0 });
+}
+
 async function checkSource(supabase: Db, profiles: Profiles, source: Source, photos = true, noCopy = false, scheduled = false) {
   const reader = readerFor(source.kind);
+  const startedAt = new Date().toISOString();
   // Scheduled checks may skip a page that hasn't changed since today's full read; an owner's own Gather always reads.
   // Sources kept on the reference reader (no cheaper reader matched) get one full read a day from scheduled checks.
   const prior = scheduled ? { fingerprint: source.page_fingerprint ?? null, readAt: source.page_read_at ?? null, oncePerDay: source.reader_model === DEFAULT_READER } : null;
@@ -519,6 +531,7 @@ async function checkSource(supabase: Db, profiles: Profiles, source: Source, pho
       consecutive_empty_checks: kept === 0 ? (source.consecutive_empty_checks || 0) + 1 : 0,
       last_error: null,
       ...failureStateAfterCheck(source.consecutive_failures, null, Date.now()),
+      ...(await rhythmFields(supabase, source, startedAt, scheduled, null, kept)),
       updated_at: new Date().toISOString(),
     }).eq('id', source.id);
     return { sourceId: source.id, name: source.name, kind: reader.kind, found: kept, excluded: 0, method: result.method, error: null, unchanged: true };
@@ -541,6 +554,7 @@ async function checkSource(supabase: Db, profiles: Profiles, source: Source, pho
     last_error: result.error ?? storeError,
     // One failed check is a blip; a site that blocks us is left alone for longer each time.
     ...failureStateAfterCheck(source.consecutive_failures, result.error ?? storeError, Date.now()),
+    ...(await rhythmFields(supabase, source, startedAt, scheduled, result.error ?? storeError, result.events.length)),
     method: result.method ?? source.method ?? null,
     // Remembered only after a clean text read and save, so a failed run is never skipped next time.
     ...(result.fingerprint && !result.error && !storeError ? { page_fingerprint: result.fingerprint, page_read_at: new Date().toISOString() } : {}),

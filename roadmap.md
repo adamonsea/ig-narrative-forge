@@ -1,3 +1,11 @@
+## Source back-off and paid reads (21 Dec)
+- [x] Causes confirmed: Best Of Beer London's empty reading was treated as a failed one and sent to Astra daily; Sussex Bylines' fallback paid to read other regions' pages, and no paid read was remembered, so the same pages were read on every gather (also eastbourne.news: 414 reads for 26 stories).
+- [x] Nothing found is quiet, not a failure (events reader; news runs whose pages are all held).
+- [x] Back-off for quiet sources, news and events, one setting; any new item resets; owner Gather always reads; rhythm line in the Gather information tooltip.
+- [x] Paid reads: once per page per feed, other feeds' paid text reused, impossible pages left out first. Replay: 992 kept stories in 14 days, none would be left out. Live: Best Of Beer one cheap read, no Astra; Eastbournelive 5 pages found, 5 held, 0 paid reads (3 per gather before).
+- [ ] Not checked: the tooltip line signed in as an owner; a full day's spend after the change (see tomorrow's spend email).
+- [ ] Next (Adam, own request): source value on the Sources page and super admin (kept, credits, Low value with Pause and Remove).
+
 ## Premium sources: measuring only (21 Dec)
 - [x] Paid reads now carry feed and source: AI page reading for news, Firecrawl for ticket shops, repairs and source finding. Test and replay runs marked as tests, left out of the daily spend check and shown on their own email line. 20 Dec's test runs marked.
 - [x] 108 live sources classed from existing records, no probes: 69 Standard, 36 Premium, 3 Unreadable. List saved to Files.

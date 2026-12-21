@@ -182,7 +182,8 @@ Deno.serve(async (req) => {
                 topicId: topicSource.topic_id,
                 sourceIds: [topicSource.source_id],
                 forceRescrape: true,
-                testMode: false
+                testMode: false,
+                scheduled: true
               }
             })
             

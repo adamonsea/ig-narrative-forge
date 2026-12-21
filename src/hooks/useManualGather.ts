@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { gatherView, MANUAL_GATHER_COOLDOWN_MIN, type GatherStatus } from '@/lib/gatherState';
+import { rhythmLine } from '@/lib/sourceRhythm';
+
+interface SourceCheck { kind: 'news' | 'events'; source_id: string; quiet_reads: number; last_new_at: string | null; listing: boolean }
 
 /** All normal manual requests share the feed's server-enforced queue and clock. */
 export function useManualGather(topicId: string | undefined, onFinished?: () => void) {
@@ -13,6 +16,14 @@ export function useManualGather(topicId: string | undefined, onFinished?: () => 
   const finished = useRef(onFinished);
   finished.current = onFinished;
   const requesting = useRef(false);
+  const [checks, setChecks] = useState<SourceCheck[]>([]);
+  // How often each quiet source is read; shown on demand beside Gather. A failed load simply shows no line.
+  const loadChecks = useCallback(async () => {
+    if (!topicId) return;
+    const { data } = await supabase.rpc('get_topic_source_checks' as any, { p_topic_id: topicId });
+    if (Array.isArray(data)) setChecks(data as unknown as SourceCheck[]);
+  }, [topicId]);
+  useEffect(() => { setChecks([]); void loadChecks(); }, [loadChecks]);
   const refresh = useCallback(async () => {
     if (!topicId) return;
     const { data, error: failure } = await supabase.rpc('get_gather_status' as any, { p_topic_id: topicId });
@@ -28,8 +39,8 @@ export function useManualGather(topicId: string | undefined, onFinished?: () => 
     setLoaded(true);
     setError(null);
     if ((next.status === 'done' || next.status === 'failed') &&
-        (prev?.status !== next.status || prev.requested_at !== next.requested_at)) finished.current?.();
-  }, [topicId]);
+        (prev?.status !== next.status || prev.requested_at !== next.requested_at)) { finished.current?.(); void loadChecks(); }
+  }, [topicId, loadChecks]);
   const gathering = status?.status === 'queued' || status?.status === 'running';
   useEffect(() => {
     lastStatus.current = null;
@@ -83,7 +94,13 @@ export function useManualGather(topicId: string | undefined, onFinished?: () => 
     }
   };
   const view = gatherView(status, now);
-  return { status, view, error, refresh, request, now, pending, loaded, canGather: loaded && !pending && view.canGather };
+  /** "Checked weekly: nothing new since 2 Dec" for a source read less often, else null. */
+  const rhythmFor = (kind: 'news' | 'events', sourceId: string): string | null => {
+    const c = checks.find((x) => x.kind === kind && x.source_id === sourceId);
+    return c ? rhythmLine(c.quiet_reads, c.last_new_at, now || Date.now(), { listing: c.listing }) : null;
+  };
+  return { status, view, error, refresh, request, now, pending, loaded, canGather: loaded && !pending && view.canGather, rhythmFor };
 }
 
-export type ManualGather = ReturnType<typeof useManualGather>;
+type Model = ReturnType<typeof useManualGather>;
+export type ManualGather = Omit<Model, 'rhythmFor'> & Partial<Pick<Model, 'rhythmFor'>>;
