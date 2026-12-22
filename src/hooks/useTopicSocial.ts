@@ -7,7 +7,7 @@ import type { SocialItem, SocialSource } from "@/lib/socialSources";
 export interface TopicSocial { enabled: boolean; sources: SocialSource[]; items: SocialItem[] }
 const EMPTY: TopicSocial = { enabled: false, sources: [], items: [] };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const rpc = supabase.rpc as any;
+const rpc = supabase.rpc.bind(supabase) as any;
 
 /** One guarded lookup for a feed's followed channels and its Shorts waiting or in the feed (Sources and the Desk). */
 export function useTopicSocial(topicId: string | null | undefined) {
