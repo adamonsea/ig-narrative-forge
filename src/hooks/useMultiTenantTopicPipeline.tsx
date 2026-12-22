@@ -1,3 +1,4 @@
+import { slidePrefetchIds } from "@/lib/deskSlidePrefetch";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { FEATURES } from '@/lib/featureFlags';
 import { supabase } from "@/integrations/supabase/client";
@@ -451,10 +452,11 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
         }).sort(byNewestCreated);
       }
 
-      // Slide text is only prefetched for the most recent stories; older ones
-      // keep their slide_count and load slides on demand.
-      const SLIDE_PREFETCH_LIMIT = 300;
-      const storyIds = sortedStories.slice(0, SLIDE_PREFETCH_LIMIT).map((story: any) => story.id);
+      // The MP lookup only covers the most recent stories.
+      const MENTION_LOOKUP_LIMIT = 300;
+      const storyIds = sortedStories.slice(0, MENTION_LOOKUP_LIMIT).map((story: any) => story.id);
+      // Slide text loads for every listed story, waiting ones first.
+      const slideIds = slidePrefetchIds(sortedStories);
 
       // ---- Round 2: lookups that need round 1's ids, in parallel ----
       const [publishedForPageResult, heldReasons, mentionsResult, ownModes] = await Promise.all([
@@ -607,7 +609,7 @@ export const useMultiTenantTopicPipeline = (selectedTopicId: string | null) => {
 
       // ---- Map to the Desk's story shape. Slide text comes in the background:
       // cards don't need it, so the lists appear first with the last-known slides.
-      const prefetchIds = new Set(storyIds);
+      const prefetchIds = new Set(slideIds);
       const storiesData = parliamentaryFilteredStories.map((story: any) => {
         const inline = story.slides?.length ? story.slides : null;
         const known = inline || prevSlidesRef.current.get(story.id) || [];
