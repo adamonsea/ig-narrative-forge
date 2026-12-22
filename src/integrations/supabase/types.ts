@@ -4814,6 +4814,7 @@ export type Database = {
       }
       social_items: {
         Row: {
+          account_handle: string | null
           account_id: string
           account_name: string
           created_at: string
@@ -4824,6 +4825,8 @@ export type Database = {
           platform: string
           published_at: string
           refreshed_at: string
+          report_count: number
+          reported_at: string | null
           source_id: string
           status: string
           tags: string[]
@@ -4835,6 +4838,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          account_handle?: string | null
           account_id: string
           account_name: string
           created_at?: string
@@ -4845,6 +4849,8 @@ export type Database = {
           platform: string
           published_at: string
           refreshed_at?: string
+          report_count?: number
+          reported_at?: string | null
           source_id: string
           status?: string
           tags?: string[]
@@ -4855,6 +4861,7 @@ export type Database = {
           url: string
         }
         Update: {
+          account_handle?: string | null
           account_id?: string
           account_name?: string
           created_at?: string
@@ -4865,6 +4872,8 @@ export type Database = {
           platform?: string
           published_at?: string
           refreshed_at?: string
+          report_count?: number
+          reported_at?: string | null
           source_id?: string
           status?: string
           tags?: string[]
@@ -9656,9 +9665,11 @@ export type Database = {
       get_topic_social_items: {
         Args: { p_topic_id: string }
         Returns: {
+          account_handle: string
           account_name: string
           external_id: string
           id: string
+          linked_url: string
           platform: string
           published_at: string
           thumbnail_url: string
@@ -10099,6 +10110,7 @@ export type Database = {
         Args: { p_source_id: string; p_topic_id: string }
         Returns: boolean
       }
+      report_social_item: { Args: { p_item_id: string }; Returns: boolean }
       request_manual_gather: { Args: { p_topic_id: string }; Returns: Json }
       request_manual_source_gather: {
         Args: {

@@ -14,15 +14,17 @@ export interface SocialSource {
 export interface SocialItem {
   id: string; topic_id: string; source_id: string; platform: string; external_id: string; account_name: string; title: string; url: string;
   thumbnail_url: string | null; published_at: string; status: "pool" | "approved" | "skipped" | "expired";
+  account_handle?: string | null; linked_url?: string | null; reported_at?: string | null;
 }
-export interface FeedShort { id: string; platform: string; external_id: string; account_name: string; title: string; url: string; thumbnail_url: string | null; published_at: string }
+export interface FeedShort { id: string; platform: string; external_id: string; account_name: string; title: string; url: string; thumbnail_url: string | null; published_at: string; account_handle?: string | null; linked_url?: string | null }
 
 const shortDate = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }).format(new Date(iso));
 
 /** Priority: Checking, Can't read, Quiet. Null = fine, so the row shows nothing. */
-export function socialStatus(s: Pick<SocialSource, "last_checked_at" | "failed_reads" | "quiet_reads" | "last_new_at">, now: number): SourceStatus | null {
-  if (s.failed_reads >= SOCIAL.failedReads) return { key: "cant_read", label: "Can't read", sentence: "We couldn't read this channel.", tone: "failing" };
-  if (!s.last_checked_at) return { key: "checking", label: "Checking", sentence: "Checking this channel.", tone: "new" };
+export function socialStatus(s: Pick<SocialSource, "last_checked_at" | "failed_reads" | "quiet_reads" | "last_new_at"> & { platform?: string; last_error?: string | null }, now: number): SourceStatus | null {
+  const what = s.platform === "bluesky" ? "account" : "channel";
+  if (s.failed_reads >= SOCIAL.failedReads) return { key: "cant_read", label: "Can't read", sentence: s.last_error === "private" || s.last_error === "labelled" ? "This account asks not to be shown outside Bluesky." : `We couldn't read this ${what}.`, tone: "failing" };
+  if (!s.last_checked_at) return { key: "checking", label: "Checking", sentence: `Checking this ${what}.`, tone: "new" };
   const gap = quietGapDays(s.quiet_reads, s.last_new_at, now);
   if (gap) {
     const since = s.last_new_at ? `Nothing new since ${shortDate(s.last_new_at)}.` : "Nothing new yet.";

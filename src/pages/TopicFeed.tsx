@@ -60,6 +60,7 @@ import { useParliamentaryInsightCards } from "@/hooks/useParliamentaryInsightCar
 import { useParliamentaryDigestCards } from "@/hooks/useParliamentaryDigestCards";
 import { InlineEmailSignupCard } from "@/components/feed/InlineEmailSignupCard";
 import { ShortCard } from "@/components/feed/ShortCard";
+import { BlueskyCard } from "@/components/feed/BlueskyCard";
 import { useFeedShorts } from "@/hooks/useFeedShorts";
 import { shortSlot } from "@/lib/feedCardPositions";
 
@@ -940,9 +941,9 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
         );
       }
 
-      // YouTube Shorts the owner approved: one per position, newest first
+      // YouTube Shorts and Bluesky posts the owner approved: one per position, newest first
       const short = feedShorts?.length ? feedShorts[shortSlot(storyIndex)] : undefined;
-      if (short) items.push(<div key={`short-${short.id}`} className="w-full max-w-2xl"><ShortCard item={short} /></div>);
+      if (short) items.push(<div key={`short-${short.id}`} className="w-full max-w-2xl">{short.platform === "bluesky" ? <BlueskyCard item={short} /> : <ShortCard item={short} />}</div>);
 
       return items;
     };

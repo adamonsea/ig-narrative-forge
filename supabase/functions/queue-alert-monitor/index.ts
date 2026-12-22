@@ -8,6 +8,7 @@ import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.t
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
 import { balanceAlert, fallbackAlert, fetchDeepseekBalance, ladderAlerts, spendAlerts, spendBreakdown, testSpendLine, type FallbackRow, type LadderItemsRow, type LadderRungRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
 import { quotaAlert, quotaDayStart, quotaLine } from "../_shared/socialSources.ts";
+import { blueskyLine } from "../_shared/blueskySources.ts";
 import { ESCALATION_ALERT } from "../_shared/modelLadder.ts";
 
 const corsHeaders = {
@@ -210,6 +211,10 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
       .gte("created_at", new Date(quotaDayStart(Date.now())).toISOString()).limit(20000);
     const ytCalls = (ytData ?? []).length;
     const ytUnits = ((ytData ?? []) as any[]).reduce((n, r) => n + (Number(r.quota_units) || 0), 0);
+    // Bluesky public API: free and needs no key; calls in the last 24 hours, so use stays visible.
+    const { count: bskyCount } = await supabase.from("api_usage").select("id", { count: "exact", head: true }).eq("service_name", "bluesky").eq("is_test", false)
+      .gte("created_at", new Date(Date.now() - 86_400_000).toISOString());
+    const bskyCalls = bskyCount ?? 0;
     const [y, m] = london(new Date()).split("-").map(Number);
     const alerts = [
       balanceAlert(deepseekUsd),
@@ -227,11 +232,11 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
       await new Resend(resendApiKey).emails.send({
         from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
         subject: `${alerts[0]!.urgent ? "Urgent: " : "AI spend check: "}${alerts[0]!.title}${alerts.length > 1 ? ` (+${alerts.length - 1})` : ""}`,
-        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p>${ytCalls ? `<p>${escapeHtml(quotaLine(ytCalls, ytUnits))}</p>` : ""}<ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Provider</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>${tests ? `<p>${escapeHtml(tests)}</p>` : ""}${rungLines ? `<p>By rung (cheapest first):</p><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="right">Rung</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Credits</th><th align="right">Passed</th><th align="right">Failed</th><th align="right">Check reads</th></tr>${rungLines}</table>` : ""}`,
+        html: `<p>AI use on ${day}, from Curatr's own records.${deepseekUsd == null ? "" : ` DeepSeek balance now: $${deepseekUsd.toFixed(2)}.`}</p>${ytCalls ? `<p>${escapeHtml(quotaLine(ytCalls, ytUnits))}</p>` : ""}${bskyCalls ? `<p>${escapeHtml(blueskyLine(bskyCalls))}</p>` : ""}<ul>${items}</ul><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="left">Provider</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Spend</th><th align="right">Refused</th></tr>${lines}</table>${tests ? `<p>${escapeHtml(tests)}</p>` : ""}${rungLines ? `<p>By rung (cheapest first):</p><table cellpadding="6" style="border-collapse:collapse"><tr><th align="left">Job</th><th align="right">Rung</th><th align="left">Model</th><th align="right">Calls</th><th align="right">Credits</th><th align="right">Passed</th><th align="right">Failed</th><th align="right">Check reads</th></tr>${rungLines}</table>` : ""}`,
       });
     }
     await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
-    return { day, alerts, rungs, tests, youtube: { calls: ytCalls, units: ytUnits } };
+    return { day, alerts, rungs, tests, youtube: { calls: ytCalls, units: ytUnits }, bluesky: { calls: bskyCalls } };
   } catch (e) { console.error("AI spend check failed", e); return null; }
 }
 

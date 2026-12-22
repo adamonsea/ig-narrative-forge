@@ -458,8 +458,8 @@ export default function DesignSystem() {
               </Spec>
               <Spec name="Suggested channels · cover, how often, why, Add or Dismiss" className="w-full max-w-xl">
                 <ChannelSuggestions onAdd={() => {}} onDismiss={() => {}} view={{ state: "done", items: [
-                  { channelId: "UC0000000000000000000001", name: "Harbour Town Life", cover: null, coverTitle: "", shorts: 26, matches: ["Harbour Town", "events"] },
-                  { channelId: "UC0000000000000000000002", name: "Harbour Town Football Club", cover: null, coverTitle: "", shorts: 4, matches: ["Harbour Town"] },
+                  { id: "1", name: "Harbour Town Life", href: "https://www.youtube.com", cover: null, rate: "About 3 Shorts a week", matches: ["Harbour Town", "events"] },
+                  { id: "2", name: "Harbour Town Reporter", href: "https://bsky.app", cover: null, round: true, rate: "About 2 posts a week", matches: ["Harbour Town"] },
                 ] }} />
               </Spec>
               <Spec name="Empty · one line, one action">

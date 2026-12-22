@@ -77,7 +77,7 @@ export async function userManagesFeed(db: Admin, userId: string, topicId: string
   return on === true;
 }
 
-async function feedEnabled(db: Admin, topicId: string): Promise<boolean> {
+export async function feedEnabled(db: Admin, topicId: string): Promise<boolean> {
   if (!FEATURES.socialSources) return false;
   const { data } = await db.from("topics").select("social_sources_enabled, is_archived").eq("id", topicId).maybeSingle();
   return data?.social_sources_enabled === true && data?.is_archived !== true;
@@ -269,7 +269,7 @@ async function expireByAge(db: Admin, now: number) {
 
 /** Daily availability check: a video that has gone leaves at once; a failed check removes nothing and is tried again next run. */
 async function checkAvailability(db: Admin, key: string | null, now: number, deadline: number, fixture?: Fixture): Promise<{ checked: number; expired: number }> {
-  const { data } = await db.from("social_items").select("id, topic_id, source_id, external_id")
+  const { data } = await db.from("social_items").select("id, topic_id, source_id, external_id").eq("platform", "youtube")
     .in("status", ["pool", "approved"]).lt("refreshed_at", new Date(now - SOCIAL.recheckHours * 3_600_000).toISOString()).order("refreshed_at").limit(2000);
   const bySource = new Map<string, { id: string; topic_id: string; source_id: string; external_id: string }[]>();
   for (const r of (data ?? []) as { id: string; topic_id: string; source_id: string; external_id: string }[]) bySource.set(r.source_id, [...(bySource.get(r.source_id) ?? []), r]);

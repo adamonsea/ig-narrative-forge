@@ -129,6 +129,15 @@ const Privacy = () => {
               By playing a Short you agree to the{" "}
               <a href="https://www.youtube.com/t/terms" className="underline" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.
             </p>
+            <h3 className="text-lg font-semibold mt-6 mb-2">Bluesky</h3>
+            <p className="text-muted-foreground leading-relaxed">
+              Some feeds show public Bluesky posts from accounts the feed's owner follows, read through
+              Bluesky's public service and shown exactly as posted. A post leaves the feed within about an hour
+              of being deleted or hidden on Bluesky, and after 7 days in any case. Accounts that ask not to be
+              shown to people who are signed out of Bluesky are never shown. The author's picture loads from
+              Bluesky's servers. Readers can report a post to the feed's owner from the post itself; to ask us
+              to remove one, write to legal@curatr.pro.
+            </p>
           </section>
 
           <section>

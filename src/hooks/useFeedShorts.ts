@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { FeedShort } from "@/lib/socialSources";
 
-/** Approved Shorts for the reader feed. Asked for only on feeds with social sources switched on. */
+/** Approved Shorts and Bluesky posts for the reader feed, newest first. Asked for only on feeds with social sources switched on. */
 export function useFeedShorts(topicId: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ["feed-shorts", topicId],

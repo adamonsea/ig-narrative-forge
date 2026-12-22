@@ -85,7 +85,7 @@ export interface SourceShelvesProps {
   onBackfill: (s: NewsSourceView, days: number) => Promise<void> | void;
   reviewSource?: { id: string; kind: "news" | "events" } | undefined;
   onReviewClose?: (() => void) | undefined;
-  addedChannel?: string | null;
+  addedChannel?: { name: string; platform: 'youtube' | 'bluesky' } | null;
 }
 
 function Shelf({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -293,7 +293,8 @@ export function SourceShelves(p: SourceShelvesProps) {
         )}
       </Shelf>
 
-      <SocialSourcesShelf topicId={p.topicId} addedChannel={p.addedChannel ?? null} />
+      <SocialSourcesShelf topicId={p.topicId} addedChannel={p.addedChannel?.platform === 'youtube' ? p.addedChannel.name : null} />
+      <SocialSourcesShelf topicId={p.topicId} platform="bluesky" addedChannel={p.addedChannel?.platform === 'bluesky' ? p.addedChannel.name : null} />
 
       {archivedCount > 0 && (
         <Collapsible>

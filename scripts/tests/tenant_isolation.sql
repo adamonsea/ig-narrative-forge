@@ -122,6 +122,8 @@ BEGIN
     PERFORM public.set_social_item_status(item_b, 'skipped');
     RAISE EXCEPTION 'A can decide B''s Short';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  -- A reader report only reaches items showing on a public feed: it cannot flag (or probe) another owner's private feed.
+  IF public.report_social_item(item_b) THEN RAISE EXCEPTION 'A can report an item on B''s private feed'; END IF; passed := passed + 1;
   BEGIN
     PERFORM public.set_social_source_active(soc_b, false);
     RAISE EXCEPTION 'A can archive B''s channel';

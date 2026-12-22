@@ -87,6 +87,8 @@
   --color-overlay: hsl(var(--overlay));
   --color-feed-cover-ink: hsl(var(--feed-cover-ink));
   --color-feed-cover-text: hsl(var(--feed-cover-text));
+  --color-feed-card: hsl(var(--feed-card));
+  --color-feed-card-foreground: hsl(var(--feed-card-foreground));
   --color-feed-on-background: hsl(var(--feed-on-background));
   --color-feed-on-background-muted: hsl(var(--feed-on-background-muted));
   --color-feed-toggle-border: hsl(var(--feed-toggle-border));

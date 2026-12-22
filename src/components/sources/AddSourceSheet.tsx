@@ -22,6 +22,7 @@ import { stripTracking } from '@/lib/cleanUrl';
 import { InlineError } from '@/components/ui/editorial';
 import { channelAddError, isYouTubeLink, parseChannelInput } from '@/lib/socialSources';
 import { useAddChannel } from '@/hooks/useAddChannel';
+import { accountAddError, isBlueskyLink, parseBlueskyInput } from '@/lib/blueskySources';
 
 export interface NewNewsSource { name: string; url: string; trust: boolean; trustDays: number; reading?: SourceReadResult }
 
@@ -42,7 +43,7 @@ export function AddSourceSheet({
   finder: SourceFinderProps | null;
   onAddNews: (source: NewNewsSource) => Promise<boolean>;
   onEventsSaved: () => void;
-  onChannelAdded?: (name: string) => void;
+  onChannelAdded?: (name: string, platform?: 'bluesky') => void;
 }) {
   const [step, setStep] = useState<Step>('link');
   const [url, setUrl] = useState('');
@@ -74,6 +75,16 @@ export function AddSourceSheet({
       setAdding(false);
       if (res.ok) { onChannelAdded?.(res.name); onOpenChange(false); }
       else setError(channelAddError(res.reason));
+      return;
+    }
+    // Bluesky is never read as a website either: a profile link follows the account.
+    if (isBlueskyLink(clean)) {
+      if (!parseBlueskyInput(clean)) { setError(accountAddError('not_account')); return; }
+      setAdding(true);
+      const res = await addChannel(clean, 'bluesky');
+      setAdding(false);
+      if (res.ok) { onChannelAdded?.(res.name, 'bluesky'); onOpenChange(false); }
+      else setError(accountAddError(res.reason));
       return;
     }
     setName(addSourceNameFromLink(clean));

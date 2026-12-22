@@ -151,7 +151,7 @@ export const UnifiedSourceManager = ({
   const [topics, setTopics] = useState<Topic[]>([]);
   const [currentTopic, setCurrentTopic] = useState<Topic | null>(null);
   const [showAddForm, setShowAddForm] = useState(externalShowAddForm);
-  const [addedChannel, setAddedChannel] = useState<string | null>(null);
+  const [addedChannel, setAddedChannel] = useState<{ name: string; platform: 'youtube' | 'bluesky' } | null>(null);
   const [editingSource, setEditingSource] = useState<ContentSource | null>(null);
   const [editingFeedUrl, setEditingFeedUrl] = useState<string>('');
   const [editTrustContentRelevance, setEditTrustContentRelevance] = useState(false);
@@ -1497,9 +1497,10 @@ export const UnifiedSourceManager = ({
           } : null}
           onAddNews={(v) => handleAddSource(v)}
           onEventsSaved={() => setEventSourcesReload((n) => n + 1)}
-          onChannelAdded={(name) => {
-            setAddedChannel(name);
-            requestAnimationFrame(() => document.getElementById('shelf-youtube')?.scrollIntoView({ block: 'start' }));
+          onChannelAdded={(name, on) => {
+            const platform = on ?? 'youtube';
+            setAddedChannel({ name, platform });
+            requestAnimationFrame(() => document.getElementById(`shelf-${platform}`)?.scrollIntoView({ block: 'start' }));
           }}
         />
       )}

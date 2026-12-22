@@ -4,7 +4,7 @@ import { SocialSourcesShelf } from '@/components/sources/SocialSourcesShelf';
 const state = vi.hoisted(() => ({ failed: false, loading: false, social: { enabled: true, sources: [], items: [] }, refresh: vi.fn() }));
 vi.mock('@/hooks/useTopicSocial', () => ({ useTopicSocial: () => ({ ...state, setSourceActive: vi.fn() }) }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock('@/lib/social.functions', () => ({ addSocialChannel: vi.fn(), dismissSocialSuggestion: vi.fn(), gatherSocial: vi.fn(), suggestSocialChannels: vi.fn() }));
+vi.mock('@/lib/social.functions', () => ({ addBlueskyAccount: vi.fn(), gatherBluesky: vi.fn(), suggestBlueskyAccounts: vi.fn(), dismissBlueskySuggestion: vi.fn(), addSocialChannel: vi.fn(), dismissSocialSuggestion: vi.fn(), gatherSocial: vi.fn(), suggestSocialChannels: vi.fn() }));
 afterEach(() => { cleanup(); state.failed = false; });
 describe('YouTube Sources shelf', () => {
   it('keeps a failed channel lookup visible with a retry', () => {
