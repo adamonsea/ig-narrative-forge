@@ -232,12 +232,6 @@ verify_jwt = false
 [functions.sentiment-card-scheduler]
 verify_jwt = false
 
-[functions.reddit-community-processor]
-verify_jwt = false
-
-[functions.reddit-community-scheduler]
-verify_jwt = false
-
 # Monitoring & recovery
 [functions.health-check]
 verify_jwt = false

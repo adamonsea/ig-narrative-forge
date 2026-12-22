@@ -24,7 +24,6 @@ import { PeriodReviewPanel } from "@/components/categories/PeriodReviewPanel";
 import { OnboardingSettings } from "@/components/onboarding";
 import { TopicInsightSettings } from "@/components/TopicInsightSettings";
 import { SentimentKeywordSettings } from "@/components/SentimentKeywordSettings";
-import { CommunityVoiceSettings } from "@/components/CommunityVoiceSettings";
 import { RegionalFeaturesSettings } from "@/components/RegionalFeaturesSettings";
 import { NewsletterSignupsManager } from "@/components/NewsletterSignupsManager";
 import { EmailSegmentsManager } from "@/components/EmailSegmentsManager";
@@ -424,12 +423,6 @@ export function EditorialControlCenter({
             <section><SubHeading>Support</SubHeading><TopicDonationSettings topicId={topic.id} donationEnabled={topic.donation_enabled || false} donationConfig={(topic.donation_config as never) || { button_text: "Support this feed", tiers: [] }} onUpdate={onUpdate} /></section>
             <section id="period-reviews" data-setting-row className="group/row scroll-mt-24"><SubHeading>Period reviews<CopyLink anchor="period-reviews" /></SubHeading><PeriodReviewPanel topicId={topic.id} topicSlug={topic.slug} /></section>
             {FEATURES.sentiment && <section><SubHeading>Coverage mood</SubHeading><SentimentKeywordSettings topicId={topic.id} /></section>}
-            {FEATURES.communityDiscussion && (
-              <section>
-                <SubHeading>Community discussion</SubHeading>
-                <CommunityVoiceSettings topicId={topic.id} {...opt("enabled", topic.community_intelligence_enabled)} {...opt("pulseFrequency", topic.community_pulse_frequency)} {...opt("config", topic.community_config)} topicType={topic.topic_type} {...opt("region", topic.region)} onUpdate={onUpdate} />
-              </section>
-            )}
             {topic.topic_type === "regional" && (
               <section>
                 <SubHeading>Local reporting tools</SubHeading>

@@ -51,16 +51,11 @@ so no cron needs recreating when it comes back.
 
 ## Community discussion (`communityDiscussion`)
 
-**What it does.** Reads local subreddits/forums each night, extracts talking
-points with an AI model, and can show a "community pulse" card in the feed.
+**Retired 22 Dec 2026.** Reddit's public API and RSS are closed to us, so the gathering side is gone:
+the `reddit-community-scheduler` and `reddit-community-processor` functions, their two nightly jobs and
+the owner settings are removed. The flag stays off and only keeps the old community pulse card hidden.
 
-**Why parked.** High setup effort and online chatter rarely reaches
-publication quality; not part of the core curation loop.
-
-**Stopped:** `reddit-community-scheduler` (two daily crons), `reddit-community-processor`.
-**Hidden:** Settings → Extras → Community discussion; the community pulse card in public feeds.
-**Kept:** `topics.community_intelligence_enabled`, `community_config`, `community_pulse_frequency`, `community_insights`, `community_pulse_keywords`.
-**Redeploy on return:** `reddit-community-scheduler`, `reddit-community-processor`.
+**Kept (no data deleted):** `topics.community_intelligence_enabled`, `community_config`, `community_pulse_frequency`, `community_insights`, `community_pulse_keywords`.
 
 ## Parliament (`parliament`)
 

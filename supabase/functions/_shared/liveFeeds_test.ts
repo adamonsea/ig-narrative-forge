@@ -55,7 +55,7 @@ Deno.test('every gather path is wired to the live-feed guard', async () => {
     'unified-scraper', 'topic-aware-scraper', 'intelligent-scraper', 'beautiful-soup-scraper',
     'newsquest-arc-scraper', 'ai-scraper-recovery', 'content-extractor-multi-tenant', 'content-extractor',
     'discover-article-urls', 'firecrawl-scraper', 'screenshot-ai-scraper', 're-extract-articles',
-    'scrape-whats-on', 'ingest-chamber-events', 'reddit-community-scheduler', 'reddit-community-processor',
+    'scrape-whats-on', 'ingest-chamber-events',
     'uk-parliament-collector', 'generate-daily-roundup', 'generate-weekly-roundup', 'automated-roundup-notifier',
     'insight-card-scheduler', 'schedule-insight-cards', 'generate-story-momentum-cards',
     'generate-social-proof-cards', 'generate-quiz-questions', 'source-health-monitor',

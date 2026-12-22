@@ -11,6 +11,7 @@ import {
 } from '../_shared/news-values.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
 import { staleForAutopilot, AUTOPILOT_MAX_AGE_HOURS } from '../_shared/autopilotAge.ts';
+import { mayQueueAgain } from '../_shared/requeueRule.ts';
 
 
 const corsHeaders = {
@@ -200,6 +201,23 @@ Deno.serve(async (req) => {
       return found;
     };
 
+    // Items whose last job ended in a deliberate skip (a repeat of a live story, family-safe): already dealt with.
+    const fetchHandledIds = async (ids: string[]): Promise<Set<string>> => {
+      const found = new Set<string>();
+      for (const part of chunk(ids, 200)) {
+        const { data } = await supabase
+          .from('content_generation_queue')
+          .select('topic_article_id')
+          .in('topic_article_id', part)
+          .eq('status', 'completed')
+          .eq('result_data->>skipped', 'true');
+        for (const row of (data || [])) {
+          if (row.topic_article_id) found.add(row.topic_article_id as string);
+        }
+      }
+      return found;
+    };
+
     // 1b. Orphan recovery: reset 'processed' articles back to 'new' if they have no story and no active queue item
     const topicIdsForRecovery = topicSettings.map((s: TopicAutomationSettings) => s.topic_id);
     for (const tid of topicIdsForRecovery) {
@@ -221,12 +239,15 @@ Deno.serve(async (req) => {
 
       if (candidateIds.length === 0) continue;
 
-      const [storyLinked, activeQueued] = await Promise.all([
+      const [storyLinked, activeQueued, handled] = await Promise.all([
         fetchStoryLinkedIds(candidateIds),
         fetchActiveQueueIds(candidateIds),
+        fetchHandledIds(candidateIds),
       ]);
 
-      const orphanIds = candidateIds.filter((id) => !storyLinked.has(id) && !activeQueued.has(id));
+      const orphanIds = candidateIds.filter((id) => mayQueueAgain({
+        hasStory: storyLinked.has(id), activeJob: activeQueued.has(id), skippedBefore: handled.has(id),
+      }));
       if (orphanIds.length === 0) continue;
 
       console.log(`🔁 Resetting ${orphanIds.length} orphaned articles from 'processed' to 'new' (topic ${tid})`);
@@ -344,9 +365,10 @@ Deno.serve(async (req) => {
 
       // Batched pre-checks for this page of articles (2 queries instead of 2/article)
       const batchArticleIds = (articles as any[]).map((a) => a.id as string);
-      const [batchStoryLinked, batchActiveQueued] = await Promise.all([
+      const [batchStoryLinked, batchActiveQueued, batchHandled] = await Promise.all([
         fetchStoryLinkedIds(batchArticleIds),
         fetchActiveQueueIds(batchArticleIds),
+        fetchHandledIds(batchArticleIds),
       ]);
 
       for (const article of articles as any[]) {
@@ -490,6 +512,16 @@ Deno.serve(async (req) => {
         if (batchStoryLinked.has(article.id)) {
           console.log(`  ⏭️  Skipping article ${article.id}: story already exists`);
           // Mark as processed so we don't re-evaluate
+          await supabase
+            .from('topic_articles')
+            .update({ processing_status: 'processed' })
+            .eq('id', article.id);
+          continue;
+        }
+
+        // Already skipped once as a repeat: settle it instead of queueing it again. An owner's own run still can.
+        if (!mayQueueAgain({ hasStory: false, activeJob: false, skippedBefore: batchHandled.has(article.id), byHand: !!ownerTopicId })) {
+          console.log(`  ⏭️  Skipping article ${article.id}: already skipped as a repeat`);
           await supabase
             .from('topic_articles')
             .update({ processing_status: 'processed' })
