@@ -1,4 +1,5 @@
 import { ANIMATION_CREDIT_COSTS } from '@/lib/billing';
+import { heldStoryTag } from "@/lib/holdReason";
 import { opt } from "@/lib/optionalProps";
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,8 @@ interface PublishedStoriesListProps {
   onSkip?: (story: PublishedStory) => void;
   /** Waiting stories that repeat one already live, mapped to that live story. */
   repeatOf?: Map<string, PublishedStory> | undefined;
+  /** Waiting stories Autopilot held for age, mapped to when it held them. */
+  heldAt?: Map<string, string> | undefined;
   /** Publishing handled by the Desk, so the story moves into Live now at once. */
   onPublishNow?: (storyId: string, title: string, opts?: { withPicture?: boolean }) => Promise<void>;
   /** Just-published stories still getting their picture: shown faded until it lands. */
@@ -97,6 +100,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
   toCheck = false,
   onSkip,
   repeatOf,
+  heldAt,
   onPublishNow,
   settlingIds,
   leavingIds,
@@ -502,6 +506,9 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
                   {isScheduled && <DeskBadge><Clock className="h-3.5 w-3.5" aria-hidden="true" />{format(new Date(story.scheduled_publish_at!), 'd MMM, HH:mm')}</DeskBadge>}
                   {isReady && <DeskBadge tone="primary">Ready</DeskBadge>}
                   {isDraft && !toCheck && <DeskBadge>Draft</DeskBadge>}
+                  {!repeatOf?.has(story.id) && heldStoryTag(heldAt?.get(story.id)) && (
+                    <span title={heldStoryTag(heldAt?.get(story.id))!.detail}><DeskBadge>{heldStoryTag(heldAt?.get(story.id))!.label}</DeskBadge></span>
+                  )}
                   {repeatOf?.has(story.id) && (
                     <button
                       type="button"

@@ -20,6 +20,7 @@ import MultiTenantArticlesList from "@/components/topic-pipeline/MultiTenantArti
 
 import { PublishedStoriesList } from "@/components/topic-pipeline/PublishedStoriesList";
 import { useTopicPulse } from "@/hooks/useTopicPulse";
+import { useAutopilotHeld } from "@/hooks/useAutopilotHeld";
 import { NewContentBadge } from "@/components/ui/new-content-badge";
 import { useEventDesk, useEventDeskActions } from "@/hooks/useWhatsOnEvents";
 import { AttentionTag, ComingUpPanel, EventsOffCard, EventsSettings, LiveWhatsOnRow } from "@/components/events/DeskEvents";
@@ -449,6 +450,8 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
   // Drafts nothing will publish on its own wait for a one-click OK; queued ones go out by themselves.
   const { toCheck: storiesToCheck, queued: queuedStories, other: otherHeld } = groupHeld(heldStories as any[]);
   const staleStories = staleHeld(otherHeld);
+  // Why a waiting story is here: Autopilot held it for age.
+  const heldAt = useAutopilotHeld((storiesToCheck as any[]).map((s) => s.id));
   // Waiting stories that repeat one already live, with the live story they repeat (for side-by-side compare).
   const repeatOf = new Map<string, any>();
   for (const s of [...storiesToCheck, ...queuedStories] as any[]) {
@@ -606,6 +609,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
               <PublishedStoriesList
                 toCheck
                 repeatOf={repeatOf}
+                heldAt={heldAt}
                 stories={storiesToCheck}
                 onSkip={(s) => archiveWithUndo([s], true)}
                 onPublishNow={publishNow}

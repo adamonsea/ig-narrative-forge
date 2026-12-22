@@ -4,6 +4,8 @@
  * its quality score) and the feed's Autopilot bar; no tag when Autopilot is off,
  * because then every article waits on the owner anyway.
  */
+import { AUTOPILOT_MAX_AGE_HOURS } from "./autopilotAge";
+
 export interface HoldTag {
   /** One to three words on the card. */
   label: string;
@@ -38,4 +40,15 @@ export function holdReasonTag({
     return { label: `${qualityScore}% · needs ${autopilotBar}%`, detail: `Scored ${qualityScore}%. Autopilot writes stories from ${autopilotBar}%.` };
   }
   return null;
+}
+
+/**
+ * Why Autopilot left a written story for the owner: it was past the age limit when written,
+ * so the publisher moved it to drafts (stories.autopilot_held_at). The limit comes from the
+ * one shared setting, so the wording follows it.
+ */
+export function heldStoryTag(autopilotHeldAt: string | null | undefined, maxHours = AUTOPILOT_MAX_AGE_HOURS): HoldTag | null {
+  if (!autopilotHeldAt) return null;
+  const age = maxHours % 24 === 0 ? `${maxHours / 24} days` : `${maxHours} hours`;
+  return { label: `Over ${age} old`, detail: `The original is over ${age} old, so Autopilot left it for you.` };
 }
