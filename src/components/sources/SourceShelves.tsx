@@ -20,6 +20,7 @@ import { useNavigate } from "@/lib/router-compat";
 import { dur } from "@/lib/motion";
 import type { SourceValue } from "@/lib/sourceValue";
 import { NewsSourcePanel, type NewsSourceSettings, type NewsSourceView } from "./NewsSourcePanel";
+import { SocialSourcesShelf } from "./SocialSourcesShelf";
 
 interface Rhythm { source_id: string; added_at: string | null; last_arrival_at: string | null; arrival_days: string[] | null; last7: number[] | null }
 
@@ -84,6 +85,7 @@ export interface SourceShelvesProps {
   onBackfill: (s: NewsSourceView, days: number) => Promise<void> | void;
   reviewSource?: { id: string; kind: "news" | "events" } | undefined;
   onReviewClose?: (() => void) | undefined;
+  addedChannel?: string | null;
 }
 
 function Shelf({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
@@ -290,6 +292,8 @@ export function SourceShelves(p: SourceShelvesProps) {
           </div>
         )}
       </Shelf>
+
+      <SocialSourcesShelf topicId={p.topicId} addedChannel={p.addedChannel ?? null} />
 
       {archivedCount > 0 && (
         <Collapsible>

@@ -26,6 +26,7 @@ vi.mock("@/components/sources/SourceCard", () => ({
   hostOf: () => "news.example",
 }));
 vi.mock("@/components/sources/SourceGatherControl", () => ({ SourceGatherControl: () => null }));
+vi.mock("@/components/sources/SocialSourcesShelf", () => ({ SocialSourcesShelf: () => <section aria-label="YouTube">YouTube</section> }));
 
 afterEach(cleanup);
 

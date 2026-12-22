@@ -4,7 +4,6 @@ import { definedOnly } from "@/lib/optionalProps";
 import { useState, useEffect, useCallback } from 'react';
 import { AddSourceSheet, type NewNewsSource } from '@/components/sources/AddSourceSheet';
 import { SourceShelves } from '@/components/sources/SourceShelves';
-import { SocialSourcesShelf } from '@/components/sources/SocialSourcesShelf';
 import { BackfillFold } from '@/components/sources/SourcePanelParts';
 import { detectSourceKind, isEventsSourceKind } from '@/lib/whatsOn';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -152,6 +151,7 @@ export const UnifiedSourceManager = ({
   const [topics, setTopics] = useState<Topic[]>([]);
   const [currentTopic, setCurrentTopic] = useState<Topic | null>(null);
   const [showAddForm, setShowAddForm] = useState(externalShowAddForm);
+  const [addedChannel, setAddedChannel] = useState<string | null>(null);
   const [editingSource, setEditingSource] = useState<ContentSource | null>(null);
   const [editingFeedUrl, setEditingFeedUrl] = useState<string>('');
   const [editTrustContentRelevance, setEditTrustContentRelevance] = useState(false);
@@ -1497,6 +1497,10 @@ export const UnifiedSourceManager = ({
           } : null}
           onAddNews={(v) => handleAddSource(v)}
           onEventsSaved={() => setEventSourcesReload((n) => n + 1)}
+          onChannelAdded={(name) => {
+            setAddedChannel(name);
+            requestAnimationFrame(() => document.getElementById('shelf-youtube')?.scrollIntoView({ block: 'start' }));
+          }}
         />
       )}
 
@@ -1709,9 +1713,9 @@ export const UnifiedSourceManager = ({
           onBackfill={(s, days) => handleBackfill(days, s.id)}
           reviewSource={reviewSource}
           onReviewClose={onReviewClose}
+          addedChannel={addedChannel}
         />
       )}
-      {mode === 'topic' && topicId && <SocialSourcesShelf topicId={topicId} />}
 
       {/* Sources List (global/region modes) */}
       {mode !== 'topic' && (

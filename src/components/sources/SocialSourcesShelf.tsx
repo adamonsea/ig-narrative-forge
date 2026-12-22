@@ -18,8 +18,8 @@ import { SourceStatusButton } from "./SourceStatusButton";
  * The YouTube channels a feed follows for Shorts. Shown only on feeds with social sources switched on.
  * One status per channel (Checking, Can't read, Quiet; nothing when fine), same as every other source.
  */
-export function SocialSourcesShelf({ topicId }: { topicId: string }) {
-  const { social, refresh, setSourceActive } = useTopicSocial(topicId);
+export function SocialSourcesShelf({ topicId, addedChannel = null }: { topicId: string; addedChannel?: string | null }) {
+  const { social, loading, failed, refresh, setSourceActive } = useTopicSocial(topicId);
   const add = useServerFn(addSocialChannel);
   const gather = useServerFn(gatherSocial);
   const [open, setOpen] = useState(false);
@@ -32,7 +32,8 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
   const dismiss = useServerFn(dismissSocialSuggestion);
   const [suggested, setSuggested] = useState<SuggestionsView | null>(null);
   const [addingId, setAddingId] = useState<string | null>(null);
-  if (!social.enabled) return null;
+  const [addedName, setAddedName] = useState<string | null>(null);
+  if (!social.enabled && !loading && !failed) return null;
 
   const without = (id: string) => setSuggested((v) => (v?.state === "done" ? { state: "done", items: v.items.filter((i) => i.channelId !== id) } : v));
   const runSuggest = async () => {
@@ -47,7 +48,7 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
     setAddingId(s.channelId);
     try {
       const res = await add({ data: { topicId, input: s.channelId } });
-      if (res.ok) { without(s.channelId); await refresh(); }
+      if (res.ok) { without(s.channelId); setAddedName(res.name); await refresh(); }
       else setSuggested({ state: "error", message: channelAddError(res.reason) });
     } catch { setSuggested({ state: "error", message: channelAddError() }); }
     setAddingId(null);
@@ -69,7 +70,7 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
     setBusy(true); setError(null);
     try {
       const res = await add({ data: { topicId, input: input.trim() } });
-      if (res.ok) { setOpen(false); setInput(""); await refresh(); }
+      if (res.ok) { setOpen(false); setInput(""); setAddedName(res.name); await refresh(); }
       else setError(channelAddError(res.reason));
     } catch { setError(channelAddError()); }
     setBusy(false);
@@ -88,9 +89,9 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
   };
 
   return (
-    <section aria-labelledby="social-sources-heading" className="space-y-3">
+    <section id="shelf-youtube" aria-labelledby="social-sources-heading" className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <h3 id="social-sources-heading" className="text-lg font-semibold text-foreground">YouTube channels</h3>
+        <h3 id="social-sources-heading" className="text-lg font-semibold text-foreground">YouTube</h3>
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {note && <span role="status" className="text-sm text-muted-foreground">{note}</span>}
           {active.length > 0 && (
@@ -109,7 +110,10 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
         </div>
       </div>
 
-      {social.sources.length === 0 ? (
+      {(addedName || addedChannel) && <p role="status" className="text-sm text-muted-foreground">Added {addedName || addedChannel} to YouTube.</p>}
+      {failed ? <InlineError message="Couldn't load YouTube channels." actionLabel="Retry" onAction={() => { void refresh(); }} /> : loading ? (
+        <div aria-label="Loading YouTube channels" aria-busy="true" className="h-24 rounded-xl bg-muted motion-safe:animate-pulse" />
+      ) : social.sources.length === 0 ? (
         <p className="text-base text-muted-foreground">No channels yet.</p>
       ) : (
         <ul className="space-y-2">

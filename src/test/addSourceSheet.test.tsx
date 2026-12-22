@@ -15,9 +15,9 @@ vi.mock("@/components/sources/ShopSuggestions", () => ({ ShopSuggestions: () => 
 
 afterEach(cleanup);
 
-function open(onAddNews: (v: { name: string; url: string }) => Promise<boolean>) {
+function open(onAddNews: (v: { name: string; url: string }) => Promise<boolean>, onChannelAdded = vi.fn()) {
   render(<QueryClientProvider client={new QueryClient()}><TooltipProvider>
-    <AddSourceSheet open onOpenChange={vi.fn()} topicId="feed-one" finder={null} onAddNews={onAddNews as never} onEventsSaved={vi.fn()} />
+    <AddSourceSheet open onOpenChange={vi.fn()} topicId="feed-one" finder={null} onAddNews={onAddNews as never} onEventsSaved={vi.fn()} onChannelAdded={onChannelAdded} />
   </TooltipProvider></QueryClientProvider>);
 }
 
@@ -43,15 +43,17 @@ describe("adding a news source", () => {
   });
 
   it("follows a YouTube channel link as a channel, never as a website", async () => {
-    addChannel.mockResolvedValueOnce({ ok: true });
+    addChannel.mockResolvedValueOnce({ ok: true, name: "Eastbourne Life" });
     const onAddNews = vi.fn();
-    open(onAddNews);
+    const onChannelAdded = vi.fn();
+    open(onAddNews, onChannelAdded);
     fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://youtube.com/@eastbournelife?si=5Z5yHBwQod_Xq9sf" } });
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     await waitFor(() => expect(addChannel).toHaveBeenCalledOnce());
     expect(parseChannelInput(String(addChannel.mock.calls[0]?.[0]))).toEqual({ handle: "@eastbournelife" });
     expect(screen.queryByLabelText("Name")).toBeNull();
     expect(onAddNews).not.toHaveBeenCalled();
+    await waitFor(() => expect(onChannelAdded).toHaveBeenCalledWith("Eastbourne Life"));
   });
 
   it("refuses a YouTube link that is not a channel", async () => {

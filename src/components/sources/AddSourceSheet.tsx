@@ -34,7 +34,7 @@ type Step = 'link' | 'news' | 'events' | 'find';
  * A YouTube channel link is followed as a channel straight from step one; YouTube is never read as a website.
  */
 export function AddSourceSheet({
-  open, onOpenChange, topicId, finder, onAddNews, onEventsSaved,
+  open, onOpenChange, topicId, finder, onAddNews, onEventsSaved, onChannelAdded,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -42,6 +42,7 @@ export function AddSourceSheet({
   finder: SourceFinderProps | null;
   onAddNews: (source: NewNewsSource) => Promise<boolean>;
   onEventsSaved: () => void;
+  onChannelAdded?: (name: string) => void;
 }) {
   const [step, setStep] = useState<Step>('link');
   const [url, setUrl] = useState('');
@@ -71,7 +72,7 @@ export function AddSourceSheet({
       setAdding(true);
       const res = await addChannel(clean);
       setAdding(false);
-      if (res.ok) onOpenChange(false);
+      if (res.ok) { onChannelAdded?.(res.name); onOpenChange(false); }
       else setError(channelAddError(res.reason));
       return;
     }
