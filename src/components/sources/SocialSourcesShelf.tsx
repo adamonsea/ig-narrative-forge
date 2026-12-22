@@ -7,8 +7,9 @@ import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { InlineError } from "@/components/ui/editorial";
 import { WorkspaceDrawer } from "@/components/workspace/WorkspaceDrawer";
-import { addSocialChannel, gatherSocial } from "@/lib/social.functions";
-import { channelAddError, socialStatus } from "@/lib/socialSources";
+import { addSocialChannel, dismissSocialSuggestion, gatherSocial, suggestSocialChannels } from "@/lib/social.functions";
+import { channelAddError, socialStatus, suggestError, type ChannelSuggestion } from "@/lib/socialSources";
+import { ChannelSuggestions, type SuggestionsView } from "./ChannelSuggestions";
 import { useTopicSocial } from "@/hooks/useTopicSocial";
 import { cn } from "@/lib/utils";
 import { SourceStatusButton } from "./SourceStatusButton";
@@ -27,7 +28,37 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [gathering, setGathering] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const suggest = useServerFn(suggestSocialChannels);
+  const dismiss = useServerFn(dismissSocialSuggestion);
+  const [suggested, setSuggested] = useState<SuggestionsView | null>(null);
+  const [addingId, setAddingId] = useState<string | null>(null);
   if (!social.enabled) return null;
+
+  const without = (id: string) => setSuggested((v) => (v?.state === "done" ? { state: "done", items: v.items.filter((i) => i.channelId !== id) } : v));
+  const runSuggest = async () => {
+    setSuggested({ state: "loading" });
+    try {
+      const res = await suggest({ data: { topicId } });
+      setSuggested(res.ok ? { state: "done", items: res.suggestions } : { state: "error", message: suggestError(res.reason) });
+    } catch { setSuggested({ state: "error", message: suggestError() }); }
+  };
+  const addSuggested = async (s: ChannelSuggestion) => {
+    if (addingId) return;
+    setAddingId(s.channelId);
+    try {
+      const res = await add({ data: { topicId, input: s.channelId } });
+      if (res.ok) { without(s.channelId); await refresh(); }
+      else setSuggested({ state: "error", message: channelAddError(res.reason) });
+    } catch { setSuggested({ state: "error", message: channelAddError() }); }
+    setAddingId(null);
+  };
+  const dismissSuggested = async (s: ChannelSuggestion) => {
+    without(s.channelId);
+    try {
+      const res = await dismiss({ data: { topicId, channelId: s.channelId } });
+      if (res.ok) setSuggested({ state: "done", items: res.suggestions });
+    } catch { /* stays hidden here; it may return on the next visit */ }
+  };
 
   const now = Date.now();
   const active = social.sources.filter((s) => s.is_active);
@@ -98,6 +129,10 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
           ))}
         </ul>
       )}
+
+      {suggested
+        ? <ChannelSuggestions view={suggested} busyId={addingId} onAdd={(c) => { void addSuggested(c); }} onDismiss={(c) => { void dismissSuggested(c); }} onRetry={() => { void runSuggest(); }} />
+        : <Button type="button" variant="link" className="h-auto min-h-11 px-0 text-muted-foreground" onClick={() => { void runSuggest(); }}>Suggest channels</Button>}
 
       <WorkspaceDrawer open={open} onOpenChange={setOpen} title="Add a YouTube channel" size="md" autoFocus
         footer={<Button type="button" className="min-h-11" disabled={busy || !input.trim()} onClick={submit}>{busy ? "Adding" : "Add"}</Button>}>

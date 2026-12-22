@@ -36,6 +36,13 @@ const ADD_ERRORS: Record<string, string> = {
   not_channel: "That isn't a channel. Paste a channel link or @handle.",
   not_found: "We couldn't find that channel. Check the link.",
 };
+const SUGGEST_ERRORS: Record<string, string> = {
+  no_key: "Suggestions aren't available yet.",
+  quota: "Suggestions are used up for today. Try again tomorrow.",
+};
+/** The one sentence shown when channels could not be suggested. */
+export const suggestError = (reason?: string) => (reason && SUGGEST_ERRORS[reason]) || "We couldn't find channels just now.";
+
 /** The one sentence shown when a channel could not be followed. */
 export const channelAddError = (reason?: string) => (reason && ADD_ERRORS[reason]) || "The channel couldn't be added. Try again.";
 

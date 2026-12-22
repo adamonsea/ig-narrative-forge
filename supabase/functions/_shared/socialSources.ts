@@ -27,8 +27,10 @@ export const YOUTUBE_QUOTA = {
   warnShare: 0.8,
   /** Scheduled reads stop for the day from this share, so owners' own actions still work. */
   stopShare: 0.95,
-  /** Every call we make (playlistItems.list, videos.list, channels.list) costs one unit. */
+  /** Every read call we make (playlistItems.list, videos.list, channels.list) costs one unit. */
   unitsPerCall: 1,
+  /** One search.list call, used only for channel suggestions. */
+  searchUnits: 100,
   /** Scheduled reads of a followed channel in a day, before back-off. */
   readsPerDay: 3,
   /** Video ids checked in one videos.list call. */
@@ -200,4 +202,123 @@ export function quotaAlert(units: number, q = YOUTUBE_QUOTA): { key: string; tit
     detail: `${units} of ${q.dailyAllowance.toLocaleString('en-GB')} units used. Scheduled reads stop for the day at ${pct(q.stopShare)}; ask Google for a higher allowance before following more channels.`,
     ...(share >= q.stopShare ? { urgent: true } : {}),
   };
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// Channel suggestions: found only by searching YouTube for the feed's own name, place and subjects.
+// Nothing here knows which channels other feeds follow, so one customer's choices never shape another's.
+
+export const SUGGEST = {
+  /** Searches per click (100 units each). */
+  maxQueries: 3,
+  /** Channels taken from each search. */
+  perQuery: 10,
+  /** Channels whose Shorts list is checked per click (1 unit each). */
+  maxCandidates: 15,
+  /** A channel needs this many Shorts inside the window to be suggested. */
+  minShorts: 2,
+  windowDays: 60,
+  /** Suggestions shown at once. */
+  show: 5,
+  /** A feed's list is reused for this long before YouTube is asked again. */
+  cacheDays: 7,
+} as const;
+
+/** The most one click can use: every search plus every Shorts list. */
+export const suggestMaxUnits = (q = YOUTUBE_QUOTA, s = SUGGEST) => s.maxQueries * q.searchUnits + s.maxCandidates * q.unitsPerCall;
+
+export interface SuggestFeed { name: string; region?: string | null; keywords?: readonly string[] | null; landmarks?: readonly string[] | null; currency?: string | null; languages?: readonly string[] | null }
+export interface ChannelCandidate { channelId: string; name: string; description: string }
+export interface ChannelSuggestion {
+  channelId: string; name: string; cover: string | null; coverTitle: string;
+  /** Shorts posted inside the window. */
+  shorts: number; matches: string[];
+}
+
+const GENERIC = /\b(the|briefing|daily|weekly|news|feed|lookout|digest|update|updates|report|bulletin)\b/gi;
+const tidy = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
+const uniq = (list: string[]) => { const seen = new Set<string>(); return list.filter((x) => { const k = x.toLowerCase(); return !!x && !seen.has(k) && !!seen.add(k); }); };
+
+/** 1 to 3 searches built from the feed itself: its place (or its name) alone, then with its leading subjects. */
+export function suggestQueries(feed: SuggestFeed, s: { maxQueries: number } = SUGGEST): string[] {
+  const place = tidy(feed.region);
+  const core = place || tidy(tidy(feed.name).replace(GENERIC, ' '));
+  if (!core) return [];
+  const lower = core.toLowerCase();
+  // A subject is a keyword once the place itself is taken out of it ("eastbourne events" → "events").
+  const subjects = uniq((feed.keywords ?? []).map((k) => tidy(tidy(k).toLowerCase().split(lower).join(' '))).filter((k) => k.length >= 3 && k.split(' ').length <= 2));
+  const own = subjects.filter((k) => (feed.keywords ?? []).some((raw) => { const t = tidy(raw).toLowerCase(); return t !== k && t.includes(lower) && t.includes(k); }));
+  const picks = uniq([...own, ...subjects]).slice(0, s.maxQueries - 1);
+  return uniq([core, ...picks.map((k) => `${core} ${k}`)]).slice(0, s.maxQueries);
+}
+
+/** Country and language hints for the search, only where the feed states them. */
+export function suggestLocale(feed: SuggestFeed): { regionCode?: string; relevanceLanguage?: string } {
+  const country = ({ GBP: 'GB', USD: 'US' } as Record<string, string>)[tidy(feed.currency).toUpperCase()];
+  const lang = /^[a-z]{2}/i.exec(tidy(feed.languages?.[0]))?.[0]?.toLowerCase();
+  return { ...(country ? { regionCode: country } : {}), ...(lang ? { relevanceLanguage: lang } : {}) };
+}
+
+/** Channels in one search.list (type=channel) response. */
+export function searchedChannels(body: unknown): ChannelCandidate[] {
+  const items = (body as { items?: unknown[] } | null)?.items;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((raw) => {
+    const r = raw as { id?: { channelId?: string }; snippet?: Record<string, any> };
+    const id = r.id?.channelId ?? r.snippet?.['channelId'];
+    if (typeof id !== 'string' || !CHANNEL_ID.test(id)) return [];
+    return [{ channelId: id, name: tidy(r.snippet?.['title']) || id, description: tidy(r.snippet?.['description']) }];
+  });
+}
+
+/** The channels worth a Shorts check: each once, in search order, never one already followed or dismissed. */
+export function suggestCandidates(found: ChannelCandidate[], exclude: Iterable<string>, s: { maxCandidates: number } = SUGGEST): ChannelCandidate[] {
+  const out = new Set<string>(exclude);
+  return found.filter((c) => !out.has(c.channelId) && !!out.add(c.channelId)).slice(0, s.maxCandidates);
+}
+
+/** Feed terms a channel's own words contain, the place first; a term inside one already matched is not repeated. */
+export function matchReasons(text: string, feed: SuggestFeed, max = 3): string[] {
+  const hay = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ')} `;
+  const place = tidy(feed.region).toLowerCase();
+  const terms = uniq([tidy(feed.region), ...(feed.keywords ?? []).map(tidy), ...(feed.landmarks ?? []).map(tidy)]
+    .map((t) => (place && t.toLowerCase() !== place ? tidy(t.toLowerCase().split(place).join(' ')) : t)).filter((t) => t.length >= 3));
+  const hits: string[] = [];
+  for (const t of terms) {
+    if (hits.length >= max) break;
+    const k = ` ${t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+    if (hay.includes(k) && !hits.some((h) => h.toLowerCase().includes(t.toLowerCase()) || t.toLowerCase().includes(h.toLowerCase()))) hits.push(t);
+  }
+  return hits.map((h, i) => (i === 0 ? h.charAt(0).toUpperCase() + h.slice(1) : h.toLowerCase()));
+}
+
+/** A suggestion, or null when the channel posts too few Shorts or says nothing the feed is about. */
+export function suggestionFor(c: ChannelCandidate, listed: ListedShort[], feed: SuggestFeed, now: number, s: { minShorts: number; windowDays: number } = SUGGEST): ChannelSuggestion | null {
+  const recent = listed.filter((l) => { const age = now - Date.parse(l.publishedAt); return age >= 0 && age <= s.windowDays * DAY; })
+    .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
+  if (recent.length < s.minShorts) return null;
+  const matches = matchReasons([c.name, c.description, ...recent.map((r) => r.title)].join(' . '), feed);
+  if (!matches.length) return null;
+  return { channelId: c.channelId, name: c.name, cover: recent[0]?.thumbnail ?? null, coverTitle: recent[0]?.title ?? '', shorts: recent.length, matches };
+}
+
+/** Best first: most feed terms matched, then most active. */
+export const rankSuggestions = (list: ChannelSuggestion[]) => [...list].sort((a, b) => b.matches.length - a.matches.length || b.shorts - a.shorts);
+
+/** What the owner sees: never a followed or dismissed channel, at most five. */
+export function shownSuggestions(list: ChannelSuggestion[], followed: Iterable<string>, dismissed: Iterable<string>, s: { show: number } = SUGGEST): ChannelSuggestion[] {
+  const out = new Set<string>([...followed, ...dismissed]);
+  return list.filter((c) => !out.has(c.channelId)).slice(0, s.show);
+}
+
+export const suggestionsFresh = (fetchedAt: string | null | undefined, now: number, s: { cacheDays: number } = SUGGEST) =>
+  !!fetchedAt && Number.isFinite(Date.parse(fetchedAt)) && now - Date.parse(fetchedAt) < s.cacheDays * DAY;
+
+/** "about 3 Shorts a week", from the Shorts counted inside the window. */
+export function postingRate(shorts: number, s: { windowDays: number } = SUGGEST): string {
+  const weekly = shorts / (s.windowDays / 7);
+  if (weekly >= 1) return `about ${Math.round(weekly)} ${Math.round(weekly) === 1 ? 'Short' : 'Shorts'} a week`;
+  const monthly = Math.max(1, Math.round(shorts / (s.windowDays / 30)));
+  return `about ${monthly} ${monthly === 1 ? 'Short' : 'Shorts'} a month`;
 }

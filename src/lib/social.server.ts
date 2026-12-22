@@ -8,6 +8,8 @@ import { FEATURES } from "../../supabase/functions/_shared/parked-features.ts";
 import {
   SOCIAL, YOUTUBE_QUOTA, availability, channelIdFromHtml, channelUrl, listedShorts, parseChannelInput, pickNewShorts, quotaDayStart,
   shortUrl, shortsPlaylistId, videoStates, type ChannelInput,
+  SUGGEST, rankSuggestions, searchedChannels, shownSuggestions, suggestCandidates, suggestLocale, suggestMaxUnits, suggestQueries,
+  suggestionFor, suggestionsFresh, type ChannelCandidate, type ChannelSuggestion, type SuggestFeed,
 } from "../../supabase/functions/_shared/socialSources.ts";
 import { dueForScheduledRead, rhythmAfterRead } from "../../supabase/functions/_shared/sourceRhythm.ts";
 
@@ -16,10 +18,10 @@ type Admin = any;
 const API = "https://www.googleapis.com/youtube/v3";
 const DAY = 86_400_000;
 
-export interface Fixture { playlistItems?: unknown; videos?: unknown; channels?: unknown }
+export interface Fixture { playlistItems?: unknown; videos?: unknown; channels?: unknown; search?: unknown }
 interface Meter { topicId: string; sourceId: string | null }
 interface ApiResult { ok: boolean; status: number; body: unknown; reason: string | null }
-type Method = "playlistItems" | "videos" | "channels";
+type Method = "playlistItems" | "videos" | "channels" | "search";
 
 const apiKey = () => process.env["YOUTUBE_API_KEY"] || null;
 
@@ -46,7 +48,7 @@ async function call(db: Admin, key: string | null, method: Method, params: Recor
   try {
     await db.from("api_usage").insert({
       service_name: "youtube", operation: `${method}.list`, outcome: quiet ? "ok" : status === 403 || status === 429 ? "refused" : "failed",
-      quota_units: YOUTUBE_QUOTA.unitsPerCall, tokens_used: 0, cost_usd: 0, credits: 0, topic_id: meter.topicId, source_id: meter.sourceId,
+      quota_units: method === "search" ? YOUTUBE_QUOTA.searchUnits : YOUTUBE_QUOTA.unitsPerCall, tokens_used: 0, cost_usd: 0, credits: 0, topic_id: meter.topicId, source_id: meter.sourceId,
     });
   } catch { /* a missing record must never break the read */ }
   return { ok: status === 200, status, body, reason };
@@ -193,6 +195,69 @@ export async function gatherFeed(topicId: string, fixture?: Fixture): Promise<{ 
     added += r.added;
   }
   return { ok: true, read, added };
+}
+
+export type SuggestResult = { ok: true; suggestions: ChannelSuggestion[]; cached: boolean } | { ok: false; reason: "off" | "no_key" | "quota" | "failed" };
+
+async function suggestState(db: Admin, topicId: string) {
+  const [{ data: row }, { data: followed }] = await Promise.all([
+    db.from("social_suggestions").select("results, fetched_at, dismissed").eq("topic_id", topicId).eq("platform", "youtube").maybeSingle(),
+    db.from("social_sources").select("account_id").eq("topic_id", topicId).eq("platform", "youtube").limit(500),
+  ]);
+  return {
+    results: (Array.isArray(row?.results) ? row.results : []) as ChannelSuggestion[], fetchedAt: (row?.fetched_at ?? null) as string | null,
+    dismissed: ((row?.dismissed ?? []) as string[]), followed: ((followed ?? []) as { account_id: string }[]).map((f) => f.account_id),
+  };
+}
+
+/**
+ * Channels worth following on one feed, found only by searching YouTube for the feed's own place and subjects.
+ * Kept per feed for a week, so a second click costs nothing; every call is recorded against the feed.
+ */
+export async function suggestChannels(topicId: string, fixture?: Fixture, now = Date.now()): Promise<SuggestResult> {
+  const db = await admin();
+  if (!(await feedEnabled(db, topicId))) return { ok: false, reason: "off" };
+  const state = await suggestState(db, topicId);
+  if (suggestionsFresh(state.fetchedAt, now)) return { ok: true, suggestions: shownSuggestions(state.results, state.followed, state.dismissed), cached: true };
+  const key = apiKey();
+  if (!key && !fixture) return { ok: false, reason: "no_key" };
+  if (!fixture && (await unitsToday(db, now)).units + suggestMaxUnits() > YOUTUBE_QUOTA.dailyAllowance) return { ok: false, reason: "quota" };
+  const [{ data: t }, { data: profile }] = await Promise.all([
+    db.from("topics").select("name, region, keywords, landmarks, event_currency").eq("id", topicId).maybeSingle(),
+    db.from("feed_editorial_profiles").select("languages").eq("topic_id", topicId).maybeSingle(),
+  ]);
+  if (!t) return { ok: false, reason: "failed" };
+  const feed: SuggestFeed = { name: t.name, region: t.region, keywords: t.keywords, landmarks: t.landmarks, currency: t.event_currency, languages: profile?.languages ?? null };
+  const meter = { topicId, sourceId: null };
+  const found: ChannelCandidate[] = [];
+  let searched = 0;
+  for (const q of suggestQueries(feed)) {
+    const res = await call(db, key, "search", { part: "snippet", type: "channel", q, maxResults: String(SUGGEST.perQuery), ...suggestLocale(feed) }, meter, fixture);
+    if (res.ok) { searched++; found.push(...searchedChannels(res.body)); }
+    else if (OURS.has(res.reason ?? "")) break;
+  }
+  if (!searched) return { ok: false, reason: "failed" };
+  const kept: ChannelSuggestion[] = [];
+  for (const c of suggestCandidates(found, [...state.followed, ...state.dismissed])) {
+    const list = await call(db, key, "playlistItems", { part: "snippet,contentDetails", playlistId: shortsPlaylistId(c.channelId), maxResults: "50" }, meter, fixture);
+    const s = list.ok ? suggestionFor(c, listedShorts(list.body), feed, now) : null;
+    if (s) kept.push(s);
+  }
+  const results = rankSuggestions(kept);
+  const { error } = await db.from("social_suggestions").upsert({ topic_id: topicId, platform: "youtube", results, fetched_at: new Date(now).toISOString(), dismissed: state.dismissed, updated_at: new Date(now).toISOString() }, { onConflict: "topic_id,platform" });
+  if (error) return { ok: false, reason: "failed" };
+  return { ok: true, suggestions: shownSuggestions(results, state.followed, state.dismissed), cached: false };
+}
+
+/** Remember that the owner doesn't want a channel suggested on this feed again; returns what is left to show. */
+export async function dismissSuggestion(topicId: string, channelId: string): Promise<SuggestResult> {
+  const db = await admin();
+  if (!(await feedEnabled(db, topicId))) return { ok: false, reason: "off" };
+  const state = await suggestState(db, topicId);
+  const dismissed = [...new Set([...state.dismissed, channelId])];
+  const { error } = await db.from("social_suggestions").upsert({ topic_id: topicId, platform: "youtube", results: state.results, fetched_at: state.fetchedAt, dismissed, updated_at: new Date().toISOString() }, { onConflict: "topic_id,platform" });
+  if (error) return { ok: false, reason: "failed" };
+  return { ok: true, suggestions: shownSuggestions(state.results, state.followed, dismissed), cached: true };
 }
 
 /** Past their week: out of the feed and the pool. Rows are deleted well inside YouTube's 30-day storage limit. */

@@ -4974,6 +4974,52 @@ export type Database = {
           },
         ]
       }
+      social_suggestions: {
+        Row: {
+          created_at: string
+          dismissed: string[]
+          fetched_at: string | null
+          platform: string
+          results: NonNullable<Json>
+          topic_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dismissed?: string[]
+          fetched_at?: string | null
+          platform?: string
+          results?: NonNullable<Json>
+          topic_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dismissed?: string[]
+          fetched_at?: string | null
+          platform?: string
+          results?: NonNullable<Json>
+          topic_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_suggestions_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_suggestions_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       source_attributions: {
         Row: {
           article_id: string

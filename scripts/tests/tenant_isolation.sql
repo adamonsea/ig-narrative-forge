@@ -107,6 +107,15 @@ BEGIN
     SELECT count(*) INTO n FROM public.social_items WHERE topic_id = feed_b;
     IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s Shorts'; END IF;
   EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  -- Channel suggestions and dismissals are service-only: no owner can read or change another feed's (or their own) rows directly.
+  BEGIN
+    SELECT count(*) INTO n FROM public.social_suggestions;
+    IF n <> 0 THEN RAISE EXCEPTION 'A can read channel suggestions directly'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  BEGIN
+    INSERT INTO public.social_suggestions(topic_id, dismissed) VALUES (feed_b, ARRAY['x']);
+    RAISE EXCEPTION 'A can write B''s channel suggestions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
   IF public.get_topic_social(feed_b) IS NOT NULL THEN RAISE EXCEPTION 'A can list B''s channels and Shorts'; END IF; passed := passed + 1;
   IF public.get_topic_social(feed_a) IS NULL THEN RAISE EXCEPTION 'Owner A cannot list own channels'; END IF; passed := passed + 1;
   BEGIN
