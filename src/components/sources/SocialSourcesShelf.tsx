@@ -8,15 +8,10 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { InlineError } from "@/components/ui/editorial";
 import { WorkspaceDrawer } from "@/components/workspace/WorkspaceDrawer";
 import { addSocialChannel, gatherSocial } from "@/lib/social.functions";
-import { socialStatus } from "@/lib/socialSources";
+import { channelAddError, socialStatus } from "@/lib/socialSources";
 import { useTopicSocial } from "@/hooks/useTopicSocial";
 import { cn } from "@/lib/utils";
 import { SourceStatusButton } from "./SourceStatusButton";
-
-const ADD_ERRORS: Record<string, string> = {
-  not_channel: "That isn't a channel. Paste a channel link or @handle.",
-  not_found: "We couldn't find that channel. Check the link.",
-};
 
 /**
  * The YouTube channels a feed follows for Shorts. Shown only on feeds with social sources switched on.
@@ -44,8 +39,8 @@ export function SocialSourcesShelf({ topicId }: { topicId: string }) {
     try {
       const res = await add({ data: { topicId, input: input.trim() } });
       if (res.ok) { setOpen(false); setInput(""); await refresh(); }
-      else setError(ADD_ERRORS[res.reason] ?? "The channel couldn't be added. Try again.");
-    } catch { setError("The channel couldn't be added. Try again."); }
+      else setError(channelAddError(res.reason));
+    } catch { setError(channelAddError()); }
     setBusy(false);
   };
 

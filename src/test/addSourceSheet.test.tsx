@@ -3,8 +3,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AddSourceSheet } from "@/components/sources/AddSourceSheet";
+import { isYouTubeLink, parseChannelInput } from "@/lib/socialSources";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() }, from: vi.fn() } }));
+const addChannel = vi.fn();
+vi.mock("@/hooks/useAddChannel", () => ({ useAddChannel: () => addChannel }));
 vi.mock("@/hooks/useTrustGuard", () => ({ useTrustGuard: () => () => "allowed" }));
 vi.mock("@/components/events/EventSources", () => ({ EventSourceAddPanel: () => null }));
 vi.mock("@/components/sources/SourceFinder", () => ({ SourceFinder: () => null }));
@@ -37,5 +40,33 @@ describe("adding a news source", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
     fireEvent.click(screen.getByRole("button", { name: /^Add$/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't add this source. Check the link, then try again.");
+  });
+
+  it("follows a YouTube channel link as a channel, never as a website", async () => {
+    addChannel.mockResolvedValueOnce({ ok: true });
+    const onAddNews = vi.fn();
+    open(onAddNews);
+    fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://youtube.com/@eastbournelife?si=5Z5yHBwQod_Xq9sf" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(addChannel).toHaveBeenCalledOnce());
+    expect(parseChannelInput(String(addChannel.mock.calls[0]?.[0]))).toEqual({ handle: "@eastbournelife" });
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    expect(onAddNews).not.toHaveBeenCalled();
+  });
+
+  it("refuses a YouTube link that is not a channel", async () => {
+    addChannel.mockClear();
+    open(vi.fn());
+    fireEvent.change(screen.getByLabelText("Link"), { target: { value: "https://www.youtube.com/watch?v=abc123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That isn't a channel. Paste a channel link or @handle.");
+    expect(addChannel).not.toHaveBeenCalled();
+  });
+});
+
+describe("YouTube links", () => {
+  it("are recognised whatever the address form, and nothing else is", () => {
+    for (const y of ["https://youtube.com/@a?si=x", "m.youtube.com/channel/UCx", "https://youtu.be/abc", "www.youtube.com/watch?v=1"]) expect(isYouTubeLink(y)).toBe(true);
+    for (const n of ["https://eastbourne.news", "https://notyoutube.com/@a", "https://example.com/youtube.com", ""]) expect(isYouTubeLink(n)).toBe(false);
   });
 });

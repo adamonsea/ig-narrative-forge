@@ -31,6 +31,14 @@ export function socialStatus(s: Pick<SocialSource, "last_checked_at" | "failed_r
   return null;
 }
 
+const ADD_ERRORS: Record<string, string> = {
+  off: "YouTube channels aren't switched on for this feed.",
+  not_channel: "That isn't a channel. Paste a channel link or @handle.",
+  not_found: "We couldn't find that channel. Check the link.",
+};
+/** The one sentence shown when a channel could not be followed. */
+export const channelAddError = (reason?: string) => (reason && ADD_ERRORS[reason]) || "The channel couldn't be added. Try again.";
+
 /** "3 hours ago" style age for a Desk card. */
 export function shortAge(publishedAt: string, now: number): string {
   const h = Math.max(0, Math.round((now - Date.parse(publishedAt)) / 3_600_000));

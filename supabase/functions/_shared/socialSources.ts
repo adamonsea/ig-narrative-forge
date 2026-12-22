@@ -60,6 +60,16 @@ export function parseChannelInput(raw: string): ChannelInput | null {
   return null;
 }
 
+/** A link to YouTube of any kind. These are never read as websites: channels go to social sources, everything else is refused. */
+export function isYouTubeLink(raw: string): boolean {
+  const text = String(raw ?? '').trim();
+  if (!text) return false;
+  try {
+    const host = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`).hostname.toLowerCase();
+    return /^([\w-]+\.)?(youtube\.com|youtube-nocookie\.com|youtu\.be)$/.test(host);
+  } catch { return false; }
+}
+
 /** The channel ID a public channel page states about itself. */
 export function channelIdFromHtml(html: string): string | null {
   const m = /<link[^>]+rel="canonical"[^>]+href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/.exec(html);

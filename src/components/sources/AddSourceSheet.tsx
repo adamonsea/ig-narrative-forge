@@ -20,6 +20,8 @@ import { useTrustGuard } from "@/hooks/useTrustGuard";
 import type { SourceReadResult } from '@/lib/sourceResilience.functions';
 import { stripTracking } from '@/lib/cleanUrl';
 import { InlineError } from '@/components/ui/editorial';
+import { channelAddError, isYouTubeLink, parseChannelInput } from '@/lib/socialSources';
+import { useAddChannel } from '@/hooks/useAddChannel';
 
 export interface NewNewsSource { name: string; url: string; trust: boolean; trustDays: number; reading?: SourceReadResult }
 
@@ -29,6 +31,7 @@ type Step = 'link' | 'news' | 'events' | 'find';
  * Add source as a short wizard in the Desk's side drawer:
  * link first → kind detected from the link → only that kind's fields.
  * "Find sources" (AI suggestions) is a quiet option on the first step.
+ * A YouTube channel link is followed as a channel straight from step one; YouTube is never read as a website.
  */
 export function AddSourceSheet({
   open, onOpenChange, topicId, finder, onAddNews, onEventsSaved,
@@ -48,6 +51,7 @@ export function AddSourceSheet({
   const [trustDays, setTrustDays] = useState(1);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const addChannel = useAddChannel(topicId);
 
   useEffect(() => {
     if (!open) { setStep('link'); setUrl(''); setName(''); setTrust(false); setTrustDays(1); setAdding(false); setError(null); }
@@ -58,10 +62,19 @@ export function AddSourceSheet({
   const platform = step === 'events' ? ticketPlatformOf(url) : null;
   const organiser = platform ? isOrganiserShop(url) : false;
   // The link is saved as it is; the first read runs in the background once the source is added.
-  const next = () => {
-    if (!host) return;
+  const next = async () => {
+    if (!host || adding) return;
     const clean = stripTracking(/^(https?|webcal):\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`);
     setUrl(clean); setError(null);
+    if (isYouTubeLink(clean)) {
+      if (!parseChannelInput(clean)) { setError(channelAddError('not_channel')); return; }
+      setAdding(true);
+      const res = await addChannel(clean);
+      setAdding(false);
+      if (res.ok) onOpenChange(false);
+      else setError(channelAddError(res.reason));
+      return;
+    }
     setName(addSourceNameFromLink(clean));
     setStep(isEventsSourceKind(detectSourceKind(clean)) ? 'events' : 'news');
   };
@@ -89,7 +102,7 @@ export function AddSourceSheet({
 
         <div className="space-y-5 px-6 pb-8">
           {step === 'link' && (
-            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); next(); }}>
+            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void next(); }}>
               <div className="space-y-2">
                 <Label htmlFor="add-source-link" className="text-sm">Link</Label>
                 <Input id="add-source-link" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
@@ -99,8 +112,9 @@ export function AddSourceSheet({
                 {finder ? (
                   <Button type="button" variant="link" className="h-auto px-0 text-muted-foreground" onClick={() => setStep('find')}>Find sources</Button>
                 ) : <span />}
-                <Button type="submit" disabled={!host}>Next</Button>
+                <Button type="submit" disabled={!host || adding}>{adding ? 'Adding' : 'Next'}</Button>
               </div>
+              {error && <InlineError message={error} />}
             </form>
           )}
 

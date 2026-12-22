@@ -1,0 +1,20 @@
+import { useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { addSocialChannel } from "@/lib/social.functions";
+
+export type ChannelAdd = { ok: true } | { ok: false; reason?: string };
+
+/** Follow a YouTube channel on a feed, then refresh that feed's channels and Shorts. Never throws. */
+export function useAddChannel(topicId: string) {
+  const add = useServerFn(addSocialChannel);
+  const client = useQueryClient();
+  return useCallback(async (input: string): Promise<ChannelAdd> => {
+    try {
+      const res = await add({ data: { topicId, input } });
+      if (!res.ok) return { ok: false, reason: res.reason };
+      await client.invalidateQueries({ queryKey: ["topic-social", topicId] });
+      return { ok: true };
+    } catch { return { ok: false }; }
+  }, [add, client, topicId]);
+}

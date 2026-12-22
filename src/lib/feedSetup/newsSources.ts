@@ -1,9 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { lookoutByDefault } from '@/lib/lookout';
 import { stripTracking } from '@/lib/cleanUrl';
+import { isYouTubeLink } from '@/lib/socialSources';
 
 /** One news-source save for onboarding, Sources and Studio; topic_id is always supplied. */
 export async function createNewsSource(db: SupabaseClient, values: Record<string,unknown>, topicId: string) {
+  // YouTube is never read as a website; channels are followed as social sources instead.
+  if (isYouTubeLink(String(values['feed_url'] ?? ''))) throw new Error('YouTube links are added as channels.');
   // National sites are always saved as Lookout, so no add path can create one as an ordinary local source.
   const config = (values['scraping_config'] && typeof values['scraping_config'] === 'object' ? values['scraping_config'] : {}) as Record<string,unknown>;
   // Tracking codes never belong in a saved source link.
