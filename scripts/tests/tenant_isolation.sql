@@ -26,6 +26,8 @@ BEGIN
   INSERT INTO public.topic_newsletter_signups(topic_id, email, is_active)
     VALUES (feed_b, 'zztest-subscriber@curatr.invalid', true);
   -- Social sources: B follows a channel and has one approved Short on its private feed.
+  PERFORM set_config('request.jwt.claim.role', 'service_role', true);
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   UPDATE public.topics SET social_sources_enabled = true WHERE id IN (feed_a, feed_b);
   INSERT INTO public.social_sources(topic_id, platform, account_id, account_name, url)
     VALUES (feed_b, 'youtube', 'UCzztest', 'zztest channel', 'https://www.youtube.com/channel/UCzztest') RETURNING id INTO soc_b;

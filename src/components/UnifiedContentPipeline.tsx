@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useMultiTenantTopicPipeline, MultiTenantArticle } from "@/hooks/useMultiTenantTopicPipeline";
 import { SocialPoolShelf } from "@/components/topic-pipeline/SocialPoolShelf";
+import { useTopicSocial } from "@/hooks/useTopicSocial";
 import { useMultiTenantActions } from "@/hooks/useMultiTenantActions";
 import MultiTenantArticlesList from "@/components/topic-pipeline/MultiTenantArticlesList";
 
@@ -489,6 +490,8 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
   const leftOutEvents = eventsOn && eventDesk ? leftOutOrder(eventDesk.hidden, today, nowTime) : [];
   const newsCount = totalArticlesCount ?? totalArticles;
   const autopilot = useAutopilotOn(selectedTopicId);
+  const { social } = useTopicSocial(selectedTopicId);
+  const hasLiveSocial = social.enabled && social.items.some((item) => item.status === "approved");
   // The What's on set sits in Live exactly where readers see it (same rule as the feed).
   const whatsOnAt = new Set(whatsOnPositions(Math.max(liveStories.length, 1)));
   const renderWhatsOnAfter = eventsOn && eventDesk
@@ -745,7 +748,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
                 <LiveWhatsOnRow first events={eventDesk.live} today={today} showInFeed={eventDesk.showInFeed} liveMore={eventDesk.liveMore}
                   onRemove={(e) => eventActions.removeFromLive(e)} />
               )}
-              <p className="py-8 text-center text-base text-muted-foreground">Nothing live yet</p>
+              {!hasLiveSocial && <p className="py-8 text-center text-base text-muted-foreground">Nothing live yet</p>}
             </div>
           ) : (
             <PublishedStoriesList
@@ -776,6 +779,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
               {...opt("renderAfterFeedPosition", renderWhatsOnAfter)}
             />
           )}
+          {selectedTopicId && <SocialPoolShelf topicId={selectedTopicId} area="live" />}
           <p className="flex items-center gap-1.5 pt-1 text-sm text-muted-foreground">
             <Mail className="h-3.5 w-3.5" aria-hidden="true" />The weekly email takes what's here
           </p>

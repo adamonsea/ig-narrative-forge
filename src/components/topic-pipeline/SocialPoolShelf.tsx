@@ -12,10 +12,9 @@ const PLATFORMS: Platform[] = ["youtube", "bluesky"];
 
 /**
  * Social items on the Desk (YouTube Shorts, Bluesky posts): new ones wait for the owner's OK (never Autopilot,
- * never written or illustrated); a post a reader reported is pinned for one-tap Hide; approved ones are listed
- * with a way to take them out of the feed.
+ * never written or illustrated). Reported posts remain pinned for review; approved posts belong in Live now.
  */
-export function SocialPoolShelf({ topicId }: { topicId: string }) {
+export function SocialPoolShelf({ topicId, area = "pool" }: { topicId: string; area?: "pool" | "live" }) {
   const { social, setItemStatus } = useTopicSocial(topicId);
   if (!social.enabled || social.items.length === 0) return null;
   const now = Date.now();
@@ -33,7 +32,7 @@ export function SocialPoolShelf({ topicId }: { topicId: string }) {
   const dot = <span className="h-2 w-2 rounded-full bg-attention" aria-hidden="true" />;
   return (
     <>
-      {reported.length > 0 && (
+      {area === "pool" && reported.length > 0 && (
         <section aria-labelledby="social-reported" className={amber}>
           <h4 id="social-reported" className={amberTitle}>{dot}{reported.length === 1 ? "A reader reported 1 post" : `Readers reported ${reported.length} posts`}</h4>
           {reported.map((i) => (
@@ -45,7 +44,7 @@ export function SocialPoolShelf({ topicId }: { topicId: string }) {
           ))}
         </section>
       )}
-      {PLATFORMS.map((p) => {
+      {area === "pool" && PLATFORMS.map((p) => {
         const waiting = of(p, "pool");
         if (waiting.length === 0) return null;
         return (
@@ -61,8 +60,8 @@ export function SocialPoolShelf({ topicId }: { topicId: string }) {
           </section>
         );
       })}
-      {PLATFORMS.map((p) => {
-        const live = of(p, "approved").filter((i) => !i.reported_at);
+      {area === "live" && PLATFORMS.map((p) => {
+        const live = of(p, "approved");
         if (live.length === 0) return null;
         return (
           <section key={p} aria-labelledby={`${p}-live`} className="space-y-2">

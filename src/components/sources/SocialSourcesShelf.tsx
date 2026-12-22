@@ -2,11 +2,8 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { InlineError } from "@/components/ui/editorial";
-import { WorkspaceDrawer } from "@/components/workspace/WorkspaceDrawer";
 import { addBlueskyAccount, addSocialChannel, dismissBlueskySuggestion, dismissSocialSuggestion, gatherBluesky, gatherSocial, suggestBlueskyAccounts, suggestSocialChannels } from "@/lib/social.functions";
 import { channelAddError, channelUrl, postingRate, socialStatus, suggestError } from "@/lib/socialSources";
 import { accountAddError, accountSuggestError, postRate, profileUrl } from "@/lib/blueskySources";
@@ -48,10 +45,6 @@ export function SocialSourcesShelf({ topicId, platform = "youtube", addedChannel
   const suggestAccounts = useServerFn(suggestBlueskyAccounts);
   const dismissChannel = useServerFn(dismissSocialSuggestion);
   const dismissAccount = useServerFn(dismissBlueskySuggestion);
-  const [open, setOpen] = useState(false);
-  const [input, setInput] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [gathering, setGathering] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [suggested, setSuggested] = useState<SuggestionsView | null>(null);
@@ -106,17 +99,6 @@ export function SocialSourcesShelf({ topicId, platform = "youtube", addedChannel
   const active = sources.filter((s) => s.is_active);
   const archived = sources.filter((s) => !s.is_active);
 
-  const submit = async () => {
-    if (!input.trim() || busy) return;
-    setBusy(true); setError(null);
-    try {
-      const res = await add(input.trim());
-      if (res.ok) { setOpen(false); setInput(""); setAddedName(res.name); await refresh(); }
-      else setError(addError(res.reason));
-    } catch { setError(addError()); }
-    setBusy(false);
-  };
-
   const runGather = async () => {
     if (gathering) return;
     setGathering(true); setNote(null);
@@ -130,7 +112,6 @@ export function SocialSourcesShelf({ topicId, platform = "youtube", addedChannel
   };
 
   const headingId = `social-sources-heading-${platform}`;
-  const inputId = `social-input-${platform}`;
   return (
     <section id={`shelf-${platform}`} aria-labelledby={headingId} className="space-y-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -149,7 +130,6 @@ export function SocialSourcesShelf({ topicId, platform = "youtube", addedChannel
               </Tooltip>
             </TooltipProvider>
           )}
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => { setError(null); setOpen(true); }}>{w.add}</Button>
         </div>
       </div>
 
@@ -181,14 +161,7 @@ export function SocialSourcesShelf({ topicId, platform = "youtube", addedChannel
         ? <ChannelSuggestions view={suggested} busyId={addingId} onAdd={(c) => { void addSuggested(c); }} onDismiss={(c) => { void dismissSuggested(c); }} onRetry={() => { void runSuggest(); }} />
         : <Button type="button" variant="link" className="h-auto min-h-11 px-0 text-muted-foreground" onClick={() => { void runSuggest(); }}>{w.suggest}</Button>}
 
-      <WorkspaceDrawer open={open} onOpenChange={setOpen} title={w.add} size="md" autoFocus
-        footer={<Button type="button" className="min-h-11" disabled={busy || !input.trim()} onClick={submit}>{busy ? "Adding" : "Add"}</Button>}>
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-          <Label htmlFor={inputId} className="text-base">{w.field}</Label>
-          <Input id={inputId} value={input} onChange={(e) => setInput(e.target.value)} placeholder={w.placeholder} autoComplete="off" inputMode="url" className="min-h-11 text-base" aria-invalid={!!error} />
-          {error && <InlineError message={error} />}
-        </form>
-      </WorkspaceDrawer>
+
     </section>
   );
 }

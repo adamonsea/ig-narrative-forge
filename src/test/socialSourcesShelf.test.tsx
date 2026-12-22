@@ -17,5 +17,6 @@ describe('YouTube Sources shelf', () => {
     render(<SocialSourcesShelf topicId="feed" addedChannel="Eastbourne Life" />);
     expect(screen.getByRole('status')).toHaveTextContent('Added Eastbourne Life to YouTube.');
     expect(screen.getByRole('heading', { name: /^YouTube$/ })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Add a YouTube channel' })).toBeNull();
   });
 });

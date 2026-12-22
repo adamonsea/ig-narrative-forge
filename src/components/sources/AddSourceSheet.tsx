@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Info, Loader2 } from 'lucide-react';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { WorkspaceDrawer } from '@/components/workspace/WorkspaceDrawer';
+import { useTopicSocial } from '@/hooks/useTopicSocial';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,7 +27,7 @@ import { accountAddError, isBlueskyLink, parseBlueskyInput } from '@/lib/bluesky
 
 export interface NewNewsSource { name: string; url: string; trust: boolean; trustDays: number; reading?: SourceReadResult }
 
-type Step = 'link' | 'news' | 'events' | 'find';
+type Step = 'link' | 'news' | 'events' | 'find' | 'social';
 
 /**
  * Add source as a short wizard in the Desk's side drawer:
@@ -47,6 +48,8 @@ export function AddSourceSheet({
 }) {
   const [step, setStep] = useState<Step>('link');
   const [url, setUrl] = useState('');
+  const [sourceType, setSourceType] = useState<'auto' | 'website' | 'youtube' | 'bluesky'>('auto');
+  const { social } = useTopicSocial(topicId);
   const [name, setName] = useState('');
   const [trust, setTrust] = useState(false);
   const trustCheck = useTrustGuard(topicId);
@@ -56,7 +59,7 @@ export function AddSourceSheet({
   const addChannel = useAddChannel(topicId);
 
   useEffect(() => {
-    if (!open) { setStep('link'); setUrl(''); setName(''); setTrust(false); setTrustDays(1); setAdding(false); setError(null); }
+    if (!open) { setStep('link'); setUrl(''); setSourceType('auto'); setName(''); setTrust(false); setTrustDays(1); setAdding(false); setError(null); }
   }, [open]);
 
   const host = addSourceHost(url);
@@ -65,30 +68,28 @@ export function AddSourceSheet({
   const organiser = platform ? isOrganiserShop(url) : false;
   // The link is saved as it is; the first read runs in the background once the source is added.
   const next = async () => {
-    if (!host || adding) return;
+    if (!url.trim() || adding) return;
+    const raw = url.trim();
+    const chosen = sourceType === 'youtube' || sourceType === 'bluesky' ? sourceType
+      : sourceType === 'auto' && (isBlueskyLink(raw) || /^@?[^/\s]+\.bsky\.social$/i.test(raw)) ? 'bluesky'
+      : sourceType === 'auto' && isYouTubeLink(raw) ? 'youtube' : null;
+    if (chosen) { await follow(raw, chosen); return; }
+    if (sourceType === 'auto' && raw.startsWith('@')) { setError(null); setStep('social'); return; }
+    if (!host) { setError('Enter a website link or @handle.'); return; }
     const clean = stripTracking(/^(https?|webcal):\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`);
     setUrl(clean); setError(null);
-    if (isYouTubeLink(clean)) {
-      if (!parseChannelInput(clean)) { setError(channelAddError('not_channel')); return; }
-      setAdding(true);
-      const res = await addChannel(clean);
-      setAdding(false);
-      if (res.ok) { onChannelAdded?.(res.name); onOpenChange(false); }
-      else setError(channelAddError(res.reason));
-      return;
-    }
-    // Bluesky is never read as a website either: a profile link follows the account.
-    if (isBlueskyLink(clean)) {
-      if (!parseBlueskyInput(clean)) { setError(accountAddError('not_account')); return; }
-      setAdding(true);
-      const res = await addChannel(clean, 'bluesky');
-      setAdding(false);
-      if (res.ok) { onChannelAdded?.(res.name, 'bluesky'); onOpenChange(false); }
-      else setError(accountAddError(res.reason));
-      return;
-    }
     setName(addSourceNameFromLink(clean));
     setStep(isEventsSourceKind(detectSourceKind(clean)) ? 'events' : 'news');
+  };
+
+  const follow = async (input: string, kind: 'youtube' | 'bluesky') => {
+    const valid = kind === 'youtube' ? parseChannelInput(input) : parseBlueskyInput(input);
+    if (!valid) { setError(kind === 'youtube' ? channelAddError('not_channel') : accountAddError('not_account')); return; }
+    setAdding(true); setError(null);
+    const res = await addChannel(input, kind);
+    setAdding(false);
+    if (res.ok) { onChannelAdded?.(res.name, ...(kind === 'bluesky' ? ['bluesky' as const] : [])); onOpenChange(false); }
+    else setError(kind === 'youtube' ? channelAddError(res.reason) : accountAddError(res.reason));
   };
 
   const addNews = async () => {
@@ -100,35 +101,35 @@ export function AddSourceSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="panel" className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-xl">
-        <SheetHeader className="space-y-3 p-6 pr-12 text-left">
-          {step !== 'link' && (
-            <Button variant="ghost" size="sm" className="-ml-2 w-fit text-muted-foreground" onClick={() => setStep('link')}>
-              <ArrowLeft className="mr-1 h-4 w-4" aria-hidden="true" />Back
-            </Button>
-          )}
-          <SheetTitle className="text-lg">{step === 'find' ? 'Find sources' : 'Add source'}</SheetTitle>
-          <SheetDescription className="sr-only">Paste a link to a news site, feed or what's-on page.</SheetDescription>
-        </SheetHeader>
+    <WorkspaceDrawer open={open} onOpenChange={onOpenChange} title={step === 'find' ? 'Find sources' : 'Add source'} size="lg" srDescription="Add a website, YouTube channel or Bluesky account.">
+      {step !== 'link' && <Button variant="ghost" className="min-h-11 text-muted-foreground" onClick={() => { setError(null); setStep('link'); }}><ArrowLeft className="mr-1 h-4 w-4" aria-hidden />Back</Button>}
+      <div className="space-y-4">
 
-        <div className="space-y-5 px-6 pb-8">
           {step === 'link' && (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void next(); }}>
               <div className="space-y-2">
-                <Label htmlFor="add-source-link" className="text-sm">Link</Label>
-                <Input id="add-source-link" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />
+                <Label htmlFor="add-source-link" className="text-sm">Link or @handle</Label>
+                <Input id="add-source-link" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Link or @handle" className="min-h-11 text-base" />
               </div>
-              <p className="text-sm text-muted-foreground">Most sites work. Some publishers block automated reading.</p>
+              {social.enabled && <Select value={sourceType} onValueChange={(v) => { if (v === 'auto' || v === 'website' || v === 'youtube' || v === 'bluesky') setSourceType(v); }}>
+                <SelectTrigger aria-label="Source type" className="min-h-11"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="auto">Detect automatically</SelectItem><SelectItem value="website">Website</SelectItem><SelectItem value="youtube">YouTube</SelectItem><SelectItem value="bluesky">Bluesky</SelectItem></SelectContent>
+              </Select>}
               <div className="flex items-center justify-between gap-3">
                 {finder ? (
                   <Button type="button" variant="link" className="h-auto px-0 text-muted-foreground" onClick={() => setStep('find')}>Find sources</Button>
                 ) : <span />}
-                <Button type="submit" disabled={!host || adding}>{adding ? 'Adding' : 'Next'}</Button>
+                <Button type="submit" className="min-h-11" disabled={!url.trim() || adding}>{adding ? 'Adding' : 'Next'}</Button>
               </div>
               {error && <InlineError message={error} />}
             </form>
           )}
+
+          {step === 'social' && <div className="space-y-3">
+            <p className="text-base">YouTube or Bluesky?</p>
+            <div className="flex gap-3"><Button variant="outline" className="min-h-11" disabled={adding} onClick={() => void follow(url.trim(), 'youtube')}>YouTube</Button><Button variant="outline" className="min-h-11" disabled={adding} onClick={() => void follow(url.trim(), 'bluesky')}>Bluesky</Button></div>
+            {error && <InlineError message={error} />}
+          </div>}
 
           {(step === 'news' || step === 'events') && (
             <>
@@ -194,7 +195,6 @@ export function AddSourceSheet({
 
           {step === 'find' && finder && <SourceFinder {...finder} />}
         </div>
-      </SheetContent>
-    </Sheet>
+    </WorkspaceDrawer>
   );
 }

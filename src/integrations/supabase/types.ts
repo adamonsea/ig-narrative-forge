@@ -8477,6 +8477,11 @@ export type Database = {
         Args: { p_exempt: boolean; p_user: string }
         Returns: Json
       }
+      admin_set_social_trial: {
+        Args: { p_enabled: boolean; p_topic_id: string }
+        Returns: boolean
+      }
+      admin_social_trials: { Args: Record<PropertyKey, never>; Returns: Json }
       agencies_enabled: { Args: Record<PropertyKey, never>; Returns: boolean }
       agency_allocate: {
         Args: {

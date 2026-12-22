@@ -1,3 +1,10 @@
+## Social Desk placement and access (22 Dec)
+- [x] Approved Bluesky posts and YouTube Shorts moved from Story pool to Live now; reported posts stay live until hidden.
+- [x] Desktop/385px isolated cards: Approve moves to Live now, Remove works, no overflow; feed smoke 15/15, six regression tests passed. Signed-in Desk unavailable on the user-managed backend; existing preview trace 404 remains.
+- [x] Unified Add source: one phone-safe drawer, automatic link/Bluesky-handle recognition, platform choice for ambiguous @handles and explicit choice for custom domains. Separate social add drawers removed; actual form checked at 1280/385/320px from page bottom.
+- [x] Overview → Bluesky & YouTube: collapsed, searchable per-feed switch. Superadmin-only writes, service-only SQL, owner self-enablement blocked; rolled-back database test and server/UI tests passed. Eastbourne remains the only enabled feed.
+- [ ] Signed-in live Desk and admin checks unavailable on user-managed Supabase; real phone keyboard behaviour not checked. Fixture page warnings: existing trace 404 and the example website’s favicon. Nothing published.
+
 ## Source back-off and paid reads (21 Dec)
 - [x] Causes confirmed: Best Of Beer London's empty reading was treated as a failed one and sent to Astra daily; Sussex Bylines' fallback paid to read other regions' pages, and no paid read was remembered, so the same pages were read on every gather (also eastbourne.news: 414 reads for 26 stories).
 - [x] Nothing found is quiet, not a failure (events reader; news runs whose pages are all held).

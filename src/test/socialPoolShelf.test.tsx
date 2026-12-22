@@ -28,4 +28,31 @@ describe("social items on the Desk", () => {
     fireEvent.click(within(block).getByRole("button", { name: "Hide" }));
     expect(setItemStatus).toHaveBeenCalledWith("r", "skipped");
   });
+  it("keeps approved posts and Shorts out of the Story pool", () => {
+    items.splice(0, items.length,
+      { ...base, id: "live-post", platform: "bluesky", title: "Live post", status: "approved" },
+      { ...base, id: "live-short", platform: "youtube", title: "Live Short", status: "approved" });
+    render(<SocialPoolShelf topicId="f" />);
+    expect(screen.queryByText("Live post")).not.toBeInTheDocument();
+    expect(screen.queryByText("Live Short")).not.toBeInTheDocument();
+  });
+  it("shows approved posts and Shorts in Live now with Remove, not waiting posts", () => {
+    items.splice(0, items.length,
+      { ...base, id: "live-post", platform: "bluesky", title: "Live post", status: "approved" },
+      { ...base, id: "live-short", platform: "youtube", title: "Live Short", status: "approved" },
+      { ...base, id: "waiting", platform: "bluesky", title: "Waiting post", status: "pool" });
+    render(<SocialPoolShelf topicId="f" area="live" />);
+    expect(screen.queryByText("Waiting post")).not.toBeInTheDocument();
+    const posts = screen.getByRole("region", { name: "Posts in the feed · 1" });
+    expect(within(posts).getByText("Live post")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Shorts in the feed · 1" })).toBeInTheDocument();
+    fireEvent.click(within(posts).getByRole("button", { name: "Remove" }));
+    expect(setItemStatus).toHaveBeenCalledWith("live-post", "skipped");
+  });
+  it("keeps a reported post in Live now until the owner hides it", () => {
+    items.splice(0, items.length, { ...base, id: "reported", platform: "bluesky", title: "Still live", status: "approved", reported_at: new Date().toISOString() });
+    render(<SocialPoolShelf topicId="f" area="live" />);
+    expect(screen.getByText("Still live")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Hide" })).not.toBeInTheDocument();
+  });
 });
