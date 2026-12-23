@@ -1,3 +1,4 @@
+import { dropRootRegistration } from "@/lib/feedPush";
 import { useEffect, type ReactNode } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import {
@@ -170,14 +171,8 @@ function RootComponent() {
   useEffect(() => startInstallTracking(), []);
   useEffect(() => startLinkArrival(), []);
 
-  // ported from main.tsx: notification service worker (hand-written /sw.js, push + click handling)
-  useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker
-      .register("/sw.js")
-      .then((reg) => console.log("[SW] Registered:", reg.scope))
-      .catch((err) => console.error("[SW] Registration failed:", err));
-  }, []);
+  // Notifications are registered per feed (src/lib/feedPush.ts). The old whole-site worker at "/" is removed.
+  useEffect(() => { void dropRootRegistration(); }, []);
 
   return (
     <HelmetProvider>

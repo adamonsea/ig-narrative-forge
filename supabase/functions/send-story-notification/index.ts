@@ -57,7 +57,7 @@ serve(async (req: Request) => {
         .eq('id', storyId).eq('topic_article.topic_id', topicId).single();
       if (!story) return json({ success: false, error: 'Story not found' }, 404);
       body = pushText(story.title, 1);
-      url = `${BASE_URL}/feed/${topic.slug}/story/${storyId}`;
+      url = `${BASE_URL}/@${topic.slug}/story/${storyId}`;
       rows = await loadDevices(supabase, topicId, 'instant');
       if (!rows.length) return json({ success: true, message: 'No active push subscriptions found', sent: 0, total: 0 });
     }

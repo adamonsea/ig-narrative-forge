@@ -3,6 +3,7 @@ import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { pushTrouble } from "../_shared/pushRules.ts";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
@@ -240,6 +241,35 @@ async function checkAiSpend(supabase: any, resendApiKey: string | undefined, dee
   } catch (e) { console.error("AI spend check failed", e); return null; }
 }
 
+// Reader notifications: one email a day at most when a run delivered nothing, mostly failed, or never finished.
+async function checkPush(supabase: any, resendApiKey: string | undefined) {
+  try {
+    const key = `push:${londonDay(new Date())}`;
+    const { data: done } = await supabase.from("queue_alert_log").select("alert_key").eq("alert_key", key).limit(1);
+    if (done?.length) return null;
+    const { data, error } = await supabase.from("push_sends")
+      .select("devices, delivered, failed, statuses, notification_type, claimed_at, finished_at, topics(name)")
+      .gte("claimed_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+    if (error) throw error;
+    const { failed, stuck } = pushTrouble((data ?? []) as any[], Date.now());
+    if (!failed.length && !stuck.length) return null;
+    const line = (r: any, what: string) => `<li>${escapeHtml(String(r.topics?.name ?? "A feed"))}, ${escapeHtml(String(r.notification_type))}: ${what}</li>`;
+    const items = [
+      ...failed.map((r: any) => line(r, `${r.delivered} of ${r.devices} delivered. Answers: ${escapeHtml(JSON.stringify(r.statuses ?? {}))}`)),
+      ...stuck.map((r: any) => line(r, `started ${escapeHtml(String(r.claimed_at))} and never finished`)),
+    ].join("");
+    if (resendApiKey) {
+      await new Resend(resendApiKey).emails.send({
+        from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
+        subject: `Reader notifications not arriving (${failed.length + stuck.length})`,
+        html: `<p>Reader notifications had trouble in the last 24 hours. No reader's sign-up was changed.</p><ul>${items}</ul>`,
+      });
+    }
+    await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
+    return { failed: failed.length, stuck: stuck.length };
+  } catch (e) { console.error("Push check failed", e instanceof Error ? e.message : "unknown"); return null; }
+}
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -257,6 +287,7 @@ serve(async (req) => {
     const capacity = await checkCapacity(supabase, resendApiKey);
     const deepseek = await watchDeepseek(supabase, resendApiKey);
     const aiSpend = await checkAiSpend(supabase, resendApiKey, deepseek?.balanceUsd ?? null);
+    await checkPush(supabase, resendApiKey);
     if (aiSpend) console.log('AI spend check', JSON.stringify(aiSpend));
     let force = false;
     try {

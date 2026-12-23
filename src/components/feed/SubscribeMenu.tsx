@@ -1,11 +1,13 @@
-import { useState } from 'react';
-import { Mail, ChevronDown, Calendar, CalendarDays, Layers } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Mail, ChevronDown, Calendar, CalendarDays, Layers, Bell } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { NotificationsPanel } from '@/components/feed/NotificationsPanel';
+import { pushSupport } from '@/lib/feedPush';
 import { NewsletterSignupModal, type SubscriptionFrequency } from '@/components/NewsletterSignupModal';
 
 interface SubscribeMenuProps {
@@ -14,6 +16,7 @@ interface SubscribeMenuProps {
   showLabel?: boolean | undefined;
   showPulse?: boolean | undefined;
   className?: string | undefined;
+  canManage?: boolean | undefined;
 }
 
 export const SubscribeMenu = ({
@@ -22,7 +25,12 @@ export const SubscribeMenu = ({
   showLabel = true,
   showPulse = false,
   className = '',
+  canManage,
 }: SubscribeMenuProps) => {
+  const [panelOpen, setPanelOpen] = useState(false);
+  // Hidden where the browser can't do notifications at all.
+  const [canNotify, setCanNotify] = useState(false);
+  useEffect(() => setCanNotify(pushSupport() !== 'unsupported'), []);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedFrequency, setSelectedFrequency] = useState<SubscriptionFrequency>('weekly');
 
@@ -65,8 +73,16 @@ export const SubscribeMenu = ({
               <span className="font-medium">{option.label}</span>
             </DropdownMenuItem>
           ))}
+          {canNotify && (
+            <DropdownMenuItem onClick={() => setPanelOpen(true)} className="cursor-pointer">
+              <Bell className="w-4 h-4 mr-2" />
+              <span className="font-medium">Notifications</span>
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {panelOpen && <NotificationsPanel open onClose={() => setPanelOpen(false)} topicId={topicId} canManage={canManage} />}
 
       <NewsletterSignupModal
         isOpen={isModalOpen}

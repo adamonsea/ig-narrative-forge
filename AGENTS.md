@@ -54,3 +54,4 @@
 - Drip release times come only from `planDripReleases` in `supabase/functions/_shared/dripSchedule.ts` (slots at start hour + k×interval UTC, ≤ per-release each, compared as epoch ms, rebuilt per feed from all its ready stories every run so races and setting changes self-repair); `publish-ready-stories` releases at most one release's worth per feed per run via `pickDueReleases`; tested in `src/lib/dripSchedule.test.ts`, so the owner's Autopilot pace is what actually goes out.
 - Theme cards: rank and look rules live in `src/lib/eventThemes.ts` and `eventGroupLook.ts`; nothing hardcoded.
 - Publishing gate: only SQL `can_publish_publicly`; exempt flips only via logged `admin_set_billing_exempt`.
+- Reader notifications: rules `_shared/pushRules.ts` + `src/lib/feedPush.ts`; `/sw.js` registered only per feed at `/@handle`; daily/weekly only from `automated-roundup-notifier`, claimed in `push_sends`; one app per feed, sent once.

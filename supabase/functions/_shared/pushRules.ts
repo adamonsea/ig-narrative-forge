@@ -191,3 +191,13 @@ export function matchesType(row: { notification_type?: string | null; frequency?
   const t = String(row.notification_type || row.frequency || '').toLowerCase();
   return want === 'instant' ? t === 'instant' || t === 'story' : t === want;
 }
+
+export interface PushSendRow { devices: number; delivered: number; failed: number; claimed_at: string; finished_at: string | null }
+
+/** Runs worth an email: delivered none, over half failed (not counting gone), or claimed over an hour ago and never finished. */
+export function pushTrouble(rows: PushSendRow[], nowMs: number): { failed: PushSendRow[]; stuck: PushSendRow[] } {
+  return {
+    failed: rows.filter((r) => !!r.finished_at && shouldAlert(r)),
+    stuck: rows.filter((r) => !r.finished_at && nowMs - Date.parse(r.claimed_at) > 3600_000),
+  };
+}

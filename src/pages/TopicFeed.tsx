@@ -583,7 +583,8 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
   // Note: Visitor tracking already called at line 155
 
   // Enable browser notifications for new stories
-  useStoryNotifications(topic?.id, topic?.name || '', slug);
+  const feedState = topic as unknown as { is_public?: boolean; is_archived?: boolean } | null | undefined;
+  useStoryNotifications(topic?.id, topic?.name || '', slug, feedState?.is_public !== false && feedState?.is_archived !== true);
 
   // Scroll detection for sticky header
   useEffect(() => {
@@ -1114,6 +1115,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
               <div className="flex items-center gap-2">
                 {/* Subscribe dropdown */}
                 <SubscribeMenu
+                  canManage={isOwnFeed}
                   topicName={topic.name}
                   topicId={topic.id}
                   showLabel={false}
@@ -1254,6 +1256,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
               {/* Subscribe dropdown */}
               <div data-onboarding="notifications">
                 <SubscribeMenu
+                  canManage={isOwnFeed}
                   topicName={topic.name}
                   topicId={topic.id}
                   showPulse={shouldShowNotificationPrompt}

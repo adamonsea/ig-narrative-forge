@@ -125,9 +125,14 @@ export const TopicManager = () => {
 
       const emailCounts = new Map<string, number>();
       const pushCounts = new Map<string, number>();
+      const pushDevices = new Map<string, Set<string>>();
       ((subscribersRes as any).data || []).forEach((sub: any) => {
         if (sub.push_subscription) {
-          pushCounts.set(sub.topic_id, (pushCounts.get(sub.topic_id) || 0) + 1);
+          // Active, distinct devices: one device with several rows counts once.
+          const seen = pushDevices.get(sub.topic_id) ?? new Set<string>();
+          seen.add(String(sub.push_subscription?.endpoint ?? ''));
+          pushDevices.set(sub.topic_id, seen);
+          pushCounts.set(sub.topic_id, seen.size);
         } else {
           emailCounts.set(sub.topic_id, (emailCounts.get(sub.topic_id) || 0) + 1);
         }

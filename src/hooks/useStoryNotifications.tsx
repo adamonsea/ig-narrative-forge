@@ -1,74 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { existingFeedRegistration, feedIcon } from '@/lib/feedPush';
+import { visitFeed } from '@/hooks/usePushSubscription';
 
-export const useStoryNotifications = (topicId: string | undefined, topicName: string, topicSlug?: string) => {
+export const useStoryNotifications = (topicId: string | undefined, topicName: string, topicSlug?: string, allowed = true) => {
   const lastNotifiedStoryId = useRef<string | null>(null);
-  const permissionGranted = useRef(false);
 
   useEffect(() => {
     if (!topicId) return;
 
-    // Track notification enabled
-    const trackNotificationEnabled = async () => {
-      const visitorId = localStorage.getItem('visitor_id') || `visitor_${Date.now()}_${Math.random()}`;
-      if (!localStorage.getItem('visitor_id')) {
-        localStorage.setItem('visitor_id', visitorId);
-      }
+    // This feed's own notification registration; never asks for permission here.
+    if (allowed && topicSlug) void visitFeed(topicId, topicSlug);
 
-      try {
-        await supabase.functions.invoke('track-engagement-metric', {
-          body: {
-            topicId,
-            visitorId,
-            metricType: 'notification_enabled',
-            userAgent: navigator.userAgent,
-          }
-        });
-      } catch (error) {
-        console.error('Error tracking notification metric:', error);
-      }
-    };
-
-    // Request notification permission
-    const requestPermission = async () => {
-      if ('Notification' in window && Notification.permission === 'default') {
-        const permission = await Notification.requestPermission();
-        permissionGranted.current = permission === 'granted';
-        if (permission === 'granted') {
-          await trackNotificationEnabled();
-        }
-      } else if (Notification.permission === 'granted') {
-        permissionGranted.current = true;
-      }
-    };
-
-    requestPermission();
-
-    // Helper: show notification via Service Worker when available
+    // The page's own "New story" alert: only when permission is already given and the page is hidden.
+    const canAlert = () => typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden;
     const showStoryNotification = async (title: string, body: string, url: string, tag: string) => {
       try {
-        if ('serviceWorker' in navigator) {
-          const reg = await navigator.serviceWorker.getRegistration();
-          if (reg) {
-            await reg.showNotification(title, {
-              body,
-              icon: '/curatr-icon.png',
-              badge: '/curatr-icon.png',
-              tag,
-              
-              data: { url }
-            });
-            return;
-          }
-        }
-        if ('Notification' in window && Notification.permission === 'granted') {
-          const n = new Notification(title, { body, icon: '/curatr-icon.png', badge: '/curatr-icon.png', tag, requireInteraction: false });
-          n.onclick = () => {
-            window.focus();
-            window.location.href = url;
-            n.close();
-          };
-        }
+        const reg = topicSlug ? await existingFeedRegistration(topicSlug) : null;
+        const icon = topicSlug ? feedIcon(topicSlug) : undefined;
+        if (reg) await reg.showNotification(title, { body, tag, data: { url }, ...(icon ? { icon } : {}) });
       } catch (err) {
         console.error('Failed to show notification', err);
       }
@@ -113,14 +63,14 @@ export const useStoryNotifications = (topicId: string | undefined, topicName: st
           const belongsToTopic = await verifyStoryBelongsTopic(newStory);
           
           // Check if this story belongs to this topic and we haven't notified about it
-          if (belongsToTopic && newStory.id !== lastNotifiedStoryId.current && permissionGranted.current) {
+          if (belongsToTopic && newStory.id !== lastNotifiedStoryId.current && canAlert()) {
             lastNotifiedStoryId.current = newStory.id;
             
             const storyUrl = topicSlug 
               ? `${window.location.origin}/@${topicSlug}/story/${newStory.id}`
               : window.location.href;
             showStoryNotification(
-              `New story in ${topicName}`,
+              topicName,
               newStory.title || 'A new story has been published',
               storyUrl,
               newStory.id
@@ -149,7 +99,7 @@ export const useStoryNotifications = (topicId: string | undefined, topicName: st
             !oldStory.is_published && 
             updatedStory.is_published && 
             updatedStory.id !== lastNotifiedStoryId.current &&
-            permissionGranted.current
+            canAlert()
           ) {
             lastNotifiedStoryId.current = updatedStory.id;
             
@@ -157,7 +107,7 @@ export const useStoryNotifications = (topicId: string | undefined, topicName: st
               ? `${window.location.origin}/@${topicSlug}/story/${updatedStory.id}`
               : window.location.href;
             showStoryNotification(
-              `New story in ${topicName}`,
+              topicName,
               updatedStory.title || 'A new story has been published',
               storyUrl,
               updatedStory.id
@@ -170,5 +120,5 @@ export const useStoryNotifications = (topicId: string | undefined, topicName: st
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [topicId, topicName]);
+  }, [topicId, topicName, topicSlug, allowed]);
 };

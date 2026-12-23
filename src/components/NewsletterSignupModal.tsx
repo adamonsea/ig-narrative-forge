@@ -112,7 +112,13 @@ export const NewsletterSignupModal = ({ isOpen, onClose, topicName, topicId, def
 
       // Browser notifications are an extra: if they fail, the email sign-up still stands
       if (enablePushNotifications && isPushSupported) {
-        await subscribeToPush(selectedFrequency === 'daily' ? 'daily' : 'weekly');
+        const wanted = selectedFrequency === 'both' ? (['daily', 'weekly'] as const) : ([selectedFrequency] as const);
+        for (const kind of wanted) {
+          if (!(await subscribeToPush(kind))) {
+            toast({ title: "Signed up by email", description: "Notifications couldn't be turned on. Your email sign-up still stands." });
+            break;
+          }
+        }
       }
 
       // Reset form and close
