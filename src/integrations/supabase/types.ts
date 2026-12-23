@@ -4907,6 +4907,88 @@ export type Database = {
           },
         ]
       }
+      social_links: {
+        Row: {
+          added_at: string
+          added_by: string | null
+          created_at: string
+          external_id: string
+          headline: string
+          id: string
+          kind: string
+          last_checked_at: string | null
+          platform: string
+          posted_by: string
+          report_count: number
+          reported_at: string | null
+          show_until: string
+          status: string
+          topic_id: string
+          updated_at: string
+          url: string
+          yt_thumbnail_url: string | null
+          yt_title: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          added_by?: string | null
+          created_at?: string
+          external_id: string
+          headline: string
+          id?: string
+          kind?: string
+          last_checked_at?: string | null
+          platform: string
+          posted_by: string
+          report_count?: number
+          reported_at?: string | null
+          show_until: string
+          status?: string
+          topic_id: string
+          updated_at?: string
+          url: string
+          yt_thumbnail_url?: string | null
+          yt_title?: string | null
+        }
+        Update: {
+          added_at?: string
+          added_by?: string | null
+          created_at?: string
+          external_id?: string
+          headline?: string
+          id?: string
+          kind?: string
+          last_checked_at?: string | null
+          platform?: string
+          posted_by?: string
+          report_count?: number
+          reported_at?: string | null
+          show_until?: string
+          status?: string
+          topic_id?: string
+          updated_at?: string
+          url?: string
+          yt_thumbnail_url?: string | null
+          yt_title?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_links_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_links_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       social_sources: {
         Row: {
           account_id: string
@@ -9682,6 +9764,25 @@ export type Database = {
           url: string
         }[]
       }
+      get_topic_social_links: {
+        Args: { p_topic_id: string }
+        Returns: {
+          added_at: string
+          external_id: string
+          headline: string
+          id: string
+          kind: string
+          platform: string
+          posted_by: string
+          url: string
+          yt_thumbnail_url: string
+          yt_title: string
+        }[]
+      }
+      get_topic_social_links_desk: {
+        Args: { p_topic_id: string }
+        Returns: Json
+      }
       get_topic_source_periods: {
         Args: { p_topic_id: string }
         Returns: {
@@ -10116,6 +10217,7 @@ export type Database = {
         Returns: boolean
       }
       report_social_item: { Args: { p_item_id: string }; Returns: boolean }
+      report_social_link: { Args: { p_link_id: string }; Returns: boolean }
       request_manual_gather: { Args: { p_topic_id: string }; Returns: Json }
       request_manual_source_gather: {
         Args: {
@@ -10238,6 +10340,10 @@ export type Database = {
       }
       set_social_item_status: {
         Args: { p_item_id: string; p_status: string }
+        Returns: boolean
+      }
+      set_social_link_status: {
+        Args: { p_action: string; p_link_id: string }
         Returns: boolean
       }
       set_social_source_active: {

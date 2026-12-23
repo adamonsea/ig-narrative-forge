@@ -138,6 +138,16 @@ const Privacy = () => {
               Bluesky's servers. Readers can report a post to the feed's owner from the post itself; to ask us
               to remove one, write to legal@curatr.pro.
             </p>
+            <h3 className="text-lg font-semibold mt-6 mb-2">Facebook and Instagram posts</h3>
+            <p className="text-muted-foreground leading-relaxed">
+              Some feeds show a public Facebook, Instagram or YouTube post that the feed's owner has picked.
+              Until you tap "Show post" or "Play video" you see only the owner's headline and who posted it,
+              and nothing is requested from Facebook or Instagram. When you tap, the post loads from that
+              platform, which may set cookies and receive your IP address under its own privacy policy. Your
+              choice is not remembered. We do not copy or store the words or pictures of Facebook or Instagram
+              posts. Readers can report a post to the feed's owner from the post itself; to ask us to remove
+              one, write to legal@curatr.pro.
+            </p>
           </section>
 
           <section>

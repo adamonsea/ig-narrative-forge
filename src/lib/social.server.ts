@@ -83,6 +83,21 @@ export async function feedEnabled(db: Admin, topicId: string): Promise<boolean> 
   return data?.social_sources_enabled === true && data?.is_archived !== true;
 }
 
+export type VideoLookup = { state: "ok"; title: string; channel: string; thumbnail: string | null } | { state: "gone" | "no_key" | "quota" | "failed" };
+/** One video's public details for a link an owner picked (1 unit, metered against the feed). Gone = missing, private or not embeddable. */
+export async function lookupVideo(db: Admin, topicId: string, videoId: string, fixture?: Fixture): Promise<VideoLookup> {
+  const key = apiKey();
+  if (!key && !fixture) return { state: "no_key" };
+  if (!fixture && (await unitsToday(db, Date.now())).units + YOUTUBE_QUOTA.unitsPerCall > YOUTUBE_QUOTA.dailyAllowance) return { state: "quota" };
+  const res = await call(db, key, "videos", { part: "snippet,status", id: videoId }, { topicId, sourceId: null }, fixture);
+  if (!res.ok) return { state: res.reason && OURS.has(res.reason) ? "quota" : "failed" };
+  const v = videoStates(res.body).get(videoId);
+  if (!v?.ok || !v.title) return { state: "gone" };
+  const items = (res.body as { items?: { snippet?: { channelTitle?: unknown } }[] } | null)?.items;
+  const channel = items?.[0]?.snippet?.channelTitle;
+  return { state: "ok", title: v.title, channel: typeof channel === "string" ? channel.trim() : "", thumbnail: v.thumbnail };
+}
+
 interface Channel { id: string; name: string; handle: string | null }
 
 /** The channel behind what the owner pasted: the Data API when the key is set, else the channel's own public page. */

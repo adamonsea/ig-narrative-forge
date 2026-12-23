@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useMultiTenantTopicPipeline, MultiTenantArticle } from "@/hooks/useMultiTenantTopicPipeline";
 import { SocialPoolShelf } from "@/components/topic-pipeline/SocialPoolShelf";
 import { useTopicSocial } from "@/hooks/useTopicSocial";
+import { useTopicLinks } from "@/hooks/useSocialLinks";
 import { useMultiTenantActions } from "@/hooks/useMultiTenantActions";
 import MultiTenantArticlesList from "@/components/topic-pipeline/MultiTenantArticlesList";
 
@@ -491,7 +492,8 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
   const newsCount = totalArticlesCount ?? totalArticles;
   const autopilot = useAutopilotOn(selectedTopicId);
   const { social } = useTopicSocial(selectedTopicId);
-  const hasLiveSocial = social.enabled && social.items.some((item) => item.status === "approved");
+  const { picked } = useTopicLinks(selectedTopicId);
+  const hasLiveSocial = (social.enabled && social.items.some((item) => item.status === "approved")) || (picked.enabled && picked.links.length > 0);
   // The What's on set sits in Live exactly where readers see it (same rule as the feed).
   const whatsOnAt = new Set(whatsOnPositions(Math.max(liveStories.length, 1)));
   const renderWhatsOnAfter = eventsOn && eventDesk

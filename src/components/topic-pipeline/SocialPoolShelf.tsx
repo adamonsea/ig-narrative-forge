@@ -1,5 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useTopicSocial } from "@/hooks/useTopicSocial";
+import { useTopicLinks } from "@/hooks/useSocialLinks";
+import { PLATFORM_NAME, type DeskLink, type LinkPlatform } from "@/lib/socialLinks";
 import { shortAge, type SocialItem } from "@/lib/socialSources";
 import { DeskCard, MetaLine } from "./DeskCard";
 
@@ -16,10 +18,19 @@ const PLATFORMS: Platform[] = ["youtube", "bluesky"];
  */
 export function SocialPoolShelf({ topicId, area = "pool" }: { topicId: string; area?: "pool" | "live" }) {
   const { social, setItemStatus } = useTopicSocial(topicId);
-  if (!social.enabled || social.items.length === 0) return null;
+  const { picked, act } = useTopicLinks(topicId);
+  const links = picked.enabled ? picked.links : [];
+  if ((!social.enabled || social.items.length === 0) && links.length === 0) return null;
   const now = Date.now();
-  const of = (p: Platform, status: SocialItem["status"]) => social.items.filter((i) => i.platform === p && i.status === status);
-  const reported = social.items.filter((i) => i.status === "approved" && i.reported_at);
+  const reportedLinks = links.filter((l) => l.reported_at);
+  const until = (iso: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Europe/London" }).format(new Date(iso));
+  const linkMeta = (l: DeskLink) => (
+    <MetaLine parts={[PLATFORM_NAME[l.platform as LinkPlatform] ?? l.platform, l.posted_by, `Until ${until(l.show_until)}`,
+      <a key="open" href={l.url} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="rounded underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">View</a>]} />
+  );
+  const of = (p: Platform, status: SocialItem["status"]) => !social.enabled ? [] : social.items.filter((i) => i.platform === p && i.status === status);
+  const reported = social.enabled ? social.items.filter((i) => i.status === "approved" && i.reported_at) : [];
+  const reportedCount = reported.length + reportedLinks.length;
   const meta = (i: SocialItem) => {
     const k = KIND[i.platform as Platform] ?? KIND.youtube;
     return (
@@ -32,9 +43,16 @@ export function SocialPoolShelf({ topicId, area = "pool" }: { topicId: string; a
   const dot = <span className="h-2 w-2 rounded-full bg-attention" aria-hidden="true" />;
   return (
     <>
-      {area === "pool" && reported.length > 0 && (
+      {area === "pool" && reportedCount > 0 && (
         <section aria-labelledby="social-reported" className={amber}>
-          <h4 id="social-reported" className={amberTitle}>{dot}{reported.length === 1 ? "A reader reported 1 post" : `Readers reported ${reported.length} posts`}</h4>
+          <h4 id="social-reported" className={amberTitle}>{dot}{reportedCount === 1 ? "A reader reported 1 post" : `Readers reported ${reportedCount} posts`}</h4>
+          {reportedLinks.map((l) => (
+            <DeskCard key={l.id} title={l.headline} thumbnailUrl={l.yt_thumbnail_url} meta={linkMeta(l)} pinActions
+              actions={<>
+                <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => { void act(l.id, "keep"); }}>Keep</Button>
+                <Button type="button" size="sm" className="min-h-11" onClick={() => { void act(l.id, "remove"); }}>Hide</Button>
+              </>} />
+          ))}
           {reported.map((i) => (
             <DeskCard key={i.id} title={i.title} thumbnailUrl={i.thumbnail_url} meta={meta(i)} pinActions
               actions={<>
@@ -60,6 +78,15 @@ export function SocialPoolShelf({ topicId, area = "pool" }: { topicId: string; a
           </section>
         );
       })}
+      {area === "live" && links.length > 0 && (
+        <section aria-labelledby="links-live" className="space-y-2">
+          <h4 id="links-live" className="text-sm font-medium text-muted-foreground">Picked posts in the feed · {links.length}</h4>
+          {links.map((l) => (
+            <DeskCard key={l.id} title={l.headline} thumbnailUrl={l.yt_thumbnail_url} meta={linkMeta(l)}
+              actions={<Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => { void act(l.id, "remove"); }}>Remove</Button>} />
+          ))}
+        </section>
+      )}
       {area === "live" && PLATFORMS.map((p) => {
         const live = of(p, "approved");
         if (live.length === 0) return null;

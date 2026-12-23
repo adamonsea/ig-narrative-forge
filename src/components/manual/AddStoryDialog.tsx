@@ -11,6 +11,11 @@ import { Upload, Plus, ArrowLeft } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { readOwnerStory, commitOwnerStory } from '@/lib/feedSetup/addStory';
+import { useServerFn } from '@tanstack/react-start';
+import { useQueryClient } from '@tanstack/react-query';
+import { checkSocialLink, saveSocialLink } from '@/lib/socialLinks.functions';
+import { LINKS, PLATFORM_NAME, linkAddError, parseSocialLink, type LinkCheck } from '@/lib/socialLinks';
+import { SocialLinkCard } from '@/components/feed/SocialLinkCard';
 
 export interface StoryDraft {
   headline: string;
@@ -29,6 +34,8 @@ interface AddStoryDialogProps {
 }
 
 type Mode = 'paste' | 'link' | 'file';
+/** A social post picked by link: the checked link plus the owner's three fields. */
+interface Pick { check: Extract<LinkCheck, { ok: true }>; headline: string; postedBy: string; days: number }
 
 export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'paste', triggerLabel = 'Story' }: AddStoryDialogProps) => {
   const { toast } = useToast();
@@ -42,6 +49,12 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
 
   const [pasteText, setPasteText] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  const [pick, setPick] = useState<Pick | null>(null);
+  const checkLink = useServerFn(checkSocialLink);
+  const saveLink = useServerFn(saveSocialLink);
+  const queryClient = useQueryClient();
+  // Recognised as soon as it is pasted: a Facebook, Instagram or YouTube link is a post to show, anything else is an article to read.
+  const social = parseSocialLink(linkUrl);
 
   const reset = () => {
     setDraft(null);
@@ -49,6 +62,7 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
     setStatus('');
     setBusy(false);
     setPendingFile(null);
+    setPick(null);
     setPasteText('');
     setLinkUrl('');
   };
@@ -76,7 +90,44 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
     runExtraction({ mode: 'paste', text: pasteText });
   };
 
+  const handleSocialLink = async () => {
+    setBusy(true);
+    setError(null);
+    setStatus('Checking the link…');
+    try {
+      const c = await checkLink({ data: { topicId, input: linkUrl.trim() } });
+      if (!c.ok) setError(linkAddError(c.reason, c.platform ?? social?.platform));
+      else setPick({ check: c, headline: c.existing?.headline ?? c.headline, postedBy: c.existing?.postedBy ?? c.postedBy, days: c.existing?.days ?? LINKS.defaultDays });
+    } catch {
+      setError(linkAddError('failed'));
+    } finally {
+      setBusy(false);
+      setStatus('');
+    }
+  };
+
+  const handlePublishPick = async () => {
+    if (!pick) return;
+    setBusy(true);
+    setError(null);
+    setStatus(pick.check.existing ? 'Updating…' : 'Publishing…');
+    try {
+      const r = await saveLink({ data: { topicId, input: pick.check.url, headline: pick.headline.trim(), postedBy: pick.postedBy.trim(), days: pick.days } });
+      if (!r.ok) { setError(linkAddError(r.reason, r.platform ?? pick.check.platform)); return; }
+      await queryClient.invalidateQueries({ queryKey: ['topic-social-links', topicId] });
+      onContentProcessed();
+      reset();
+      setOpen(false);
+    } catch {
+      setError(linkAddError('failed'));
+    } finally {
+      setBusy(false);
+      setStatus('');
+    }
+  };
+
   const handleLink = () => {
+    if (social) { void handleSocialLink(); return; }
     setStatus('Fetching the article…');
     runExtraction({ mode: 'link', url: linkUrl.trim() });
   };
@@ -188,7 +239,43 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
       >
         {error && <InlineError message={error} />}
 
-        {!draft ? (
+        {pick ? (
+          <div className="space-y-4 pt-2">
+            {pick.check.existing && <p role="status" className="text-base">Already in your feed. Publishing updates it.</p>}
+            <div className="space-y-2">
+              <Label htmlFor="pick-headline">Headline</Label>
+              <Input id="pick-headline" value={pick.headline} maxLength={LINKS.headlineMax} disabled={busy}
+                onChange={(e) => setPick({ ...pick, headline: e.target.value })} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="pick-by">Posted by</Label>
+              <Input id="pick-by" value={pick.postedBy} maxLength={LINKS.postedByMax} disabled={busy}
+                onChange={(e) => setPick({ ...pick, postedBy: e.target.value })} />
+            </div>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Show for</legend>
+              <div className="flex gap-2">
+                {LINKS.showDays.map((d) => (
+                  <Button key={d} type="button" variant={pick.days === d ? 'default' : 'outline'} aria-pressed={pick.days === d} disabled={busy}
+                    className="min-h-11 flex-1" onClick={() => setPick({ ...pick, days: d })}>{d} days</Button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="rounded-2xl border border-border" aria-label="How readers see it">
+              <SocialLinkCard preview key={pick.check.url}
+                link={{ platform: pick.check.platform, url: pick.check.url, kind: pick.check.kind, headline: pick.headline.trim() || 'Headline', posted_by: pick.postedBy.trim() || '…', yt_thumbnail_url: pick.check.thumbnail }} />
+            </div>
+            <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-3 bg-background px-1 py-3">
+              <Button variant="ghost" onClick={() => { setPick(null); setError(null); }} disabled={busy} className="min-h-11 gap-2">
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                Back
+              </Button>
+              <Button onClick={() => { void handlePublishPick(); }} disabled={busy || !pick.headline.trim() || !pick.postedBy.trim()} className="min-h-11">
+                {busy ? status || 'Working…' : 'Publish'}
+              </Button>
+            </div>
+          </div>
+        ) : !draft ? (
           <Tabs value={mode} onValueChange={(v) => { setMode(v as Mode); setError(null); }}>
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="paste">Paste</TabsTrigger>
@@ -220,8 +307,9 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
                 placeholder="https://example.com/news/story"
                 disabled={busy}
               />
+              {social && <p role="status" className="text-sm text-muted-foreground">{PLATFORM_NAME[social.platform]} post</p>}
               <Button onClick={handleLink} disabled={busy || !linkUrl.trim()} className="w-full">
-                {busy ? status || 'Working…' : 'Fetch'}
+                {busy ? status || 'Working…' : social ? 'Next' : 'Fetch'}
               </Button>
             </TabsContent>
 

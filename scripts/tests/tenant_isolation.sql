@@ -3,7 +3,7 @@
 DO $test$
 DECLARE
   owner_a uuid; owner_b uuid; feed_a uuid; feed_b uuid; src_a uuid; src_b uuid;
-  n integer; passed integer := 0; v jsonb; soc_b uuid; item_b uuid; sc_b uuid; ta_b uuid; ta_cross uuid; own_flag boolean;
+  n integer; passed integer := 0; v jsonb; soc_b uuid; item_b uuid; link_b uuid; sc_b uuid; ta_b uuid; ta_cross uuid; own_flag boolean;
 BEGIN
   SELECT jsonb_agg(id ORDER BY id) INTO v FROM (
     SELECT DISTINCT t.created_by id FROM public.topics t
@@ -34,6 +34,10 @@ BEGIN
   INSERT INTO public.social_items(topic_id, source_id, platform, external_id, account_id, account_name, title, url, published_at, status)
     VALUES (feed_b, soc_b, 'youtube', 'zzvid', 'UCzztest', 'zztest channel', 'zztest short', 'https://www.youtube.com/shorts/zzvid', now(), 'approved')
     RETURNING id INTO item_b;
+  -- Picked social links: B has one live link on its private feed.
+  INSERT INTO public.social_links(topic_id, platform, url, external_id, kind, headline, posted_by, show_until)
+    VALUES (feed_b, 'facebook', 'https://www.facebook.com/reel/1708261330373296/', 'zzlink', 'reel', 'zztest link', 'zztest', now() + interval '7 days')
+    RETURNING id INTO link_b;
   -- Own content: B's Own source and one Own arrival on B's feed.
   UPDATE public.content_sources SET is_own = true, own_mode = 'as_written', own_path = 'https://zztest.example/news/' WHERE id = src_b;
   INSERT INTO public.shared_article_content(url, normalized_url, title, body, source_domain)
@@ -126,6 +130,19 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
   -- A reader report only reaches items showing on a public feed: it cannot flag (or probe) another owner's private feed.
   IF public.report_social_item(item_b) THEN RAISE EXCEPTION 'A can report an item on B''s private feed'; END IF; passed := passed + 1;
+  -- Picked social links: A reaches none of B's, by table, lookup or action; B's own lookup and Remove work.
+  BEGIN
+    SELECT count(*) INTO n FROM public.social_links WHERE topic_id = feed_b;
+    IF n <> 0 THEN RAISE EXCEPTION 'A can read B''s picked links from the table'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  IF public.get_topic_social_links_desk(feed_b) IS NOT NULL THEN RAISE EXCEPTION 'A can list B''s picked links'; END IF; passed := passed + 1;
+  SELECT count(*) INTO n FROM public.get_topic_social_links(feed_b);
+  IF n <> 0 THEN RAISE EXCEPTION 'A can see picked links on B''s private feed'; END IF; passed := passed + 1;
+  BEGIN
+    PERFORM public.set_social_link_status(link_b, 'remove');
+    RAISE EXCEPTION 'A can remove B''s picked link';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
+  IF public.report_social_link(link_b) THEN RAISE EXCEPTION 'A can report a link on B''s private feed'; END IF; passed := passed + 1;
   BEGIN
     PERFORM public.set_social_source_active(soc_b, false);
     RAISE EXCEPTION 'A can archive B''s channel';
