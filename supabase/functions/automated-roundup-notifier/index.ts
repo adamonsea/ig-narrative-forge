@@ -7,6 +7,15 @@ import { FEATURES } from '../_shared/parked-features.ts';
 import { SITE_URL } from '../_shared/brandConfig.ts';
 import { PUSH, buildPayload, claimOutcome, feedIconUrl, leadHeadline, pickRoundup, pushText, roundupUrl, type RoundupRow, type RoundupType } from '../_shared/pushRules.ts';
 import { loadDevices, sendPush } from '../_shared/pushSend.ts';
+import { emailFailureLog } from '../_shared/emailSendRules.ts';
+
+// The function's own words for a refused send, where it gave any.
+// deno-lint-ignore no-explicit-any
+async function invokeReason(err: any): Promise<string> {
+  try { const body = await err?.context?.json?.(); if (body?.error) return String(body.error); } catch { /* fall through */ }
+  return err?.message || String(err);
+}
+
 
 const BASE_URL = Deno.env.get('PUBLIC_SITE_URL') || SITE_URL;
 
@@ -46,6 +55,15 @@ serve(async (req) => {
     const results = [];
     const today = new Date().toISOString().split('T')[0];
     const weekStart = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+
+    // deno-lint-ignore no-explicit-any
+    const reportEmail = async (topic: { id: string; name: string }, result: any, segment?: string) => {
+      const row = emailFailureLog(topic, notification_type, result, segment);
+      if (!row) return;
+      console.error(`❌ ${notification_type} email failed for ${topic.name}: ${row.context.reason}`);
+      const { error } = await supabase.from('system_logs').insert(row);
+      if (error) console.error('Could not record the failed email send:', error.message);
+    };
 
     for (const topic of topics) {
       const topicResults: any = {
@@ -124,25 +142,15 @@ serve(async (req) => {
         const emailResponse = await supabase.functions.invoke('send-email-newsletter', { body: emailBody });
         
         if (emailResponse.error) {
-          console.error(`❌ Email error for ${topic.name}:`, emailResponse.error);
-          topicResults.email = {
-            success: false,
-            error: emailResponse.error.message || String(emailResponse.error)
-          };
+          topicResults.email = { success: false, error: await invokeReason(emailResponse.error) };
         } else {
-          console.log(`✅ Email sent for ${topic.name}:`, emailResponse.data);
-          topicResults.email = {
-            success: true,
-            ...emailResponse.data
-          };
+          topicResults.email = { success: true, ...emailResponse.data };
         }
       } catch (error) {
-        console.error(`Email newsletter failed for ${topic.name}:`, error);
-        topicResults.email = {
-          success: false,
-          error: error.message
-        };
+        topicResults.email = { success: false, error: error instanceof Error ? error.message : String(error) };
       }
+      // No silent failures: a failed send is logged at error level (feed, type, reason; never an address).
+      await reportEmail(topic, topicResults.email);
 
       // === SEGMENTED SENDS ===
       // The default send above deliberately excludes subscribers matched by an
@@ -172,16 +180,11 @@ serve(async (req) => {
             console.log(`📧 Sending segment "${seg.name}" email for ${topic.name}`);
             const segResponse = await supabase.functions.invoke('send-email-newsletter', { body: segBody });
 
-            if (segResponse.error) {
-              console.error(`❌ Segment email error (${seg.name}):`, segResponse.error);
-              topicResults.segments.push({
-                segment: seg.name,
-                success: false,
-                error: segResponse.error.message || String(segResponse.error)
-              });
-            } else {
-              topicResults.segments.push({ segment: seg.name, success: true, ...segResponse.data });
-            }
+            const segResult = segResponse.error
+              ? { success: false, error: await invokeReason(segResponse.error) }
+              : { success: true, ...segResponse.data };
+            topicResults.segments.push({ segment: seg.name, ...segResult });
+            await reportEmail(topic, segResult, seg.name);
           }
         }
       } catch (error) {

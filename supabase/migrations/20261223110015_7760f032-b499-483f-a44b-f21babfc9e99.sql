@@ -1,0 +1,1 @@
+REVOKE TRUNCATE, TRIGGER, REFERENCES ON public.topic_newsletter_signups FROM anon, authenticated;

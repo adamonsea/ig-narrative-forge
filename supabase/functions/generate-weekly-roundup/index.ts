@@ -1,4 +1,5 @@
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
+import { chunk } from '../_shared/emailSendRules.ts';
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -108,15 +109,26 @@ serve(async (req) => {
     let sortedStories = stories || [];
     if (storyCount > 0) {
       const storyIds = stories!.map(s => s.id);
-      const { data: engagementData } = await supabase
-        .from('story_interactions')
-        .select('story_id')
-        .in('story_id', storyIds)
-        .eq('interaction_type', 'swipe');
+      // Small id groups, read in pages: the address never grows with the feed and no swipes are lost at 1,000 rows.
+      const engagementData: { story_id: string }[] = [];
+      for (const ids of chunk(storyIds)) {
+        for (let from = 0; from < 20000; from += 1000) {
+          const { data: rows, error: rowsError } = await supabase
+            .from('story_interactions')
+            .select('story_id')
+            .in('story_id', ids)
+            .eq('interaction_type', 'swipe')
+            .order('id', { ascending: true })
+            .range(from, from + 999);
+          if (rowsError) { console.error('Swipe counts unavailable (non-fatal):', rowsError.message); break; }
+          engagementData.push(...(rows || []));
+          if (!rows || rows.length < 1000) break;
+        }
+      }
 
       // Count swipes per story
       const swipeCountMap = new Map<string, number>();
-      engagementData?.forEach(row => {
+      engagementData.forEach(row => {
         swipeCountMap.set(row.story_id, (swipeCountMap.get(row.story_id) || 0) + 1);
       });
 

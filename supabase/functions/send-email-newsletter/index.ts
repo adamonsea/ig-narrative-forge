@@ -189,48 +189,51 @@ serve(async (req) => {
     const storyLimit = notificationType === 'daily' ? 5 : 10;
     const minStoriesForFullEmail = 2; // Minimum stories before showing fallback
 
-    const { data: storiesData, error: storiesError } = await supabase
-      .from('stories')
-      .select(`
-        id,
-        title,
-        cover_illustration_url,
-        quality_score,
-        topic_article_id,
-        created_at,
-        slides!slides_story_id_fkey(content, slide_number)
-      `)
-      .eq('status', 'published')
-      .gte('created_at', dateStart.toISOString())
-      .lte('created_at', dateEnd.toISOString())
-      .order('quality_score', { ascending: false, nullsFirst: false })
-      .order('created_at', { ascending: false });
+    // This feed's stories only: the join on topic_articles filters by feed in the database and
+    // brings the source name with it, so no id list is ever sent back in an address.
+    const STORY_SELECT = `
+      id,
+      title,
+      cover_illustration_url,
+      quality_score,
+      topic_article_id,
+      created_at,
+      slides!slides_story_id_fkey(content, slide_number),
+      topic_articles!inner(id, topic_id, source:content_sources(source_name), shared_content:shared_article_content(source_domain))
+    `;
+    // deno-lint-ignore no-explicit-any
+    type TopicArticleRow = any;
+    const taMap = new Map<string, TopicArticleRow>();
+    // deno-lint-ignore no-explicit-any
+    const rememberSources = (rows: any[]) => rows.forEach((r) => {
+      const ta = Array.isArray(r.topic_articles) ? r.topic_articles[0] : r.topic_articles;
+      if (ta?.id) taMap.set(ta.id, ta);
+    });
 
-    if (storiesError) {
-      console.error('Error fetching stories:', storiesError);
-      throw new Error(`Failed to fetch stories: ${storiesError.message}`);
+    // Read in pages so a busy week never loses stories at the 1,000-row limit.
+    const PAGE = 1000;
+    // deno-lint-ignore no-explicit-any
+    const storiesData: any[] = [];
+    for (let from = 0; from < PAGE * 5; from += PAGE) {
+      const { data: page, error: storiesError } = await supabase
+        .from('stories')
+        .select(STORY_SELECT)
+        .eq('topic_articles.topic_id', topicId)
+        .eq('status', 'published')
+        .gte('created_at', dateStart.toISOString())
+        .lte('created_at', dateEnd.toISOString())
+        .order('quality_score', { ascending: false, nullsFirst: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, from + PAGE - 1);
+      if (storiesError) {
+        console.error('Error fetching stories:', storiesError);
+        throw new Error(`Failed to fetch stories: ${storiesError.message}`);
+      }
+      storiesData.push(...(page || []));
+      if (!page || page.length < PAGE) break;
     }
-
-    // IMPORTANT: topic_articles can exceed the 1000-row query limit.
-    // Instead of loading all topic articles for the topic, only load the ones referenced
-    // by the stories in the current date window.
-    const candidateTopicArticleIds = Array.from(
-      new Set((storiesData || []).map((s) => s.topic_article_id).filter(Boolean))
-    ) as string[];
-
-    const { data: topicArticles, error: taError } = candidateTopicArticleIds.length
-      ? await supabase
-          .from('topic_articles')
-          .select('id, topic_id, source:content_sources(source_name), shared_content:shared_article_content(source_domain)')
-          .in('id', candidateTopicArticleIds)
-      : { data: [], error: null };
-
-    if (taError) {
-      console.error('Error fetching topic articles:', taError);
-      throw new Error(`Failed to fetch topic articles: ${taError.message}`);
-    }
-
-    const taMap = new Map((topicArticles || []).map((ta) => [ta.id, ta]));
+    rememberSources(storiesData);
 
     // Headline as it will appear in the email (slide 1 wording wins)
     const withHeadline = <T extends { title: string; slides?: { content: string; slide_number: number }[] }>(story: T) => {
@@ -315,15 +318,8 @@ serve(async (req) => {
       
       const { data: weeklyStoriesData, error: weeklyError } = await supabase
         .from('stories')
-        .select(`
-          id,
-          title,
-          cover_illustration_url,
-          quality_score,
-          topic_article_id,
-          created_at,
-          slides!slides_story_id_fkey(content, slide_number)
-        `)
+        .select(STORY_SELECT)
+        .eq('topic_articles.topic_id', topicId)
         .eq('status', 'published')
         .gte('created_at', weekAgo.toISOString())
         .lt('created_at', dateStart.toISOString()) // Before today
@@ -331,20 +327,7 @@ serve(async (req) => {
         .limit(20);
 
       if (!weeklyError && weeklyStoriesData) {
-        // Get topic articles for weekly stories
-        const weeklyTaIds = Array.from(
-          new Set(weeklyStoriesData.map((s) => s.topic_article_id).filter(Boolean))
-        ) as string[];
-
-        const { data: weeklyTopicArticles } = weeklyTaIds.length
-          ? await supabase
-              .from('topic_articles')
-              .select('id, topic_id, source:content_sources(source_name), shared_content:shared_article_content(source_domain)')
-              .in('id', weeklyTaIds)
-          : { data: [] };
-
-        // Add to taMap
-        (weeklyTopicArticles || []).forEach((ta) => taMap.set(ta.id, ta));
+        rememberSources(weeklyStoriesData);
 
         // Filter to this topic, then dedupe against today's picks and each other
         const weeklyCandidates = weeklyStoriesData

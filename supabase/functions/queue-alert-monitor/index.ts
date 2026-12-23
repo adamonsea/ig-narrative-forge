@@ -4,6 +4,7 @@ import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { OWNER_ALERT_EMAIL, ownerTestAlert } from '../_shared/ownerEmail.ts';
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { pushTrouble } from "../_shared/pushRules.ts";
+import { EMAIL_FAILED_MESSAGE, emailAlertLines } from "../_shared/emailSendRules.ts";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
@@ -252,21 +253,27 @@ async function checkPush(supabase: any, resendApiKey: string | undefined) {
       .gte("claimed_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
     if (error) throw error;
     const { failed, stuck } = pushTrouble((data ?? []) as any[], Date.now());
-    if (!failed.length && !stuck.length) return null;
+    // Failed email sends logged by the roundup job in the same 24 hours.
+    const { data: emailRows } = await supabase.from("system_logs").select("context")
+      .eq("level", "error").eq("function_name", "automated-roundup-notifier").eq("message", EMAIL_FAILED_MESSAGE)
+      .gte("created_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString()).limit(200);
+    const emailLines = emailAlertLines((emailRows ?? []) as any[]);
+    if (!failed.length && !stuck.length && !emailLines.length) return null;
     const line = (r: any, what: string) => `<li>${escapeHtml(String(r.topics?.name ?? "A feed"))}, ${escapeHtml(String(r.notification_type))}: ${what}</li>`;
     const items = [
       ...failed.map((r: any) => line(r, `${r.delivered} of ${r.devices} delivered. Answers: ${escapeHtml(JSON.stringify(r.statuses ?? {}))}`)),
       ...stuck.map((r: any) => line(r, `started ${escapeHtml(String(r.claimed_at))} and never finished`)),
     ].join("");
+    const emailItems = emailLines.map((l) => `<li>${escapeHtml(l)}</li>`).join("");
     if (resendApiKey) {
       await new Resend(resendApiKey).emails.send({
         from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
-        subject: `Reader notifications not arriving (${failed.length + stuck.length})`,
-        html: `<p>Reader notifications had trouble in the last 24 hours. No reader's sign-up was changed.</p><ul>${items}</ul>`,
+        subject: `Reader emails or notifications not arriving (${failed.length + stuck.length + emailLines.length})`,
+        html: `${emailItems ? `<p>These email sends failed in the last 24 hours. Nobody received them.</p><ul>${emailItems}</ul>` : ""}${items ? `<p>Reader notifications had trouble in the last 24 hours. No reader's sign-up was changed.</p><ul>${items}</ul>` : ""}`,
       });
     }
     await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });
-    return { failed: failed.length, stuck: stuck.length };
+    return { failed: failed.length, stuck: stuck.length, emails: emailLines.length };
   } catch (e) { console.error("Push check failed", e instanceof Error ? e.message : "unknown"); return null; }
 }
 
