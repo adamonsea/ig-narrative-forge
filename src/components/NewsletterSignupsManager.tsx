@@ -79,6 +79,7 @@ export const NewsletterSignupsManager = ({ topicId }: NewsletterSignupsManagerPr
           notification_type,
           created_at,
           is_active,
+          email_verified,
           signup_source,
           source_domain,
           topics!inner (
@@ -105,7 +106,7 @@ export const NewsletterSignupsManager = ({ topicId }: NewsletterSignupsManagerPr
         notification_type: signup.notification_type as 'daily' | 'weekly',
         created_at: signup.created_at,
         is_active: signup.is_active,
-        is_verified: true, // Assume verified if active
+        is_verified: (signup as any).email_verified === true,
         signup_source: ((signup as any).signup_source as string) || 'feed',
         source_domain: ((signup as any).source_domain as string) || null,
         topic: {
@@ -122,18 +123,20 @@ export const NewsletterSignupsManager = ({ topicId }: NewsletterSignupsManagerPr
       const weekAgo = new Date(today);
       weekAgo.setUTCDate(weekAgo.getUTCDate() - 7);
 
-      const dailyCount = transformedEmailData.filter(s => s.notification_type === 'daily').length;
-      const weeklyCount = transformedEmailData.filter(s => s.notification_type === 'weekly').length;
-      const signupsToday = transformedEmailData.filter(s => new Date(s.created_at) >= today).length;
-      const signupsWeek = transformedEmailData.filter(s => new Date(s.created_at) >= weekAgo).length;
+      // Email subscriber = active and confirmed. Unconfirmed sign-ups show as Pending, out of the totals.
+      const confirmed = transformedEmailData.filter(s => s.is_verified);
+      const dailyCount = confirmed.filter(s => s.notification_type === 'daily').length;
+      const weeklyCount = confirmed.filter(s => s.notification_type === 'weekly').length;
+      const signupsToday = confirmed.filter(s => new Date(s.created_at) >= today).length;
+      const signupsWeek = confirmed.filter(s => new Date(s.created_at) >= weekAgo).length;
 
-      const fromWidget = transformedEmailData.filter(s => s.signup_source === 'widget').length;
+      const fromWidget = confirmed.filter(s => s.signup_source === 'widget').length;
 
       setStats({
         fromWidget,
         daily: dailyCount,
         weekly: weeklyCount,
-        total: transformedEmailData.length,
+        total: confirmed.length,
         signupsToday,
         signupsWeek
       });
@@ -280,7 +283,7 @@ export const NewsletterSignupsManager = ({ topicId }: NewsletterSignupsManagerPr
         <div className="text-sm text-muted-foreground">
           {emailSubscribers.length === 0 
             ? "No email subscribers yet" 
-            : `${emailSubscribers.length} email subscriber${emailSubscribers.length === 1 ? '' : 's'}`}
+            : `${stats.total} email subscriber${stats.total === 1 ? '' : 's'}`}
         </div>
         
         {emailSubscribers.length > 0 && (

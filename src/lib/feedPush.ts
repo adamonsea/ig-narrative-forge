@@ -155,10 +155,14 @@ const bytes = (key: string) => {
 export function feedRegistration(slug: string): Promise<ServiceWorkerRegistration> {
   return navigator.serviceWorker.register("/sw.js", { scope: feedScope(slug) });
 }
+/** Only a registration whose scope is exactly this feed's: /@brighton is never used for /@brighton-news. */
+export function pickFeedRegistration<T extends { scope: string }>(regs: readonly T[], slug: string): T | null {
+  return regs.find((r) => { try { return new URL(r.scope).pathname === feedScope(slug); } catch { return false; } }) ?? null;
+}
 /** This feed's registration if it already exists; never makes one. */
 export async function existingFeedRegistration(slug: string): Promise<ServiceWorkerRegistration | null> {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
-  return (await navigator.serviceWorker.getRegistration(feedScope(slug))) ?? null;
+  return pickFeedRegistration(await navigator.serviceWorker.getRegistrations(), slug);
 }
 /** The old whole-site registration at "/" stopped any feed's app matching: remove it where a browser has one. */
 export async function dropRootRegistration(): Promise<void> {

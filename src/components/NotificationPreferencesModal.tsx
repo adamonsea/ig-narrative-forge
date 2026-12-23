@@ -11,7 +11,8 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useNotificationSubscriptions, saveSubscriptionStatus } from '@/hooks/useNotificationSubscriptions';
 import { supabase } from '@/integrations/supabase/client';
-import { Mail, Calendar, Check, Loader2, Sparkles } from 'lucide-react';
+import { Mail, Calendar, Loader2, Sparkles } from 'lucide-react';
+import { arrivalText } from '@/lib/feedPush';
 import { Switch } from '@/components/ui/switch';
 import { useReducedMotion, setReduceAnimations } from '@/hooks/useReducedMotion';
 import { installAfterSignup } from '@/lib/installPrompt';
@@ -131,47 +132,19 @@ export const NotificationPreferencesModal = ({
     }
   };
 
-  const handleUnsubscribe = async (type: NotificationType) => {
-    setSubscribingType(type);
-
-    try {
-      // Update localStorage immediately for UI responsiveness
-      saveSubscriptionStatus(topicId, type, false);
-      
-      // Try to update the database (may fail due to RLS for non-owners)
-      await supabase
-        .from('topic_newsletter_signups')
-        .update({ is_active: false })
-        .eq('topic_id', topicId)
-        .eq('notification_type', type)
-        .not('email', 'is', null);
-
-      toast({
-        title: "Unsubscribed",
-        description: `You've unsubscribed from ${type} email updates`,
-      });
-
-      refresh();
-    } catch (error) {
-      console.error('Error unsubscribing:', error);
-    } finally {
-      setSubscribingType(null);
-    }
-  };
-
   const newsletterOptions = [
     {
       type: 'daily' as NotificationType,
       icon: Calendar,
       title: 'Daily Briefing',
-      description: 'Top stories delivered at 9 AM',
+      description: arrivalText('daily'),
       color: 'text-blue-500'
     },
     {
       type: 'weekly' as NotificationType,
       icon: Mail,
       title: 'Weekly Briefing',
-      description: 'Top stories every Sunday at 9 AM',
+      description: arrivalText('weekly'),
       color: 'text-purple-500'
     }
   ];
@@ -221,20 +194,10 @@ export const NotificationPreferencesModal = ({
                     </p>
 
                     {isSubscribed ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleUnsubscribe(option.type)}
-                        disabled={isProcessing || checkingSubscriptions}
-                        className="text-xs h-8"
-                      >
-                        {isProcessing ? (
-                          <Loader2 className="w-3 h-3 animate-spin mr-1" />
-                        ) : (
-                          <Check className="w-3 h-3 mr-1 text-green-600" />
-                        )}
-                        Subscribed
-                      </Button>
+                      <div>
+                        <p className="text-sm font-medium">Subscribed</p>
+                        <p className="text-sm text-muted-foreground">To stop, use the unsubscribe link in any email.</p>
+                      </div>
                     ) : activeInput === option.type ? (
                       <div className="space-y-2">
                         <Input

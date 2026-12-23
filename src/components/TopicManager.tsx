@@ -102,7 +102,7 @@ export const TopicManager = () => {
         supabase.rpc('get_user_dashboard_stats', { p_user_id: (user?.id)! }),
         topicIds.length > 0 ? supabase
           .from('topic_newsletter_signups')
-          .select('topic_id, notification_type, push_subscription')
+          .select('topic_id, notification_type, push_subscription, email_verified')
           .in('topic_id', topicIds)
           .eq('is_active', true) : Promise.resolve({ data: [] }),
         topicIds.length > 0 ? supabase
@@ -133,7 +133,8 @@ export const TopicManager = () => {
           seen.add(String(sub.push_subscription?.endpoint ?? ''));
           pushDevices.set(sub.topic_id, seen);
           pushCounts.set(sub.topic_id, seen.size);
-        } else {
+        } else if (sub.email_verified === true) {
+          // Email subscriber = active and confirmed.
           emailCounts.set(sub.topic_id, (emailCounts.get(sub.topic_id) || 0) + 1);
         }
       });

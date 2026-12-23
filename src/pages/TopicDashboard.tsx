@@ -387,26 +387,30 @@ const TopicDashboard = () => {
         .eq('topic_id', topicData.id)
         .eq('notification_type', 'daily')
         .eq('is_active', true)
-        .not('email', 'is', null),
+        .not('email', 'is', null)
+        .eq('email_verified', true),
         supabase
         .from('topic_newsletter_signups')
         .select('*', { count: 'exact', head: true })
         .eq('topic_id', topicData.id)
         .eq('notification_type', 'weekly')
         .eq('is_active', true)
-        .not('email', 'is', null),
-        supabase
-        .from('topic_newsletter_signups')
-        .select('*', { count: 'exact', head: true })
-        .eq('topic_id', topicData.id)
-        .eq('is_active', true)
-        .not('email', 'is', null),
+        .not('email', 'is', null)
+        .eq('email_verified', true),
         supabase
         .from('topic_newsletter_signups')
         .select('*', { count: 'exact', head: true })
         .eq('topic_id', topicData.id)
         .eq('is_active', true)
         .not('email', 'is', null)
+        .eq('email_verified', true),
+        supabase
+        .from('topic_newsletter_signups')
+        .select('*', { count: 'exact', head: true })
+        .eq('topic_id', topicData.id)
+        .eq('is_active', true)
+        .not('email', 'is', null)
+        .eq('email_verified', true)
         .gte('created_at', today.toISOString()),
         supabase
         .from('topic_newsletter_signups')
@@ -414,6 +418,7 @@ const TopicDashboard = () => {
         .eq('topic_id', topicData.id)
         .eq('is_active', true)
         .not('email', 'is', null)
+        .eq('email_verified', true)
         .gte('created_at', weekAgo.toISOString()),
         supabase
         .from('story_interactions')

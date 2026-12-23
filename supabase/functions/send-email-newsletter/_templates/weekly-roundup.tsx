@@ -43,6 +43,7 @@ interface WeeklyRoundupEmailProps {
   weekStart: string;
   weekEnd: string;
   weekStartParam: string; // YYYY-MM-DD format for URL
+  briefingUrl?: string; // the roundup's own page, or the feed's page when none was found
   stories: EmailStory[];
   baseUrl: string;
   unsubscribeUrl?: string;
@@ -63,6 +64,7 @@ export const WeeklyRoundupEmail = ({
   weekStart = 'Dec 15',
   weekEnd = 'Dec 21',
   weekStartParam = new Date().toISOString().split('T')[0],
+  briefingUrl,
   stories = [],
   baseUrl = 'https://curatr.pro',
   unsubscribeUrl,
@@ -163,7 +165,7 @@ export const WeeklyRoundupEmail = ({
               🎧 Listen
             </Link>
           )}
-          <Link href={`${baseUrl}/feed/${topicSlug}/weekly/${weekStartParam}`} target="_blank" style={brand ? { ...ctaButtonPrimary, backgroundColor: brand.fill, color: brand.onFill } : ctaButtonPrimary}>
+          <Link href={briefingUrl ?? `${baseUrl}/feed/${topicSlug}/weekly/${weekStartParam}`} target="_blank" style={brand ? { ...ctaButtonPrimary, backgroundColor: brand.fill, color: brand.onFill } : ctaButtonPrimary}>
             View Weekly Briefing →
           </Link>
           <Link href={`${baseUrl}/feed/${topicSlug}`} target="_blank" style={ctaButtonSecondary}>

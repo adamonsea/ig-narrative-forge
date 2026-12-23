@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  arrivalText, feedFromPath, feedScope, rememberKey, syncOnVisit, turnOff, turnOn,
+  arrivalText, feedFromPath, pickFeedRegistration, feedScope, rememberKey, syncOnVisit, turnOff, turnOn,
   type PushEnv, type PushKind, type Proof, type Remembered, type Sub,
 } from "@/lib/feedPush";
-import { pushTrouble } from "@/lib/pushRules";
+import { pickRoundup, pushTrouble, weeklyBriefingUrl } from "@/lib/pushRules";
 
 const SERVER_KEY = "server-key";
 function fake(o: { sub?: Sub | null; remembered?: Remembered | null; saveOk?: boolean; permission?: NotificationPermission; serverKinds?: PushKind[] } = {}) {
@@ -157,5 +157,28 @@ describe("the alert", () => {
     expect(pushTrouble([run({ delivered: 1, failed: 3 })], now).failed).toHaveLength(1);
     expect(pushTrouble([run({ finished_at: null })], now).stuck).toHaveLength(1);
     expect(pushTrouble([run({ finished_at: null, claimed_at: "2026-12-23T11:30:00Z" })], now).stuck).toHaveLength(0);
+  });
+});
+
+describe("a feed never picks up another feed's registration", () => {
+  const brighton = { scope: "https://curatr.pro/@brighton" }, news = { scope: "https://curatr.pro/@brighton-news" };
+  it("brighton and brighton-news stay apart", () => {
+    expect(pickFeedRegistration([brighton], "brighton-news")).toBeNull();
+    expect(pickFeedRegistration([brighton, news], "brighton-news")).toBe(news);
+    expect(pickFeedRegistration([news, brighton], "brighton")).toBe(brighton);
+    expect(pickFeedRegistration([{ scope: "https://curatr.pro/" }], "brighton")).toBeNull();
+  });
+});
+
+describe("the weekly email's button", () => {
+  const weekly = { id: "w", roundup_type: "weekly", period_start: "2026-12-14T00:00:00+00:00", created_at: "2026-12-20T06:00:28Z", is_published: true, story_ids: ["a"] };
+  it("a Sunday send opens the week being sent, not the one before", () => {
+    const r = pickRoundup([weekly], "weekly", Date.parse("2026-12-20T09:10:00Z"));
+    expect(weeklyBriefingUrl("https://curatr.pro", "eastbourne", r)).toBe("https://curatr.pro/@eastbourne/weekly/2026-12-14");
+  });
+  it("no roundup found: the feed's page, never a guessed week", () => {
+    const r = pickRoundup([weekly], "weekly", Date.parse("2026-12-23T09:10:00Z"));
+    expect(r).toBeNull();
+    expect(weeklyBriefingUrl("https://curatr.pro/", "eastbourne", r)).toBe("https://curatr.pro/@eastbourne");
   });
 });

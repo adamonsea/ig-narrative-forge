@@ -1,3 +1,4 @@
+import { pickRoundup, weeklyBriefingUrl, type RoundupRow } from '../_shared/pushRules.ts';
 import { eventMoreSources, type EventSourceCredit } from '../_shared/eventMoreSources.ts';
 import React from 'npm:react@18.3.1'
 import { serve } from 'https://deno.land/std@0.192.0/http/server.ts';
@@ -551,8 +552,22 @@ serve(async (req) => {
       .limit(1)
       .maybeSingle();
     
-    const audioUrl = roundup?.audio_url || undefined;
-    const totalStoryCount = (roundup?.stats as { story_count?: number })?.story_count;
+    // Weekly: the roundup being sent is found the way the notification finds it (pickRoundup),
+    // never from a calculated date, so the button, audio and story count belong to the same week.
+    let weeklyRoundup: (RoundupRow & { audio_url?: string | null; stats?: unknown }) | null = null;
+    if (notificationType === 'weekly') {
+      const sendAt = testDate ? Date.parse(`${testDate}T09:10:00Z`) : Date.now();
+      const { data: recent } = await supabase.from('topic_roundups')
+        .select('id, roundup_type, period_start, created_at, is_published, story_ids, audio_url, stats')
+        .eq('topic_id', topicId).eq('roundup_type', 'weekly')
+        .lte('created_at', new Date(sendAt).toISOString())
+        .order('created_at', { ascending: false }).limit(3);
+      weeklyRoundup = pickRoundup((recent ?? []) as RoundupRow[], 'weekly', sendAt);
+    }
+    const sentRoundup = notificationType === 'weekly' ? weeklyRoundup : roundup;
+    const briefingUrl = weeklyBriefingUrl(BASE_URL, topic.slug, weeklyRoundup);
+    const audioUrl = sentRoundup?.audio_url || undefined;
+    const totalStoryCount = (sentRoundup?.stats as { story_count?: number })?.story_count;
     
     console.log(`🎧 Audio URL: ${audioUrl ? 'found' : 'none'}, Total stories: ${totalStoryCount || 'N/A'}`);
 
@@ -597,6 +612,7 @@ serve(async (req) => {
             weekStart: weekStartDisplay,
             weekEnd: weekEndDisplay,
             weekStartParam,
+            briefingUrl,
             stories,
             baseUrl: BASE_URL,
             audioUrl,

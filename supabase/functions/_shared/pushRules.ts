@@ -201,3 +201,8 @@ export function pushTrouble(rows: PushSendRow[], nowMs: number): { failed: PushS
     stuck: rows.filter((r) => !r.finished_at && nowMs - Date.parse(r.claimed_at) > 3600_000),
   };
 }
+
+/** The weekly email's button: the roundup being sent, by its own period_start; with none found, the feed's page, never a guess. */
+export function weeklyBriefingUrl(base: string, slug: string, roundup: Pick<RoundupRow, 'period_start'> | null): string {
+  return roundup ? roundupUrl(base, slug, 'weekly', roundup.period_start) : `${base.replace(/\/+$/, '')}/@${slug}`;
+}
