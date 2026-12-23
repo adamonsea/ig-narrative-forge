@@ -3579,6 +3579,67 @@ export type Database = {
         }
         Relationships: []
       }
+      push_sends: {
+        Row: {
+          claimed_at: string
+          delivered: number
+          devices: number
+          failed: number
+          finished_at: string | null
+          gone: number
+          id: string
+          notification_type: string
+          roundup_id: string
+          statuses: NonNullable<Json>
+          stopped: boolean
+          topic_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          delivered?: number
+          devices?: number
+          failed?: number
+          finished_at?: string | null
+          gone?: number
+          id?: string
+          notification_type: string
+          roundup_id: string
+          statuses?: NonNullable<Json>
+          stopped?: boolean
+          topic_id: string
+        }
+        Update: {
+          claimed_at?: string
+          delivered?: number
+          devices?: number
+          failed?: number
+          finished_at?: string | null
+          gone?: number
+          id?: string
+          notification_type?: string
+          roundup_id?: string
+          statuses?: NonNullable<Json>
+          stopped?: boolean
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_sends_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_sends_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       quality_reports: {
         Row: {
           analysis_data: Json | null

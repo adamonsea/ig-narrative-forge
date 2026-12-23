@@ -297,15 +297,7 @@ serve(async (req) => {
 
               if (roundupResponse.data?.success) {
                 console.log(`✅ Daily roundup generated for ${topic.slug}`);
-                
-                // Send notification
-                await supabase.functions.invoke('send-story-notification', {
-                  body: {
-                    topicId: topic.id,
-                    notificationType: 'daily',
-                    roundupDate: today
-                  }
-                });
+                // The notification goes from automated-roundup-notifier only, so it can't go twice.
               } else {
                 console.error(`❌ Daily roundup failed for ${topic.slug}:`, roundupResponse.error);
               }
@@ -354,15 +346,7 @@ serve(async (req) => {
 
               if (roundupResponse.data?.success) {
                 console.log(`✅ Weekly roundup generated for ${topic.slug}`);
-                
-                // Send notification
-                await supabase.functions.invoke('send-story-notification', {
-                  body: {
-                    topicId: topic.id,
-                    notificationType: 'weekly',
-                    weekStart: weekStartStr
-                  }
-                });
+                // The notification goes from automated-roundup-notifier only, so it can't go twice.
               } else {
                 console.error(`❌ Weekly roundup failed for ${topic.slug}:`, roundupResponse.error);
               }

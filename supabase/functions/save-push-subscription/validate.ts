@@ -27,3 +27,29 @@ export function parsePushRequest(body: unknown): PushRequest | { error: string }
   const exp = typeof s.expirationTime === 'number' ? s.expirationTime : null;
   return { topicId: b.topicId, notificationType: type, subscription: { endpoint: url.toString(), expirationTime: exp, keys: { p256dh, auth } } };
 }
+
+export interface DeviceProof { endpoint: string; auth: string }
+
+/** A device's proof that a sign-up is its own: its endpoint and auth secret, both required. */
+export function parseProof(v: unknown): DeviceProof | null {
+  const p = (v ?? {}) as Record<string, any>;
+  const endpoint = p.endpoint, auth = p.auth ?? p.keys?.auth;
+  if (typeof endpoint !== 'string' || endpoint.length > 1000 || typeof auth !== 'string' || !KEY.test(auth)) return null;
+  let url: URL;
+  try { url = new URL(endpoint); } catch { return null; }
+  return url.protocol === 'https:' ? { endpoint: url.toString(), auth } : null;
+}
+
+export interface DeviceRequest { action: 'status' | 'off'; topicId: string; proof: DeviceProof; notificationType: PushType | null }
+
+/** Read back or switch off one device's own notifications for one feed. */
+export function parseDeviceRequest(body: unknown): DeviceRequest | { error: string } {
+  const b = (body ?? {}) as Record<string, any>;
+  if (b.action !== 'status' && b.action !== 'off') return { error: 'Invalid action' };
+  if (typeof b.topicId !== 'string' || !UUID.test(b.topicId)) return { error: 'Invalid topic' };
+  const proof = parseProof(b.device);
+  if (!proof) return { error: 'Invalid device' };
+  const t = b.notificationType;
+  if (t != null && !['instant', 'daily', 'weekly'].includes(t)) return { error: 'Invalid notification type' };
+  return { action: b.action, topicId: b.topicId, proof, notificationType: t ?? null };
+}

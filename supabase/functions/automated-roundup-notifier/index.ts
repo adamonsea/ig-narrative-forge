@@ -4,6 +4,11 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { FEATURES } from '../_shared/parked-features.ts';
+import { SITE_URL } from '../_shared/brandConfig.ts';
+import { PUSH, buildPayload, claimOutcome, feedIconUrl, leadHeadline, pickRoundup, pushText, roundupUrl, type RoundupRow, type RoundupType } from '../_shared/pushRules.ts';
+import { loadDevices, sendPush } from '../_shared/pushSend.ts';
+
+const BASE_URL = Deno.env.get('PUBLIC_SITE_URL') || SITE_URL;
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -57,41 +62,46 @@ serve(async (req) => {
       }
 
       // === PUSH NOTIFICATIONS ===
+      // The only sender of daily and weekly pushes. The roundup comes from topic_roundups, never
+      // from a calculated date, and is claimed in push_sends before sending so it can't go twice.
       try {
-        const pushBody: any = {
-          topicId: topic.id,
-          notificationType: notification_type
-        };
-
-        if (notification_type === 'daily') {
-          pushBody.roundupDate = today;
-        } else if (notification_type === 'weekly') {
-          pushBody.weekStart = weekStart;
-        }
-
-        console.log(`📤 Sending push notification for ${topic.name}`);
-        
-        const pushResponse = await supabase.functions.invoke('send-story-notification', { body: pushBody });
-        
-        if (pushResponse.error) {
-          console.error(`❌ Push error for ${topic.name}:`, pushResponse.error);
-          topicResults.push = {
-            success: false,
-            error: pushResponse.error.message || String(pushResponse.error)
-          };
-        } else {
-          console.log(`✅ Push sent for ${topic.name}:`, pushResponse.data);
-          topicResults.push = {
-            success: true,
-            ...pushResponse.data
-          };
+        if (notification_type !== 'daily' && notification_type !== 'weekly') throw new Error('Unknown type');
+        const { data: recent } = await supabase.from('topic_roundups')
+          .select('id, roundup_type, period_start, created_at, is_published, story_ids, slide_data')
+          .eq('topic_id', topic.id).eq('roundup_type', notification_type)
+          .order('created_at', { ascending: false }).limit(3);
+        const roundup = pickRoundup((recent ?? []) as RoundupRow[], notification_type, Date.now());
+        const devices = roundup ? await loadDevices(supabase, topic.id, notification_type) : [];
+        if (!roundup) topicResults.push = { success: true, sent: 0, skipped: 'no roundup' };
+        else if (!devices.length) topicResults.push = { success: true, sent: 0, skipped: 'no devices' };
+        else {
+          const key = { topic_id: topic.id, notification_type, roundup_id: roundup.id };
+          const { error: claimError } = await supabase.from('push_sends').insert(key);
+          const claim = claimOutcome(claimError?.code);
+          if (claim !== 'claimed') topicResults.push = claim === 'already' ? { success: true, sent: 0, skipped: 'already sent' } : { success: false, error: 'claim failed' };
+          else {
+            let headline = leadHeadline(roundup.slide_data);
+            if (!headline) {
+              const { data: lead } = await supabase.from('stories').select('title').eq('id', roundup.story_ids![0]).maybeSingle();
+              headline = lead?.title ?? '';
+            }
+            const r = await sendPush(supabase, devices, buildPayload({
+              feedName: topic.name,
+              body: pushText(headline, roundup.story_ids!.length),
+              url: roundupUrl(BASE_URL, topic.slug, notification_type, roundup.period_start),
+              icon: feedIconUrl(BASE_URL, topic.slug),
+              nowMs: Date.now(),
+            }), PUSH.ttl[notification_type as RoundupType]);
+            await supabase.from('push_sends').update({
+              devices: r.devices, delivered: r.delivered, gone: r.gone, failed: r.failed,
+              statuses: r.statuses, stopped: r.stopped, finished_at: new Date().toISOString(),
+            }).match(key);
+            topicResults.push = { success: r.delivered > 0, sent: r.delivered, failed: r.failed, gone: r.gone, statuses: r.statuses };
+          }
         }
       } catch (error) {
-        console.error(`Push notification failed for ${topic.name}:`, error);
-        topicResults.push = {
-          success: false,
-          error: error.message
-        };
+        console.error(`Push notification failed for ${topic.name}:`, error instanceof Error ? error.message : 'unknown');
+        topicResults.push = { success: false, error: 'push failed' };
       }
 
       // === EMAIL NEWSLETTERS ===
