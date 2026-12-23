@@ -6,7 +6,7 @@
  * metered like every other YouTube call. These posts never go near the writer, illustrator, Autopilot or credits.
  */
 import {
-  LINKS, instagramVerdict, shareHop, parseSocialLink, showUntil, daysLeftChoice, type LinkPlatform, type ParsedLink,
+  LINKS, instagramVerdict, shareHop, parseSocialLink, showUntil, daysLeftChoice, editPickedLink, type LinkPlatform, type ParsedLink,
 } from "../../supabase/functions/_shared/socialLinks.ts";
 import type { LinkCheck, LinkSave } from "./socialLinks";
 import { feedEnabled, lookupVideo, type Fixture } from "./social.server";
@@ -114,14 +114,25 @@ export async function checkLink(topicId: string, input: string, fixture?: LinkFi
  * Add a picked post, or update the one already on this feed (headline, posted by, and a fresh end date).
  * The link is checked again here; nothing the browser sends about the post is trusted except the owner's own words.
  */
-export async function saveLink(topicId: string, userId: string | null, o: { input: string; headline: string; postedBy: string; days: number }, fixture?: LinkFixture): Promise<LinkSave> {
+export async function saveLink(topicId: string, userId: string | null, o: { input: string; headline: string; postedBy: string; days: number; edit?: { id: string; changeDays: boolean } }, fixture?: LinkFixture): Promise<LinkSave> {
   const headline = o.headline.replace(/\s+/g, " ").trim();
   const postedBy = o.postedBy.replace(/\s+/g, " ").trim();
   if (!headline || headline.length > LINKS.headlineMax || !postedBy || postedBy.length > LINKS.postedByMax) return { ok: false, reason: "fields" };
-  const c = await checkLink(topicId, o.input, fixture);
-  if (!c.ok) return c.platform ? { ok: false, reason: c.reason, platform: c.platform } : { ok: false, reason: c.reason };
   const db = await admin();
   const now = Date.now();
+  if (o.edit) {
+    // An edit is scoped to this feed's own live post. It never asks a platform to look the link up again.
+    const { data: current } = await db.from("social_links").select("*").eq("id", o.edit.id).eq("topic_id", topicId)
+      .eq("status", "live").gt("show_until", new Date(now).toISOString()).maybeSingle();
+    const parsed = parseSocialLink(o.input);
+    if (!current || parsed?.state !== "ok" || parsed.platform !== current.platform || parsed.externalId !== current.external_id) return { ok: false, reason: "failed" };
+    const edited = editPickedLink(current, { headline, postedBy, days: o.days, changeDays: o.edit.changeDays }, now);
+    const { error } = await db.from("social_links").update({ headline: edited.headline, posted_by: edited.posted_by, show_until: edited.show_until })
+      .eq("id", current.id).eq("topic_id", topicId).eq("status", "live");
+    return error ? { ok: false, reason: "failed" } : { ok: true, updated: true };
+  }
+  const c = await checkLink(topicId, o.input, fixture);
+  if (!c.ok) return c.platform ? { ok: false, reason: c.reason, platform: c.platform } : { ok: false, reason: c.reason };
   const { data: before } = await db.from("social_links").select("id").eq("topic_id", topicId).eq("platform", c.platform).eq("external_id", c.externalId).maybeSingle();
   const { error } = await db.from("social_links").upsert({
     topic_id: topicId, platform: c.platform, url: c.url, external_id: c.externalId, kind: c.kind, headline, posted_by: postedBy,

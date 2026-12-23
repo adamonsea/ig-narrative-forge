@@ -184,6 +184,19 @@ export function daysLeftChoice(showUntilIso: string, now: number): number {
   return LINKS.showDays.find((d) => left <= d) ?? LINKS.showDays[LINKS.showDays.length - 1]!;
 }
 
+/** Edit only the owner's words. Dates, feed position and reports stay put unless "Show for" itself changes. */
+export function editPickedLink<T extends { platform: LinkPlatform; headline: string; posted_by: string; show_until: string; added_at: string; reported_at: string | null; report_count: number }>(
+  current: T, edit: { headline: string; postedBy: string; days: number; changeDays: boolean }, now: number,
+): T {
+  let end = current.show_until;
+  if (edit.changeDays) {
+    end = showUntil(current.platform, edit.days, now);
+    // Editing words never refreshes YouTube's stored details, so it cannot extend their 30-day storage limit.
+    if (current.platform === 'youtube') end = new Date(Math.min(Date.parse(end), Date.parse(current.added_at) + LINKS.youtubeMaxMs)).toISOString();
+  }
+  return { ...current, headline: edit.headline, posted_by: edit.postedBy, show_until: end };
+}
+
 /** The next address when resolving a share link: https, on an allowed host, or nothing. Never a private address. */
 export function nextHop(location: string | null, from: string): string | null {
   if (!location) return null;

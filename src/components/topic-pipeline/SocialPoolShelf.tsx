@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { AddStoryDialog } from "@/components/manual/AddStoryDialog";
 import { useTopicSocial } from "@/hooks/useTopicSocial";
 import { useTopicLinks } from "@/hooks/useSocialLinks";
 import { PLATFORM_NAME, type DeskLink, type LinkPlatform } from "@/lib/socialLinks";
@@ -17,6 +19,7 @@ const PLATFORMS: Platform[] = ["youtube", "bluesky"];
  * never written or illustrated). Reported posts remain pinned for review; approved posts belong in Live now.
  */
 export function SocialPoolShelf({ topicId, area = "pool" }: { topicId: string; area?: "pool" | "live" }) {
+  const [editing, setEditing] = useState<DeskLink | null>(null);
   const { social, setItemStatus } = useTopicSocial(topicId);
   const { picked, act } = useTopicLinks(topicId);
   const links = picked.enabled ? picked.links : [];
@@ -83,7 +86,10 @@ export function SocialPoolShelf({ topicId, area = "pool" }: { topicId: string; a
           <h4 id="links-live" className="text-sm font-medium text-muted-foreground">Picked posts in the feed · {links.length}</h4>
           {links.map((l) => (
             <DeskCard key={l.id} title={l.headline} thumbnailUrl={l.yt_thumbnail_url} meta={linkMeta(l)}
-              actions={<Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => { void act(l.id, "remove"); }}>Remove</Button>} />
+              actions={<>
+                <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => setEditing(l)}>Edit</Button>
+                <Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={() => { void act(l.id, "remove"); }}>Remove</Button>
+              </>} />
           ))}
         </section>
       )}
@@ -100,6 +106,7 @@ export function SocialPoolShelf({ topicId, area = "pool" }: { topicId: string; a
           </section>
         );
       })}
+      {editing && <AddStoryDialog key={editing.id} topicId={topicId} editLink={editing} onEditClose={() => setEditing(null)} onContentProcessed={() => {}} />}
     </>
   );
 }

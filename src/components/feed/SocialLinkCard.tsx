@@ -93,7 +93,7 @@ export function SocialLinkCard({ link, brandColor, preview = false }: { link: Ca
         </header>
 
         {open && src && post ? (
-          <div ref={wrap} className="relative -mx-4 overflow-hidden bg-white sm:-mx-6" style={{ height: Math.round(POST_HEIGHT * scale) }} data-testid="social-embed">
+          <div ref={wrap} className="relative -mx-4 overflow-hidden bg-feed-card sm:-mx-6" style={{ height: Math.round(POST_HEIGHT * scale) }} data-testid="social-embed">
             {!loaded && <span role="status" aria-label={`Loading from ${name}`} className="absolute inset-0 animate-pulse bg-feed-card-foreground/10 motion-reduce:animate-none" />}
             {playerWidth && (
               <iframe

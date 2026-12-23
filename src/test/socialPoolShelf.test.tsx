@@ -58,7 +58,7 @@ describe("social items on the Desk", () => {
     expect(screen.getByText("Still live")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Hide" })).not.toBeInTheDocument();
   });
-  it("lists picked posts in Live now with a platform label and Remove, and pins a reported one with Hide and Keep", () => {
+  it("lists picked posts in Live now with Edit and Remove, and pins a reported one with Hide and Keep", () => {
     items.splice(0, items.length);
     const pick = { id: "p1", platform: "facebook", url: "https://www.facebook.com/reel/1708261330373296/", external_id: "1", kind: "reel", headline: "Bus route video", posted_by: "Town Council", yt_thumbnail_url: null, show_until: "2026-12-30T09:00:00Z", added_at: "2026-12-23T09:00:00Z", reported_at: null };
     links.splice(0, links.length, pick);
@@ -66,7 +66,7 @@ describe("social items on the Desk", () => {
     const block = screen.getByRole("region", { name: "Picked posts in the feed · 1" });
     expect(within(block).getByText("Facebook")).toBeInTheDocument();
     expect(within(block).getByText("Until 30 Dec")).toBeInTheDocument();
-    expect(within(block).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(within(block).getByRole("button", { name: "Edit" })).toBeInTheDocument();
     fireEvent.click(within(block).getByRole("button", { name: "Remove" }));
     expect(act).toHaveBeenCalledWith("p1", "remove");
     live.unmount();

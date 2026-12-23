@@ -25,8 +25,9 @@ export const saveSocialLink = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => z.object({
     topicId: z.string().uuid(), input: z.string().trim().min(8).max(600),
     headline: z.string().trim().min(1).max(120), postedBy: z.string().trim().min(1).max(80), days: z.number().int().min(1).max(30),
+    edit: z.object({ id: z.string().uuid(), changeDays: z.boolean() }).optional(),
   }).parse(v))
   .handler(async ({ data, context }): Promise<LinkSave> => {
     if (!(await mayManage(context.userId, data.topicId))) return { ok: false, reason: "failed" };
-    return saveLink(data.topicId, context.userId, { input: data.input, headline: data.headline, postedBy: data.postedBy, days: data.days });
+    return saveLink(data.topicId, context.userId, { input: data.input, headline: data.headline, postedBy: data.postedBy, days: data.days, ...(data.edit ? { edit: data.edit } : {}) });
   });

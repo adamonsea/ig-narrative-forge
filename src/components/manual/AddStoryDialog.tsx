@@ -14,7 +14,7 @@ import { readOwnerStory, commitOwnerStory } from '@/lib/feedSetup/addStory';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { checkSocialLink, saveSocialLink } from '@/lib/socialLinks.functions';
-import { LINKS, PLATFORM_NAME, linkAddError, parseSocialLink, type LinkCheck } from '@/lib/socialLinks';
+import { LINKS, PLATFORM_NAME, daysLeftChoice, linkAddError, parseSocialLink, type DeskLink, type LinkCheck, type LinkKind, type LinkPlatform } from '@/lib/socialLinks';
 import { SocialLinkCard } from '@/components/feed/SocialLinkCard';
 
 export interface StoryDraft {
@@ -31,16 +31,28 @@ interface AddStoryDialogProps {
   onContentProcessed: () => void;
   initialMode?: Mode;
   triggerLabel?: string;
+  editLink?: DeskLink;
+  onEditClose?: () => void;
 }
 
 type Mode = 'paste' | 'link' | 'file';
 /** A social post picked by link: the checked link plus the owner's three fields. */
-interface Pick { check: Extract<LinkCheck, { ok: true }>; headline: string; postedBy: string; days: number }
+interface Pick { check: Extract<LinkCheck, { ok: true }>; headline: string; postedBy: string; days: number; edit?: { id: string; days: number } }
 
-export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'paste', triggerLabel = 'Story' }: AddStoryDialogProps) => {
+function editPick(link: DeskLink): Pick {
+  const days = daysLeftChoice(link.show_until, Date.now());
+  const check: Extract<LinkCheck, { ok: true }> = {
+    ok: true, platform: link.platform as LinkPlatform, kind: link.kind as LinkKind, url: link.url, externalId: link.external_id,
+    postedBy: link.posted_by, headline: link.headline, thumbnail: link.yt_thumbnail_url,
+    existing: { headline: link.headline, postedBy: link.posted_by, days },
+  };
+  return { check, headline: link.headline, postedBy: link.posted_by, days, edit: { id: link.id, days } };
+}
+
+export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'paste', triggerLabel = 'Story', editLink, onEditClose }: AddStoryDialogProps) => {
   const { toast } = useToast();
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [open, setOpen] = useState(!!editLink);
+  const [mode, setMode] = useState<Mode>(editLink ? 'link' : initialMode);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
@@ -48,8 +60,8 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
   const [pendingFile, setPendingFile] = useState<{ bucket: string; path: string; fileName: string } | null>(null);
 
   const [pasteText, setPasteText] = useState('');
-  const [linkUrl, setLinkUrl] = useState('');
-  const [pick, setPick] = useState<Pick | null>(null);
+  const [linkUrl, setLinkUrl] = useState(editLink?.url ?? '');
+  const [pick, setPick] = useState<Pick | null>(() => editLink ? editPick(editLink) : null);
   const checkLink = useServerFn(checkSocialLink);
   const saveLink = useServerFn(saveSocialLink);
   const queryClient = useQueryClient();
@@ -110,14 +122,19 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
     if (!pick) return;
     setBusy(true);
     setError(null);
-    setStatus(pick.check.existing ? 'Updating…' : 'Publishing…');
+    setStatus(pick.edit ? 'Saving…' : pick.check.existing ? 'Updating…' : 'Publishing…');
     try {
-      const r = await saveLink({ data: { topicId, input: pick.check.url, headline: pick.headline.trim(), postedBy: pick.postedBy.trim(), days: pick.days } });
+      const r = await saveLink({ data: { topicId, input: pick.check.url, headline: pick.headline.trim(), postedBy: pick.postedBy.trim(), days: pick.days,
+        ...(pick.edit ? { edit: { id: pick.edit.id, changeDays: pick.days !== pick.edit.days } } : {}) } });
       if (!r.ok) { setError(linkAddError(r.reason, r.platform ?? pick.check.platform)); return; }
-      await queryClient.invalidateQueries({ queryKey: ['topic-social-links', topicId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['topic-social-links', topicId] }),
+        queryClient.invalidateQueries({ queryKey: ['feed-links', topicId] }),
+      ]);
       onContentProcessed();
       reset();
       setOpen(false);
+      onEditClose?.();
     } catch {
       setError(linkAddError('failed'));
     } finally {
@@ -222,26 +239,26 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={() => { setMode(initialMode); setOpen(true); }} className="gap-2">
+      {!editLink && <Button variant="outline" size="sm" onClick={() => { setMode(initialMode); setOpen(true); }} className="gap-2">
         <Plus className="w-4 h-4" />
         {triggerLabel}
-      </Button>
+      </Button>}
 
       <WorkspaceDrawer
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (!next) reset();
+          if (!next) { reset(); onEditClose?.(); }
         }}
-        title="Add a story"
-        srDescription="Paste text, add a link or upload a file."
+        title={editLink ? 'Edit post' : 'Add a story'}
+        srDescription={editLink ? 'Edit the headline, who posted it and how long it shows.' : 'Paste text, add a link or upload a file.'}
         size="xl"
       >
         {error && <InlineError message={error} />}
 
         {pick ? (
           <div className="space-y-4 pt-2">
-            {pick.check.existing && <p role="status" className="text-base">Already in your feed. Publishing updates it.</p>}
+            {pick.check.existing && !pick.edit && <p role="status" className="text-base">Already in your feed. Publishing updates it.</p>}
             <div className="space-y-2">
               <Label htmlFor="pick-headline">Headline</Label>
               <Input id="pick-headline" value={pick.headline} maxLength={LINKS.headlineMax} disabled={busy}
@@ -266,12 +283,12 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
                 link={{ platform: pick.check.platform, url: pick.check.url, kind: pick.check.kind, headline: pick.headline.trim() || 'Headline', posted_by: pick.postedBy.trim() || '…', yt_thumbnail_url: pick.check.thumbnail }} />
             </div>
             <div className="sticky -bottom-6 -mx-1 flex items-center justify-between gap-3 bg-background px-1 py-3">
-              <Button variant="ghost" onClick={() => { setPick(null); setError(null); }} disabled={busy} className="min-h-11 gap-2">
+              <Button variant="ghost" onClick={() => { if (pick.edit) { reset(); setOpen(false); onEditClose?.(); } else { setPick(null); setError(null); } }} disabled={busy} className="min-h-11 gap-2">
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back
               </Button>
               <Button onClick={() => { void handlePublishPick(); }} disabled={busy || !pick.headline.trim() || !pick.postedBy.trim()} className="min-h-11">
-                {busy ? status || 'Working…' : 'Publish'}
+                {busy ? status || 'Working…' : pick.edit ? 'Save' : 'Publish'}
               </Button>
             </div>
           </div>
