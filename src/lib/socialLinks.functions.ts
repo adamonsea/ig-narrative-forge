@@ -16,7 +16,7 @@ export const checkSocialLink = createServerFn({ method: "POST" })
   .inputValidator((v: unknown) => z.object({ topicId: z.string().uuid(), input: z.string().trim().min(8).max(600) }).parse(v))
   .handler(async ({ data, context }): Promise<LinkCheck> => {
     if (!(await mayManage(context.userId, data.topicId))) return { ok: false, reason: "failed" };
-    return checkLink(data.topicId, data.input);
+    return checkLink(data.topicId, data.input, undefined, { ownerPress: true });
   });
 
 /** Put a picked post in one of the caller's own feeds, or update the one already there. */

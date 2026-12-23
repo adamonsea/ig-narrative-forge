@@ -163,6 +163,9 @@ BEGIN
   SELECT count(*) INTO n FROM public.get_topic_social_items(feed_b);
   IF n <> 1 THEN RAISE EXCEPTION 'Owner B cannot preview own Short'; END IF; passed := passed + 1;
   IF NOT public.set_social_item_status(item_b, 'approved') THEN RAISE EXCEPTION 'Owner B cannot decide own Short'; END IF; passed := passed + 1;
+  IF jsonb_array_length(public.get_topic_social_links_desk(feed_b)->'links') <> 1 THEN RAISE EXCEPTION 'Owner B cannot list own picked link'; END IF; passed := passed + 1;
+  PERFORM public.set_social_link_status(link_b, 'remove');
+  IF jsonb_array_length(public.get_topic_social_links_desk(feed_b)->'links') <> 0 THEN RAISE EXCEPTION 'Owner B cannot remove own picked link'; END IF; passed := passed + 1;
 
   -- Anonymous readers never see the private feed.
   EXECUTE 'RESET ROLE';
@@ -174,6 +177,12 @@ BEGIN
   IF n <> 0 THEN RAISE EXCEPTION 'Anonymous reader can see private feed'; END IF; passed := passed + 1;
   SELECT count(*) INTO n FROM public.get_topic_social_items(feed_b);
   IF n <> 0 THEN RAISE EXCEPTION 'Anonymous reader can see Shorts on a private feed'; END IF; passed := passed + 1;
+  SELECT count(*) INTO n FROM public.get_topic_social_links(feed_b);
+  IF n <> 0 THEN RAISE EXCEPTION 'Anonymous reader can see picked links on a private feed'; END IF; passed := passed + 1;
+  BEGIN
+    SELECT count(*) INTO n FROM public.social_links;
+    IF n <> 0 THEN RAISE EXCEPTION 'Anonymous reader can read picked links from the table'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END; passed := passed + 1;
   BEGIN
     PERFORM public.get_topic_social(feed_b);
     RAISE EXCEPTION 'Anonymous caller can list channels';

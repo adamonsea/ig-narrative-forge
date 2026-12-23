@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LINKS, daysLeftChoice, embedShape, embedSrc, instagramVerdict, linkPlatform, linkShowing, mixSocial, nextHop, parseSocialLink, showUntil, type FeedLink } from "@/lib/socialLinks";
+import { LINKS, daysLeftChoice, embedShape, embedSrc, fbPostScale, fbPostWidth, instagramVerdict, linkPlatform, linkShowing, mixSocial, nextHop, parseSocialLink, shareHop, showUntil, type FeedLink } from "@/lib/socialLinks";
 
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-12-23T09:00:00Z");
@@ -115,5 +115,42 @@ describe("the feed's social slots", () => {
     const mixed = mixSocial([item("s1", "youtube", "jNQXAC9IVRw", "2026-12-23T08:00:00Z")], [link("l1", "youtube", "jNQXAC9IVRw", "2026-12-22T12:00:00Z"), link("l1b", "youtube", "jNQXAC9IVRw", "2026-12-21T12:00:00Z")]);
     expect(mixed).toHaveLength(1);
     expect(mixed[0]).toMatchObject({ type: "link", link: { id: "l1" } });
+  });
+});
+
+describe("an owner's Facebook share link", () => {
+  const share = "https://www.facebook.com/share/v/1C6Ut1hsyw/";
+  it("is switched on, and ends at the post a redirect leads to", () => {
+    expect(LINKS.resolveShareLinks).toBe(true);
+    expect(shareHop(302, "https://www.facebook.com/reel/1708261330373296/?rdid=x", share)).toMatchObject({ post: { kind: "reel", externalId: "1708261330373296", url: "https://www.facebook.com/reel/1708261330373296/" } });
+  });
+  it("asks for the full link on anything else: no redirect, a login page, a refusal, another site, a private address", () => {
+    expect(shareHop(200, null, share)).toBeNull();
+    expect(shareHop(403, null, share)).toBeNull();
+    expect(shareHop(429, "https://www.facebook.com/reel/1708261330373296/", share)).toBeNull();
+    expect(shareHop(302, "https://www.facebook.com/login/?next=x", share)).toBeNull();
+    expect(shareHop(302, "https://facebook.com.example.com/reel/1708261330373296/", share)).toBeNull();
+    expect(shareHop(302, "https://169.254.169.254/reel/1708261330373296/", share)).toBeNull();
+    expect(shareHop(302, "https://www.instagram.com/reel/DIylZNIgTtO/", share)).toBeNull();
+    expect(shareHop(302, share, share)).toBeNull();
+  });
+  it("only ever asks another share address, never a page", () => {
+    expect(shareHop(301, "https://www.facebook.com/share/v/1C6Ut1hsyw/", "https://fb.watch/abc123/")).toEqual({ next: share });
+    expect(LINKS.maxHops).toBe(2);
+  });
+});
+
+describe("Facebook post width", () => {
+  it("gives the player at least its minimum width and scales it down evenly on narrow cards, never up", () => {
+    for (const [card, player, scale] of [[288, 350, 288 / 350], [328, 350, 328 / 350], [358, 358, 1], [398, 398, 1], [900, 750, 1]] as const) {
+      expect(fbPostWidth(card)).toBe(player);
+      expect(fbPostScale(card, player)).toBeCloseTo(scale, 5);
+    }
+    expect(fbPostScale(0, 350)).toBe(1);
+  });
+  it("asks Facebook for that width, for posts only", () => {
+    const post = { platform: "facebook", url: "https://www.facebook.com/spokanecitycouncil/posts/1039519218307154" };
+    expect(embedSrc(post, 288)).toMatch(/plugins\/post\.php\?href=.*&show_text=true&width=350$/);
+    expect(embedSrc({ platform: "facebook", url: "https://www.facebook.com/reel/1708261330373296/" }, 288)).not.toContain("width=");
   });
 });

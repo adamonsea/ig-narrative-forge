@@ -5,9 +5,15 @@
  *
  * What we proved from our servers on 23 Dec 2026 (keep for the day an automatic recheck is added):
  * - Facebook share links (facebook.com/share/..., fb.watch/...) answer one plain request with a 302 to the
- *   full address (/reel/<id>/ or similar). A made-up share link answers 200 with no redirect.
- *   Facebook's rules file refuses automated requests to /share/, so `resolveShareLinks` stays off until
- *   Adam decides; owners are asked for the full link instead. Facebook's player does not accept a share link.
+ *   full address (/reel/<id>/ or similar). A made-up share link answers 200 with no redirect, and so can a
+ *   login or consent page, so anything but a redirect to a post is treated as "ask for the full link".
+ *   Facebook's player does not accept a share link.
+ *   EXCEPTION, decided by Adam on 23 Dec 2026: Facebook's rules file refuses automated requests to /share/,
+ *   and we normally never work round a rules file. A single link pasted by a person is the one exception:
+ *   only when a signed-in manager of that feed presses the button in Add a story (never a schedule, sweep,
+ *   gather or any other code), one plain request per redirect that names itself as CuratrBot, no retries,
+ *   no browser disguise, and only the redirect's address is read. Nothing on the page is read or stored.
+ *   The rules-file rule stays exactly as it is for all other gathering. Instagram share links are not followed.
  * - Meta's link check (graph.facebook.com/<version>/oembed_video, oembed_post, instagram_oembed) needs no token.
  *   Instagram: a real post answers 200; a missing or private one answers 400 with error code 24. That is a
  *   clear "gone" answer and is what a recheck should use (remove only after two on separate days).
@@ -31,10 +37,13 @@ export const LINKS = {
   defaultDays: 7,
   headlineMax: 120,
   postedByMax: 80,
-  /** Redirects followed when a share link is resolved; every hop must stay on an allowed host. */
-  maxHops: 3,
-  /** Off: Facebook's rules file refuses automated requests to its share addresses. Adam's decision to switch on. */
-  resolveShareLinks: false,
+  /** Requests made when an owner's Facebook share link is followed; every hop must stay on an allowed host. */
+  maxHops: 2,
+  /** On for Facebook only, and only from the owner's button in Add a story: see the exception in the notes above. */
+  resolveShareLinks: true,
+  /** Facebook's post player is laid out between these widths; narrower cards scale it down evenly. */
+  fbPostMin: 350,
+  fbPostMax: 750,
   /** YouTube's title and thumbnail may be held for 30 days at most; the longest stay ends just inside that. */
   youtubeMaxMs: 30 * DAY - 2 * HOUR,
 };
@@ -131,16 +140,21 @@ export function parseSocialLink(input: string): ParsedLink | null {
  * The player address for a stored link, built by us from the checked address. Nothing a platform sends is
  * ever stored or put on the page. Null when the stored address no longer passes the check.
  */
-export function embedSrc(link: { platform: string; url: string }): string | null {
+export function embedSrc(link: { platform: string; url: string }, width?: number): string | null {
   const p = parseSocialLink(link.url);
   if (!p || p.state !== 'ok' || p.platform !== link.platform) return null;
   if (p.platform === 'youtube') return embedUrl(p.externalId);
   if (p.platform === 'instagram') return `${p.url}embed/`;
   const href = encodeURIComponent(p.url);
   return p.kind === 'post'
-    ? `https://www.facebook.com/plugins/post.php?href=${href}&show_text=true`
+    ? `https://www.facebook.com/plugins/post.php?href=${href}&show_text=true${width ? `&width=${fbPostWidth(width)}` : ''}`
     : `https://www.facebook.com/plugins/video.php?href=${href}&show_text=false`;
 }
+
+/** The width Facebook's post player is asked to lay out at, for a card this wide. */
+export const fbPostWidth = (cardWidth: number) => Math.round(Math.min(LINKS.fbPostMax, Math.max(LINKS.fbPostMin, cardWidth)));
+/** How much the post player is scaled to fit: 1 when the card is wide enough, evenly smaller when it is not. Never enlarged. */
+export const fbPostScale = (cardWidth: number, playerWidth: number) => (cardWidth > 0 && cardWidth < playerWidth ? cardWidth / playerWidth : 1);
 
 export type EmbedShape = 'wide' | 'tall' | 'post' | 'measured';
 /**
@@ -178,6 +192,21 @@ export function nextHop(location: string | null, from: string): string | null {
     if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
     return HOSTS[u.hostname.toLowerCase()] ? u.toString() : null;
   } catch { return null; }
+}
+
+/**
+ * One step of following an owner's Facebook share link, from the answer to one request. A redirect to a post
+ * is the answer; a redirect to another share address may be asked once more; anything else (no redirect, a
+ * login page, another site, a refusal) ends it and the owner is asked for the full link. Only share addresses
+ * are ever requested.
+ */
+export function shareHop(status: number, location: string | null, from: string): { post: Extract<ParsedLink, { state: 'ok' }> } | { next: string } | null {
+  if (status < 300 || status >= 400) return null;
+  const next = nextHop(location, from);
+  const parsed = next ? parseSocialLink(next) : null;
+  if (!parsed || parsed.platform !== 'facebook') return null;
+  if (parsed.state === 'ok') return { post: parsed };
+  return parsed.state === 'share' && parsed.url !== from ? { next: parsed.url } : null;
 }
 
 /** Instagram's answer to the link check: 200 is there, error 24 is gone or private, anything else says nothing. */

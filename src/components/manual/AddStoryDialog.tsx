@@ -265,7 +265,7 @@ export const AddStoryDialog = ({ topicId, onContentProcessed, initialMode = 'pas
               <SocialLinkCard preview key={pick.check.url}
                 link={{ platform: pick.check.platform, url: pick.check.url, kind: pick.check.kind, headline: pick.headline.trim() || 'Headline', posted_by: pick.postedBy.trim() || '…', yt_thumbnail_url: pick.check.thumbnail }} />
             </div>
-            <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-3 bg-background px-1 py-3">
+            <div className="sticky -bottom-6 -mx-1 flex items-center justify-between gap-3 bg-background px-1 py-3">
               <Button variant="ghost" onClick={() => { setPick(null); setError(null); }} disabled={busy} className="min-h-11 gap-2">
                 <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                 Back

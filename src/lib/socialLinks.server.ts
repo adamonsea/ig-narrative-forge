@@ -6,7 +6,7 @@
  * metered like every other YouTube call. These posts never go near the writer, illustrator, Autopilot or credits.
  */
 import {
-  LINKS, instagramVerdict, nextHop, parseSocialLink, showUntil, daysLeftChoice, type LinkPlatform, type ParsedLink,
+  LINKS, instagramVerdict, shareHop, parseSocialLink, showUntil, daysLeftChoice, type LinkPlatform, type ParsedLink,
 } from "../../supabase/functions/_shared/socialLinks.ts";
 import type { LinkCheck, LinkSave } from "./socialLinks";
 import { feedEnabled, lookupVideo, type Fixture } from "./social.server";
@@ -47,12 +47,14 @@ async function instagramExists(db: Admin, topicId: string, url: string, fixture?
 }
 
 /**
- * A share link's full address, read from the redirect alone (no page is read). Every hop must stay on an
- * allowed host. Only used when LINKS.resolveShareLinks is on.
+ * An owner's Facebook share link, followed to the post it leads to (the exception recorded in _shared/socialLinks.ts).
+ * One plain request per hop, named as CuratrBot, no retries; only the redirect's address is read, never the page.
+ * Every hop is re-checked against the allowed hosts. Null: ask the owner for the full link.
  */
-async function resolveShare(db: Admin, topicId: string, start: string, fixture?: LinkFixture): Promise<ParsedLink | "missing" | "unknown"> {
+async function resolveShare(db: Admin, topicId: string, start: string, fixture?: LinkFixture): Promise<Extract<ParsedLink, { state: "ok" }> | null> {
   let at = start;
   for (let hop = 0; hop < LINKS.maxHops; hop++) {
+    if (parseSocialLink(at)?.state !== "share") return null;
     let status = 0; let location: string | null = null;
     if (fixture) { const f = fixture.hops?.[at]; status = f?.status ?? 0; location = f?.location ?? null; }
     else {
@@ -60,24 +62,22 @@ async function resolveShare(db: Admin, topicId: string, start: string, fixture?:
         const res = await fetch(at, { redirect: "manual", headers: { "User-Agent": AGENT }, signal: AbortSignal.timeout(10_000) });
         status = res.status; location = res.headers.get("location");
         void res.body?.cancel();
-      } catch { /* unknown */ }
+      } catch { /* ask for the full link */ }
       await record(db, topicId, "share_resolve", status);
     }
-    if (status >= 300 && status < 400) {
-      const next = nextHop(location, at);
-      if (!next) return "unknown";
-      const parsed = parseSocialLink(next);
-      if (parsed?.state === "ok") return parsed;
-      at = next;
-      continue;
-    }
-    return status === 200 ? "missing" : "unknown";
+    const step = shareHop(status, location, at);
+    if (!step) return null;
+    if ("post" in step) return step.post;
+    at = step.next;
   }
-  return "unknown";
+  return null;
 }
 
-/** What a pasted link is and whether it can go in this feed. Reads nothing from Facebook or Instagram pages. */
-export async function checkLink(topicId: string, input: string, fixture?: LinkFixture): Promise<LinkCheck> {
+/**
+ * What a pasted link is and whether it can go in this feed. Reads nothing from Facebook or Instagram pages.
+ * `ownerPress` is set only by the Add a story button's own server function; nothing scheduled may set it.
+ */
+export async function checkLink(topicId: string, input: string, fixture?: LinkFixture, opts: { ownerPress?: boolean } = {}): Promise<LinkCheck> {
   let parsed = parseSocialLink(input);
   if (!parsed) return { ok: false, reason: "not_social" };
   const platform: LinkPlatform = parsed.platform;
@@ -85,10 +85,10 @@ export async function checkLink(topicId: string, input: string, fixture?: LinkFi
   if (!(await feedEnabled(db, topicId))) return { ok: false, reason: "off", platform };
   if (parsed.state === "unsupported") return { ok: false, reason: "unsupported", platform };
   if (parsed.state === "share") {
-    if (!LINKS.resolveShareLinks) return { ok: false, reason: "full_link", platform };
+    // Followed only for Facebook, and only when the feed's manager has just pressed the button in Add a story.
+    if (!LINKS.resolveShareLinks || !opts.ownerPress || platform !== "facebook") return { ok: false, reason: "full_link", platform };
     const r = await resolveShare(db, topicId, parsed.url, fixture);
-    if (r === "missing") return { ok: false, reason: "not_found", platform };
-    if (r === "unknown" || r.state !== "ok") return { ok: false, reason: "full_link", platform };
+    if (!r) return { ok: false, reason: "full_link", platform };
     parsed = r;
   }
   let headline = ""; let postedBy = parsed.postedBy ?? ""; let thumbnail: string | null = null;
