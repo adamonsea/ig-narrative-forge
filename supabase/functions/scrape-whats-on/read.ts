@@ -81,7 +81,7 @@ export { faultDetail } from './textReader.ts';
 type OneRead = ({ events: WhatsOnEvent[]; candidates: number; raw: RawCandidate[] } | { fault: string }) & { usage: CallUsage };
 async function listEvents(html: string, text: string, url: string, today: string, model: ReaderModel, meta: ReadMeta, record = true): Promise<OneRead> {
   const { listed, usage } = await textCandidates(text, url, model, meta);
-  if (record) await recordAiCall({ job: 'events_reading', provider: MODELS[model].provider, model: MODELS[model].id, outcome: usage.outcome, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null, ...meta });
+  if (record) await recordAiCall({ job: 'events_reading', provider: MODELS[model].provider, model: MODELS[model].id, outcome: usage.outcome, inputTokens: usage.inputTokens ?? null, outputTokens: usage.outputTokens ?? null, cacheHitTokens: usage.cacheHitTokens ?? null, cacheMissTokens: usage.cacheMissTokens ?? null, ...meta });
   if (!Array.isArray(listed)) return { ...listed, usage };
   const verified = verifyTextCandidates(listed as never[], text, url, today, anchorLinks(html, url));
   const events = upcomingUnique(verified, today, DAYS_AHEAD);

@@ -3,6 +3,7 @@
  * `recordAiCall` writes one api_usage row per model call (never throws, never blocks the caller for long);
  * `spendAlerts` decides what the daily email says. Checked by src/test/aiSpend.test.ts.
  */
+import { deepseekCostUsd } from './deepseekPrices.ts';
 
 /** The workspace's monthly AI spending limit, in Lovable credits. Keep in step with the limit in workspace settings. */
 export const AI_MONTHLY_LIMIT_CREDITS = 1200;
@@ -74,6 +75,9 @@ export interface AiCall {
   outcome: AiOutcome;
   inputTokens?: number | null;
   outputTokens?: number | null;
+  /** DeepSeek's own split of the input tokens, as its reply gave it. Without it the cost is left empty. */
+  cacheHitTokens?: number | null;
+  cacheMissTokens?: number | null;
   /** The provider's own billed units for this call (Firecrawl credits); recorded in place of tokens. */
   units?: number | null;
   /** Provider cost in US dollars, for calls billed outside the gateway (own keys). */
@@ -90,6 +94,16 @@ export interface AiCall {
   ladder?: { run: string; rung: number; result: string; failed: string[]; kinds: string[]; itemRef: string | null; escalated: boolean } | null;
 }
 
+/**
+ * What goes in cost_usd. A stated cost stands. A DeepSeek call that answered is costed from its real token split
+ * at DeepSeek's published prices, or left empty (null) when the reply gave no split. Everything else stays 0.
+ */
+export function callCostUsd(call: Pick<AiCall, 'provider' | 'model' | 'outcome' | 'costUsd' | 'cacheHitTokens' | 'cacheMissTokens' | 'outputTokens'>, at: Date = new Date()): number | null {
+  if (call.costUsd != null) return call.costUsd;
+  if (call.provider !== 'deepseek' || call.outcome !== 'ok') return 0;
+  return deepseekCostUsd(call.model, { cacheHit: call.cacheHitTokens, cacheMiss: call.cacheMissTokens, output: call.outputTokens }, at);
+}
+
 export async function recordAiCall(call: AiCall): Promise<void> {
   try {
     // Read through globalThis so the pure rules in this file also load in the app's tests.
@@ -104,7 +118,7 @@ export async function recordAiCall(call: AiCall): Promise<void> {
       body: JSON.stringify({
         service_name: call.provider, operation: call.job.slice(0, 60), model: call.model, outcome: call.outcome,
         input_tokens: call.inputTokens ?? null, output_tokens: call.outputTokens ?? null,
-        tokens_used: call.units ?? (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: call.costUsd ?? 0, credits, is_test: call.test === true,
+        tokens_used: call.units ?? (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: callCostUsd(call), credits, is_test: call.test === true,
         topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null, source_id: call.sourceId ?? null,
         ...(call.ladder ? {
           ladder_run: call.ladder.run || null, rung: call.ladder.rung, check_result: call.ladder.result, failed_checks: call.ladder.failed.slice(0, 12).map((f) => f.slice(0, 80)),

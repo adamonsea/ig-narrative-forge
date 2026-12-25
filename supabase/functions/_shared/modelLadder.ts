@@ -69,7 +69,7 @@ export function startRung(ladder: readonly RungModel[], kinds: readonly string[]
 }
 
 /** What one model call cost, for the per-call record. */
-export interface CallUsage { outcome: AiOutcome; inputTokens?: number | null; outputTokens?: number | null }
+export interface CallUsage { outcome: AiOutcome; inputTokens?: number | null; outputTokens?: number | null; cacheHitTokens?: number | null; cacheMissTokens?: number | null }
 export type Attempt<T> = { ok: true; output: T; usage: CallUsage } | { ok: false; error: string; usage: CallUsage };
 
 export interface RungRecord {
@@ -199,7 +199,7 @@ export function recordLadderCall(r: RungRecord, extra: { topicId?: string | null
   const m = MODELS[r.model];
   return recordAiCall({
     job: r.job, provider: m.provider, model: m.id, outcome: r.usage.outcome,
-    inputTokens: r.usage.inputTokens ?? null, outputTokens: r.usage.outputTokens ?? null,
+    inputTokens: r.usage.inputTokens ?? null, outputTokens: r.usage.outputTokens ?? null, cacheHitTokens: r.usage.cacheHitTokens ?? null, cacheMissTokens: r.usage.cacheMissTokens ?? null,
     topicId: extra.topicId ?? null, sourceId: extra.sourceId ?? null, ...(extra.test ? { test: true } : {}),
     ladder: { run: r.run, rung: r.rung, result: r.result, failed: r.failed, kinds: r.kinds, itemRef: r.itemRef, escalated: r.escalated },
   });

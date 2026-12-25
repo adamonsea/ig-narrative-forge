@@ -107,7 +107,7 @@ async function viaDeepseek(prompt: string, meta: ReadMeta): Promise<Reading> {
     const raw = String(data?.choices?.[0]?.message?.content ?? '').replace(/^```(?:json)?\s*|\s*```$/g, '');
     const parsed = CandidateSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) return failed(null, `unexpected answer shape: ${parsed.error.message.slice(0, 200)}`);
-    return { listed: parsed.data.events.slice(0, 60), usage: { outcome: 'ok', inputTokens: data?.usage?.prompt_tokens ?? null, outputTokens: data?.usage?.completion_tokens ?? null } };
+    return { listed: parsed.data.events.slice(0, 60), usage: { outcome: 'ok', inputTokens: data?.usage?.prompt_tokens ?? null, outputTokens: data?.usage?.completion_tokens ?? null, cacheHitTokens: data?.usage?.prompt_cache_hit_tokens ?? null, cacheMissTokens: data?.usage?.prompt_cache_miss_tokens ?? null } };
   } catch (e) {
     const d = faultDetail(e);
     return failed(d.status, d.detail || String(e).slice(0, 200));

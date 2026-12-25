@@ -127,10 +127,10 @@ export async function llmFetch(
     const reason = provider === 'gateway' ? fellBack : null;
     if (provider === 'deepseek' && !ok) fellBack = fallbackReason(status, detail);
     const model = provider === 'deepseek' ? String(body.model ?? 'deepseek-v4-flash') : mapModel(body.model);
-    let usage: { prompt_tokens?: number; completion_tokens?: number } | null = null;
+    let usage: { prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number; prompt_cache_miss_tokens?: number } | null = null;
     if (resp && !body.stream) usage = await resp.clone().json().then((d) => d?.usage ?? null).catch(() => null);
     if (options.noRecord) return;
-    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null, fallbackReason: reason, topicId: options.topicId ?? null, sourceId: options.sourceId ?? null, ...(options.test ? { test: true } : {}) });
+    await recordAiCall({ job: context, provider, model, outcome: aiOutcome(status, detail), inputTokens: usage?.prompt_tokens ?? null, outputTokens: usage?.completion_tokens ?? null, cacheHitTokens: usage?.prompt_cache_hit_tokens ?? null, cacheMissTokens: usage?.prompt_cache_miss_tokens ?? null, fallbackReason: reason, topicId: options.topicId ?? null, sourceId: options.sourceId ?? null, ...(options.test ? { test: true } : {}) });
   };
 
   for (let i = 0; i < available.length; i++) {

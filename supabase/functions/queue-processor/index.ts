@@ -3,6 +3,7 @@ import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
 import { automationGate } from '../_shared/allowance.ts';
 import { FEATURES } from '../_shared/parked-features.ts';
+import { failJob, finishJob, heldBy, takeJob, type Claim } from '../_shared/queueClaim.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.7.1';
 
 const corsHeaders = {
@@ -128,41 +129,35 @@ serve(async (req) => {
       
       console.log(`🚀 Processing ${jobType} job ${job.id} for article ${jobIdentifier}`);
       
+      // Set once this run has taken the job. Nothing changes a job without it.
+      let claim: Claim | null = null;
       try {
-        // Billing gate: leave the job pending (resumes on its own) when the owner is paused.
-        {
+        // Billing gate first (a paused job stays pending and resumes on its own), then the claim:
+        // only one run may take a job, and nothing is written, spent or changed before it.
+        const taken = await takeJob(supabase, job, async () => {
           const { data: gt } = job.topic_article_id
             ? await supabase.from('topic_articles').select('topic_id').eq('id', job.topic_article_id).maybeSingle()
             : await supabase.from('articles').select('topic_id').eq('id', job.article_id).maybeSingle();
-          if ((await automationGate(supabase, gt?.topic_id, 'rewrite')).skip) {
-            console.log(`⏸️ Paused (billing): job ${job.id}`);
-            continue;
-          }
+          return (await automationGate(supabase, gt?.topic_id, 'rewrite')).skip;
+        });
+        if (taken === 'paused') {
+          console.log(`⏸️ Paused (billing): job ${job.id}`);
+          continue;
         }
+        if (taken === 'taken') {
+          console.log(`↪️ Job ${job.id} is with another run`);
+          continue;
+        }
+        const claimed: Claim = taken;
+        claim = claimed;
         // Own guard: an Own article set to "Publish as written" never goes to the writer.
         if (FEATURES.ownContent && job.topic_article_id) {
           const { data: ownTa } = await supabase.from('topic_articles').select('is_own, own_mode').eq('id', job.topic_article_id).maybeSingle();
           if (ownTa?.is_own && ownTa.own_mode === 'as_written') {
-            await supabase.from('content_generation_queue')
-              .update({ status: 'failed', error_message: 'Own article set to publish as written', completed_at: new Date().toISOString() })
-              .eq('id', job.id);
+            await finishJob(supabase, claimed, { status: 'failed', error_message: 'Own article set to publish as written', completed_at: new Date().toISOString() });
             results.push({ jobId: job.id, success: false, skipped: 'own_as_written' });
             continue;
           }
-        }
-        // Mark job as processing
-        const { error: updateError } = await supabase
-          .from('content_generation_queue')
-          .update({ 
-            status: 'processing',
-            started_at: new Date().toISOString(),
-            attempts: job.attempts + 1
-          })
-          .eq('id', job.id);
-
-        if (updateError) {
-          console.error(`Failed to update job ${job.id}:`, updateError);
-          continue;
         }
 
         // Skip if a ready or published story already exists for this article
@@ -214,7 +209,7 @@ serve(async (req) => {
                 storyId: existingStory.id
               }
             })
-            .eq('id', job.id);
+            .match(heldBy(claimed));
           if (skipError) {
             console.error('❌ Failed to mark job as completed_skipped:', skipError);
           } else {
@@ -279,7 +274,7 @@ serve(async (req) => {
                 completed_at: new Date().toISOString(),
                 result_data: { success: true, skipped: true, reason: 'duplicate_story_recently_published' }
               })
-              .eq('id', job.id);
+              .match(heldBy(claimed));
             console.log(`⏩ Skipped ${jobType} job ${job.id} - duplicate story recently published: "${articleTitle}"`);
             results.push({ jobId: job.id, articleId: jobIdentifier, success: true, skipped: true, reason: 'duplicate' });
             continue;
@@ -332,7 +327,7 @@ serve(async (req) => {
               completed_at: new Date().toISOString(),
               result_data: { success: true, skipped: true, reason: 'family_safe', detail: generationResult?.message ?? null }
             })
-            .eq('id', job.id);
+            .match(heldBy(claimed));
           console.log(`⏩ Skipped ${jobType} job ${job.id} - Family-safe filter`);
           results.push({ jobId: job.id, articleId: jobIdentifier, success: true, skipped: true, reason: 'family_safe' });
           continue;
@@ -462,7 +457,7 @@ serve(async (req) => {
               ...((job.result_data as any)?.owner_approved === true ? { owner_approved: true } : {})
             }
           })
-          .eq('id', job.id);
+          .match(heldBy(claimed));
 
         if (completeError) {
           console.error(`Failed to mark job ${job.id} as completed:`, completeError);
@@ -487,39 +482,16 @@ serve(async (req) => {
       } catch (jobError) {
         console.error(`❌ Error processing ${jobType} job ${job.id}:`, jobError);
         
-        // Implement exponential backoff for retries
-        const nextAttemptDelay = Math.pow(2, job.attempts) * 60000; // 1min, 2min, 4min, etc.
-        const shouldRetry = job.attempts < job.max_attempts;
-        
-        if (shouldRetry) {
-          // Mark for retry with backoff
-          const { error: retryError } = await supabase
-            .from('content_generation_queue')
-            .update({
-              status: 'pending',
-              error_message: jobError instanceof Error ? jobError.message : String(jobError),
-              result_data: {
-                success: false,
-                error: jobError instanceof Error ? jobError.message : String(jobError),
-                retry_scheduled_for: new Date(Date.now() + nextAttemptDelay).toISOString()
-              }
-            })
-            .eq('id', job.id);
-            
-          if (!retryError) {
-            console.log(`🔄 Job ${job.id} scheduled for retry in ${nextAttemptDelay/1000/60} minutes`);
-          }
+        // Same retry rule as before, applied only while this run still holds the job.
+        const message = jobError instanceof Error ? jobError.message : String(jobError);
+        const outcome = claim ? await failJob(supabase, claim, job, message) : 'lost';
+        if (outcome === 'retry') {
+          console.log(`🔄 Job ${job.id} scheduled for retry in ${Math.pow(2, job.attempts)} minutes`);
+        } else if (outcome === 'lost') {
+          console.log(`↪️ Job ${job.id} is no longer held by this run; left as it is`);
         } else {
           // Return article to pipeline after max attempts instead of marking as failed
           console.log(`♻️ ${jobType} Job ${job.id} failed after ${job.attempts} attempts - returning article to pipeline`);
-          
-          // Delete the failed job from queue
-          const { error: deleteError } = await supabase
-            .from('content_generation_queue')
-            .delete()
-            .eq('id', job.id);
-            
-          // Reset appropriate article status back to 'new' so it appears in pipeline again
           if (job.article_id) {
             // Legacy article
             const { error: resetArticleError } = await supabase
@@ -530,10 +502,10 @@ serve(async (req) => {
               })
               .eq('id', job.article_id);
               
-            if (!deleteError && !resetArticleError) {
+            if (!resetArticleError) {
               console.log(`✅ Successfully returned legacy article ${job.article_id} to pipeline after ${job.attempts} failed attempts`);
             } else {
-              console.error(`❌ Failed to return legacy article to pipeline:`, deleteError || resetArticleError);
+              console.error(`❌ Failed to return legacy article to pipeline:`, resetArticleError);
             }
           } else if (job.topic_article_id) {
             // Multi-tenant article
@@ -545,10 +517,10 @@ serve(async (req) => {
               })
               .eq('id', job.topic_article_id);
               
-            if (!deleteError && !resetArticleError) {
+            if (!resetArticleError) {
               console.log(`✅ Successfully returned multi-tenant article ${job.topic_article_id} to pipeline after ${job.attempts} failed attempts`);
             } else {
-              console.error(`❌ Failed to return multi-tenant article to pipeline:`, deleteError || resetArticleError);
+              console.error(`❌ Failed to return multi-tenant article to pipeline:`, resetArticleError);
             }
           }
         }

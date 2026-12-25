@@ -97,13 +97,14 @@ const ESCALATION_MODEL = 'google/gemini-3.8-flash';
 async function deepseekChatWithFallback(
   apiKey: string,
   body: Record<string, any>,
-  context: string = 'deepseek'
+  context: string = 'deepseek',
+  topicId: string | null = null
 ): Promise<Response> {
   const primaryModel = body.model ?? 'deepseek-v4-flash';
 
   const firstResp = await llmFetch(
     { body: { ...body, model: primaryModel } },
-    { deepseekApiKey: apiKey, context }
+    { deepseekApiKey: apiKey, context, topicId }
   );
 
   if (firstResp.status !== 400) {
@@ -121,7 +122,7 @@ async function deepseekChatWithFallback(
 
   return await llmFetch(
     { body: { ...body, model: ESCALATION_MODEL } },
-    { context: `${context}-escalated`, gatewayOnly: true }
+    { context: `${context}-escalated`, gatewayOnly: true, topicId }
   );
 }
 
@@ -651,7 +652,7 @@ OUTPUT FORMAT (JSON):
           presence_penalty: 0.3,
           max_tokens: maxTokens,
           response_format: { type: 'json_object' },
-        }, label);
+        }, label, article.topic_id ?? null);
         if (!resp.ok) {
           const detail = (await resp.text().catch(() => '')).slice(0, 300);
           throw new Error(`DeepSeek API error: ${resp.status} ${detail}`);
@@ -846,7 +847,7 @@ ${JSON.stringify({ slides: normalized }, null, 2)}
           ],
           temperature: 0.3,
           max_tokens: slideCount >= 12 ? 3600 : slideCount >= 8 ? 2600 : 2000,
-        }, 'slide-repair');
+        }, 'slide-repair', article.topic_id ?? null);
 
         if (repairResp.ok) {
           const repairData = await repairResp.json();
@@ -922,7 +923,7 @@ ${JSON.stringify({ slides: normalized }, null, 2)}
             ],
             temperature: 0.3,
             max_tokens: slideCount >= 12 ? 4000 : slideCount >= 8 ? 3000 : 2400,
-          }, 'slide-clip-repair');
+          }, 'slide-clip-repair', article.topic_id ?? null);
 
           if (fixResp.ok) {
             const fixData = await fixResp.json();
@@ -995,7 +996,7 @@ Return valid JSON only: { "slides": [ { "slideNumber": 1, "content": "...", "vis
           frequency_penalty: 0.3,
           max_tokens: slideCount >= 12 ? 4000 : slideCount >= 8 ? 3000 : 2400,
           response_format: { type: 'json_object' },
-        }, 'slide-humanise');
+        }, 'slide-humanise', article.topic_id ?? null);
 
         if (humaniseResp.ok) {
           const humaniseData = await humaniseResp.json();
@@ -1041,7 +1042,7 @@ Return valid JSON only: { "slides": [ { "slideNumber": 1, "content": "...", "vis
           max_tokens: slideCount >= 12 ? 4000 : 2400,
           temperature: 0.2,
           response_format: { type: 'json_object' },
-        }, 'slide-length-repair');
+        }, 'slide-length-repair', article.topic_id ?? null);
         if (shorten.ok) {
           const repaired = normalizeSlides(tryExtractSlides(readContent(await shorten.json(), 'slide-length-repair')));
           if (repaired.length === slideCount && withinStoryLength(repaired, slideCount, bodyWordLimit + STORY_LENGTH_TOLERANCE) && repaired.every((slide, i) => !isClipped(slide, i))) normalized = repaired;
@@ -1101,7 +1102,7 @@ Return in JSON format:
         ],
         temperature: 0.7,
         max_tokens: 1000,
-      }, 'post-copy');
+      }, 'post-copy', article.topic_id ?? null);
 
       if (!response.ok) {
         throw new Error(`DeepSeek API error: ${response.status}`);
