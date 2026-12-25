@@ -360,3 +360,10 @@ Parked: audio briefings (already parked).
 - [x] Super admin Overview: "Customer sources", collapsed by default, loads only when opened; feeds collapsed inside, sources to check listed first. Read-only guarded `admin_feed_sources`. Signed-out refused; 4 tests.
 - [ ] Not checked: the list while signed in as super admin (no preview session). The second UKClimbing source (Adventure Travel Dispatch 2) was not gathered by hand. Not published.
 - [ ] Adam to see: UKClimbing's "Deal of the month" page arrived as a story; one headline lost its apostrophe ("Nigeria s"); the "100%" source figure still counts empty runs.
+
+## Credits fix (25 Dec)
+- [x] Event writing costs no credits (all owners, agency feeds); an empty balance no longer stops it. Deployed.
+- [x] 791 credits returned to the one charged owner (one ledger row, runs once); 10 stuck reservations released. 719 + 791 + 10 = 1,520.
+- [x] Usage emails: none for exempt owners, one a day, wording from what really pauses. Rule tests pass.
+- [x] Every paid page read records its units; the cap and the warning share one count.
+- [ ] Not checked live: a real event written on a non-exempt feed after the change (next Lisbon gather), a real usage email, a counted page read (next gather).

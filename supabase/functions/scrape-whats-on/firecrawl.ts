@@ -5,12 +5,13 @@
  */
 
 import { FIRECRAWL_PAGE_USD, aiOutcome, recordAiCall } from '../_shared/aiSpend.ts';
+import { firecrawlUnits } from '../_shared/capacityWarnings.ts';
 
 /** The feed and events source a paid fetch is for, recorded with the call. */
 export interface FetchMeta { topicId?: string | null; sourceId?: string | null; test?: boolean }
 /** One record per Firecrawl call: `credits` is Firecrawl's own count for that kind of call. */
 const note = (job: string, kind: string, status: number | null, credits: number, meta: FetchMeta) =>
-  recordAiCall({ job, provider: 'firecrawl', model: kind, outcome: aiOutcome(status), costUsd: status != null && status >= 200 && status < 300 ? credits * FIRECRAWL_PAGE_USD : 0, ...meta });
+  recordAiCall({ job, provider: 'firecrawl', model: kind, outcome: aiOutcome(status), units: firecrawlUnits(status, credits), costUsd: firecrawlUnits(status, credits) * FIRECRAWL_PAGE_USD, ...meta });
 
 const DIRECT = 'https://api.firecrawl.dev/v2';
 const GATEWAY = 'https://connector-gateway.lovable.dev/firecrawl/v2';

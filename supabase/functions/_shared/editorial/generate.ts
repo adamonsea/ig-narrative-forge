@@ -4,8 +4,9 @@
  * per language and suggests subtitle, festival, extra facts, genre, hashtags and ticket facts,
  * each checked against the source. Hand-edited fields are never touched.
  * The model is picked by the model ladder (modelLadder.ts): cheapest first, one rung up while the
- * description fails writerChecks.ts; the charge is one per event whatever rung writes it.
- * Charged 1 credit per event, once per source-facts fingerprint; billing-exempt owners are metered, never charged. dryRun: no writes, no charge.
+ * description fails writerChecks.ts.
+ * Event writing costs no credits, for any owner or agency: it is never reserved or charged and an empty balance never stops it.
+ * Each written event is still recorded (usage_events with 0 credits, api_usage) so events and spend can be counted. dryRun: no writes.
  * Callers authorise first; `db` is a service-role client.
  */
 import { aiOutcome } from '../aiSpend.ts';
@@ -20,7 +21,8 @@ import { assembleCaption, captionFields, cleanHashtags, factsHash, ticketNote } 
 import { deriveFlags, factFlags, keepModelFlag, mapGenre, synopsisFlags, type FlagRule, type GenreRule } from './rules.ts';
 
 const AI_BASE_URL = 'https://ai.gateway.lovable.dev/v1';
-export const EVENT_COPY_CREDITS = 1;
+/** Event writing is free: credits are for pictures and extras only. */
+export const EVENT_COPY_CREDITS = 0;
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -120,27 +122,11 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
   const sourceText = [`Title: ${e.title}`, e.location && `Venue: ${e.location}`, e.start_time && `Time: ${e.start_time}`,
     e.is_free ? 'Price: free' : e.price && `Price: ${e.price}`, e.source_tags?.length && `Tags: ${e.source_tags.join(', ')}`,
     e.source_subtitle && `Other-language title: ${e.source_subtitle}`, e.category && `Category: ${e.category}`, e.description && `Description: ${e.description}`].filter(Boolean).join('\n');
-  // The charge is reserved before the model is asked, so a feed that can't be charged never spends a model call
-  // on copy that would be thrown away. Preview (dryRun) is never charged.
-  const key = `event-copy:${event_id}:${hash}`;
-  let reserved = false;
-  let agency = false;
-  let exempt = false; // billing-exempt owners: written, metered, never charged
+  // No charge and no balance check: only a paused agency account stops an event being written.
   if (!dryRun) {
     const agencyState = await agencyFeedState(db, e.topic_id);
     if (agencyState.agency && agencyState.pause) return { error: AGENCY_PAUSE_MESSAGES[agencyState.pause] ?? 'Paused' };
-    agency = Boolean(agencyState.agency);
-    if (!agency) {
-      const { data: owner } = await db.from('user_credits').select('billing_exempt').eq('user_id', topic!.created_by).maybeSingle();
-      exempt = owner?.billing_exempt === true;
-    }
-    if (!agency && !exempt) {
-      const { data: reserve, error: rErr } = await db.rpc('reserve_user_credits', { p_user_id: topic!.created_by, p_amount: EVENT_COPY_CREDITS, p_idempotency_key: key, p_description: 'Event copy', p_story_id: null });
-      if (rErr || !reserve?.success) return { error: 'Not enough credits' };
-      reserved = true;
-    }
   }
-  try {
   // The model ladder: cheapest writer first, one rung up while the description fails a check.
   const ladder: readonly RungModel[] = opts.ladder?.length ? opts.ladder : LADDER_LIVE.event_writing ? LADDERS.event_writing : LADDERS.event_writing.slice(-1);
   const kinds = writerKinds(e, languages, sourceText);
@@ -230,12 +216,7 @@ export async function generateEventCopy(db: Db, opts: { eventId: string; dryRun?
     if (w2.error) throw w2.error;
     const capUp = Object.entries(captions).filter(([p]) => !caps.get(p)?.edited_at).map(([platform, text]) => ({ event_id, platform, language: '', text, source_hash: hash }));
     if (capUp.length) { const w3 = await db.from('event_captions').upsert(capUp, { onConflict: 'event_id,platform,language' }); if (w3.error) throw w3.error; }
-    if (reserved) await db.rpc('settle_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
-    await meterUsage(db, { payerId: topic!.created_by, topicId: e.topic_id, actor: 'system', kind: 'event_copy', credits: EVENT_COPY_CREDITS, refId: event_id, charged: reserved });
+    await meterUsage(db, { payerId: topic!.created_by, topicId: e.topic_id, actor: 'system', kind: 'event_copy', credits: EVENT_COPY_CREDITS, refId: event_id });
     await logApiUsage(db, { service_name: 'llm', operation: 'event_copy', user_id: topic!.created_by, topic_id: e.topic_id });
     return out;
-  } catch (err) {
-    if (reserved) await db.rpc('release_credit_reservation', { p_user_id: topic!.created_by, p_idempotency_key: key });
-    throw err;
-  }
 }

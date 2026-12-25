@@ -64,7 +64,7 @@ export function EventEditorialPanel({ eventId, topicId }: { eventId: string; top
     const { data: r, error: e } = await supabase.functions.invoke("scrape-whats-on", { body: { action: "editorial_copy", eventId, force: true } });
     setWriting(false);
     const res = (r ?? {}) as { error?: string; skipped?: string };
-    if (e || res.error) setError(res.error === "Not enough credits" ? "Not enough credits." : "Couldn't write the copy.");
+    if (e || res.error) setError("Couldn't write the copy.");
     else if (res.skipped === "not approved") setError("Put this event live first.");
     else if (res.skipped) setError("Nothing to write.");
     else {

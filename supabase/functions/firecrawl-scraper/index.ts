@@ -1,5 +1,5 @@
 import { isPublicHttpUrl } from '../_shared/safeUrl.ts';
-import { FIRECRAWL_DAILY_CAP } from "../_shared/capacityWarnings.ts";
+import { FIRECRAWL_DAILY_CAP, firecrawlUsedToday } from "../_shared/capacityWarnings.ts";
 import { requireFeedCaller, isSystemCaller } from '../_shared/auth.ts';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
@@ -90,21 +90,8 @@ async function checkDailyBudget(
   dailyLimit: number = FIRECRAWL_DAILY_CAP
 ): Promise<{ allowed: boolean; used: number }> {
   try {
-    const today = new Date().toISOString().split('T')[0];
-    
-    const { data, error } = await supabase
-      .from('api_usage')
-      .select('tokens_used')
-      .eq('service_name', 'firecrawl')
-      .gte('created_at', `${today}T00:00:00Z`)
-      .lt('created_at', `${today}T23:59:59Z`);
-    
-    if (error) {
-      console.warn('Failed to check Firecrawl budget:', error);
-      return { allowed: true, used: 0 }; // Allow on error to not block scraping
-    }
-    
-    const used = data?.reduce((sum, row) => sum + (row.tokens_used || 0), 0) || 0;
+    // Every paid page read counts, whatever job asked for it.
+    const used = await firecrawlUsedToday(supabase);
     return { allowed: used < dailyLimit, used };
   } catch (error) {
     console.warn('Budget check error:', error);

@@ -6,7 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { pushTrouble } from "../_shared/pushRules.ts";
 import { EMAIL_FAILED_MESSAGE, emailAlertLines } from "../_shared/emailSendRules.ts";
 import { Resend } from "npm:resend@4.0.0";
-import { capacityWarnings, isBlockedReason } from "../_shared/capacityWarnings.ts";
+import { capacityWarnings, firecrawlUsedToday, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
 import { balanceAlert, fallbackAlert, fetchDeepseekBalance, ladderAlerts, spendAlerts, spendBreakdown, testSpendLine, type FallbackRow, type LadderItemsRow, type LadderRungRow, type SpendAlert, type SpendRow } from "../_shared/aiSpend.ts";
 import { quotaAlert, quotaDayStart, quotaLine } from "../_shared/socialSources.ts";
@@ -100,7 +100,7 @@ async function checkCapacity(supabase: any, resendApiKey: string | undefined) {
     const now = Date.now();
     const today = new Date().toISOString().split("T")[0];
     const [fc, srcs, topics, oldest, evs] = await Promise.all([
-      supabase.from("api_usage").select("tokens_used").eq("service_name", "firecrawl").gte("created_at", `${today}T00:00:00Z`),
+      firecrawlUsedToday(supabase),
       supabase.from("content_sources").select("consecutive_failures,last_failure_reason").eq("is_active", true).not("topic_id", "is", null),
       supabase.from("topics").select("id, topic_automation_settings(is_active,next_run_at)").eq("is_active", true).eq("is_archived", false),
       supabase.from("content_generation_queue").select("created_at").eq("status", "pending").order("created_at", { ascending: true }).limit(1),
@@ -116,7 +116,7 @@ async function checkCapacity(supabase: any, resendApiKey: string | undefined) {
     }
     const oldestAt = oldest.data?.[0]?.created_at;
     const warnings = capacityWarnings({
-      firecrawlUsedToday: ((fc.data ?? []) as any[]).reduce((n, r) => n + (r.tokens_used || 0), 0),
+      firecrawlUsedToday: fc,
       activeSources: sources.length,
       blockedSources: sources.filter((r) => (r.consecutive_failures ?? 0) >= 2 && isBlockedReason(r.last_failure_reason)).length,
       overdueFeedMinutes: overdue,

@@ -74,6 +74,8 @@ export interface AiCall {
   outcome: AiOutcome;
   inputTokens?: number | null;
   outputTokens?: number | null;
+  /** The provider's own billed units for this call (Firecrawl credits); recorded in place of tokens. */
+  units?: number | null;
   /** Provider cost in US dollars, for calls billed outside the gateway (own keys). */
   costUsd?: number | null;
   topicId?: string | null;
@@ -102,7 +104,7 @@ export async function recordAiCall(call: AiCall): Promise<void> {
       body: JSON.stringify({
         service_name: call.provider, operation: call.job.slice(0, 60), model: call.model, outcome: call.outcome,
         input_tokens: call.inputTokens ?? null, output_tokens: call.outputTokens ?? null,
-        tokens_used: (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: call.costUsd ?? 0, credits, is_test: call.test === true,
+        tokens_used: call.units ?? (call.inputTokens ?? 0) + (call.outputTokens ?? 0), cost_usd: call.costUsd ?? 0, credits, is_test: call.test === true,
         topic_id: call.topicId ?? null, user_id: call.userId ?? null, fallback_reason: call.fallbackReason ?? null, source_id: call.sourceId ?? null,
         ...(call.ladder ? {
           ladder_run: call.ladder.run || null, rung: call.ladder.rung, check_result: call.ladder.result, failed_checks: call.ladder.failed.slice(0, 12).map((f) => f.slice(0, 80)),

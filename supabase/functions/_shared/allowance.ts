@@ -42,6 +42,7 @@ export async function isBillingEnforced(service: any, userId?: string | null): P
 
 
 import { AGENCY_STORY_CREDITS } from './agencyPricing.ts';
+import { usageEmail, type OwnerStatus, type Crossed } from './usageEmail.ts';
 
 /** Agency feeds (agency accounts): credits come from the agency's ledger, not the owner. */
 export interface AgencyState { agency: boolean; pause: string | null }
@@ -104,7 +105,8 @@ export async function meterUsage(service: any, input: MeterInput): Promise<Meter
     // A written story costs AGENCY_STORY_CREDITS; other actions keep their own credit price.
     const agencyCredits = credits > 0 ? credits : (input.kind === 'rewrite' ? (input.stories ?? 0) * AGENCY_STORY_CREDITS : 0);
     let outcome = 'charged';
-    try {
+    // Free actions (event writing) never touch the agency's ledger.
+    if (agencyCredits > 0) try {
       const { data, error } = await service.rpc('agency_spend', {
         p_topic: input.topicId, p_credits: agencyCredits, p_kind: input.kind,
         p_ref: `${input.kind}:${input.refId ?? ''}:${crypto.randomUUID()}`,
@@ -236,31 +238,39 @@ export async function automationGate(service: any, topicId: string | null | unde
   return result;
 }
 
-/** Record newly crossed 75/90/100% thresholds and email the owner once per threshold per month. */
+/**
+ * Record newly crossed 75/90/100% thresholds (always), then send at most one usage email per owner per day:
+ * none for exempt owners, the most serious level only, worded by usageEmail.ts from what really pauses.
+ */
 export async function checkUsageAlerts(service: any, userId: string | null) {
   if (!userId) return;
   try {
     const { data: fresh } = await service.rpc('record_usage_alerts', { p_user: userId });
     if (!fresh?.length) return;
+    const { data: status } = await service.rpc('billing_owner_status', { p_user: userId });
+    if (!status) return;
+    const since = new Date(); since.setUTCHours(0, 0, 0, 0);
+    const { count } = await service.from('usage_alerts').select('id', { count: 'exact', head: true })
+      .eq('user_id', userId).gte('emailed_at', since.toISOString());
+    const mail = usageEmail(status as OwnerStatus, fresh as Crossed[], (count ?? 0) > 0);
+    if (!mail) return;
     const key = Deno.env.get('RESEND_API_KEY');
     const { data: u } = await service.auth.admin.getUserById(userId);
     const email = u?.user?.email;
     if (!key || !email) return;
-    const top = fresh.reduce((a: any, b: any) => (b.threshold > a.threshold ? b : a));
-    const what = top.metric === 'stories' ? 'stories' : 'credits';
-    const subject = top.threshold >= 100 ? `You've used all your ${what} this month` : `You've used ${top.threshold}% of your ${what}`;
+    const p = (t: string) => `<p style="font:16px/1.5 sans-serif">${t}</p>`;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: 'Curatr <noreply@curatr.pro>', to: [email], subject,
-        html: `<p style="font:16px/1.5 sans-serif">${subject}.</p><p style="font:16px/1.5 sans-serif"><a href="https://curatr.pro/dashboard">See usage</a></p>`,
+        from: 'Curatr <noreply@curatr.pro>', to: [email], subject: mail.subject,
+        html: `${mail.lines.map(p).join('')}${p('<a href="https://curatr.pro/dashboard">See usage</a>')}`,
       }),
     });
     if (res.ok) {
       await service.from('usage_alerts').update({ emailed_at: new Date().toISOString() })
         .eq('user_id', userId).eq('period', new Date().toISOString().slice(0, 7))
-        .in('threshold', fresh.map((f: any) => f.threshold)).is('emailed_at', null);
+        .eq('metric', mail.sent.metric).eq('threshold', mail.sent.threshold).is('emailed_at', null);
     }
   } catch (e) {
     console.warn('usage alert failed (non-critical):', e);

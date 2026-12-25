@@ -1,8 +1,7 @@
-// Who pays for an event description: exempt owners are written without a charge; an owner who
-// can't be charged is refused before the model is asked. The model key is unset here, so reaching
-// the model shows up as "AI not configured".
+// Event writing costs no credits: no owner is ever reserved, charged or refused for an empty balance.
+// The model key is unset here, so reaching the model shows up as "AI not configured".
 import { assertEquals, assertRejects } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { generateEventCopy } from './generate.ts';
+import { EVENT_COPY_CREDITS, generateEventCopy } from './generate.ts';
 
 function stubDb(owner: { billing_exempt: boolean }, reserveOk: boolean) {
   const rpcs: string[] = [];
@@ -27,23 +26,18 @@ function stubDb(owner: { billing_exempt: boolean }, reserveOk: boolean) {
   };
 }
 
-Deno.test('an owner who cannot be charged is refused before the model is asked', async () => {
+Deno.test('an owner with an empty balance reaches the model and nothing is reserved', async () => {
   Deno.env.delete('LOVABLE_API_KEY');
   const db = stubDb({ billing_exempt: false }, false);
-  assertEquals(await generateEventCopy(db, { eventId: 'e1' }), { error: 'Not enough credits' });
-  assertEquals(db.rpcs, ['reserve_user_credits']);
-});
-
-Deno.test('a billing-exempt owner reaches the model with no charge reserved', async () => {
-  Deno.env.delete('LOVABLE_API_KEY');
-  const db = stubDb({ billing_exempt: true }, false);
   await assertRejects(() => generateEventCopy(db, { eventId: 'e1' }), Error, 'AI not configured');
   assertEquals(db.rpcs, []);
 });
 
-Deno.test('a paying owner reserves the charge first and gets it back if writing fails', async () => {
+Deno.test('an exempt owner is treated the same: no reservation, no charge', async () => {
   Deno.env.delete('LOVABLE_API_KEY');
-  const db = stubDb({ billing_exempt: false }, true);
+  const db = stubDb({ billing_exempt: true }, true);
   await assertRejects(() => generateEventCopy(db, { eventId: 'e1' }), Error, 'AI not configured');
-  assertEquals(db.rpcs, ['reserve_user_credits', 'release_credit_reservation']);
+  assertEquals(db.rpcs, []);
 });
+
+Deno.test('event writing is metered at 0 credits', () => assertEquals(EVENT_COPY_CREDITS, 0));

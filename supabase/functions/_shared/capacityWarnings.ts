@@ -2,6 +2,19 @@
 // Used by queue-alert-monitor (every 15 min) and covered by src/test/capacityWarnings.test.ts.
 
 export const FIRECRAWL_DAILY_CAP = 100; // must match checkDailyBudget in firecrawl-scraper
+/** Firecrawl's billed units for one call: its own count when the call succeeded, nothing when it failed. */
+export const firecrawlUnits = (status: number | null, credits: number): number => (status != null && status >= 200 && status < 300 ? credits : 0);
+/** Start of the Firecrawl cap's day (UTC midnight), as an ISO time. */
+export const firecrawlDayStart = (now = new Date()): string => `${now.toISOString().split('T')[0]}T00:00:00Z`;
+/** Units used by a day's Firecrawl rows, whatever job asked: the one count the cap and the warning share. */
+export const firecrawlUsed = (rows: { tokens_used?: number | null }[] | null | undefined): number => (rows ?? []).reduce((n, r) => n + (r.tokens_used || 0), 0);
+/** Today's Firecrawl units across every job (scrape, events_fetch, source_resilience, source_discovery). */
+// deno-lint-ignore no-explicit-any
+export async function firecrawlUsedToday(db: any): Promise<number> {
+  const { data, error } = await db.from('api_usage').select('tokens_used').eq('service_name', 'firecrawl').gte('created_at', firecrawlDayStart()).gt('tokens_used', 0).limit(5000);
+  if (error) throw error;
+  return firecrawlUsed(data);
+}
 export const FIRECRAWL_WARN_SHARE = 0.6; // first warning at 60% of the daily cap
 export const FIRECRAWL_URGENT_SHARE = 0.85;
 export const BLOCKED_WARN_SHARE = 0.1; // 10% of active sources blocked

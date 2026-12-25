@@ -789,8 +789,7 @@ Deno.serve(async (req) => {
       if (!isSystem && !(await userOwnsTopic(supabase, user!.id, ev.topic_id))) return json({ error: 'Not your feed' }, 403);
       // `ladder` is a test-only override for previews run by the system; an owner's call always uses the job's ladder
       const result = await generateEventCopy(supabase, { eventId: body.eventId, dryRun: body.dryRun, force: body.force, postDate: body.postDate, ...(isSystem && body.dryRun && body.ladder ? { ladder: body.ladder } : {}), ...(isSystem && body.dryRun ? { test: true } : {}) });
-      // Out of credits is an expected outcome (approval writes run in the background), not a failure
-      return json(result, result.error && result.error !== 'Not enough credits' ? 400 : 200);
+      return json(result, result.error ? 400 : 200);
     }
 
     if (body.action === 'find') {
