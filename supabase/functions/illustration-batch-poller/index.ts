@@ -1,4 +1,5 @@
-import { shareFields } from '../_shared/sharePicture.ts';
+import { encodeShareJpeg } from '../_shared/jpegEncode.ts';
+import { ensureShareCopy, shareFields } from '../_shared/sharePicture.ts';
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
@@ -24,6 +25,19 @@ Deno.serve(async (req) => {
     Deno.env.get('SUPABASE_URL') ?? '',
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
   );
+
+  // Make one story's missing JPG copy (system only, like the rest of this job). No picture is drawn.
+  try {
+    const body = req.method === 'POST' ? await req.clone().json().catch(() => null) : null;
+    if (body?.shareCopyFor) {
+      const { data: story } = await supabase.from('stories')
+        .select('id, cover_illustration_url, cover_share_url, cover_share_width, cover_share_height, cover_share_bytes')
+        .eq('id', body.shareCopyFor).maybeSingle();
+      const copy = story ? await ensureShareCopy(supabase, Deno.env.get('SUPABASE_URL') ?? '', story, fetch, { encode: encodeShareJpeg, render: body.allowStorage === true }) : null;
+      return new Response(JSON.stringify({ copy }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+  } catch (_e) { /* not a copy request: carry on with the batch check */ }
+
 
   const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
 
@@ -107,7 +121,7 @@ Deno.serve(async (req) => {
         const imageUrl = `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/visuals/${fileName}`;
 
         // The JPG copy for Slack, previews, RSS and email, saved in the same write as the picture.
-        const share = await shareFields(supabase, Deno.env.get('SUPABASE_URL') ?? '', imageUrl);
+        const share = await shareFields(supabase, Deno.env.get('SUPABASE_URL') ?? '', imageUrl, fetch, { bytes: imageData, encode: encodeShareJpeg });
 
         const { error: updateError } = await supabase
           .from('stories')

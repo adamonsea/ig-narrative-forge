@@ -1,4 +1,5 @@
 // access: public — reader-facing or public data only; never returns a private feed's content.
+import { encodeShareJpeg } from "../_shared/jpegEncode.ts";
 import { ensureShareCopy, sharePictureUrl } from "../_shared/sharePicture.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -114,7 +115,7 @@ serve(async (req: Request) => {
     const enclosures = new Map<string, string>();
     await Promise.all((stories || []).map(async (story) => {
       if (!ownPicture(story.cover_illustration_url as string | null, story.illustration_generated_at as string | null, supabaseUrl)) return;
-      const copy = await ensureShareCopy(supabase, supabaseUrl, story as any).catch(() => null);
+      const copy = await ensureShareCopy(supabase, supabaseUrl, story as any, fetch, { encode: encodeShareJpeg }).catch(() => null);
       if (copy?.cover_share_url && copy.cover_share_bytes > 0) {
         enclosures.set(story.id, `url="${escapeXml(copy.cover_share_url)}" length="${copy.cover_share_bytes}" type="image/jpeg"`);
         return;

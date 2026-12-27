@@ -111,16 +111,28 @@ export function skipReason(i: {
 export interface SlackSendRow { id: string; kind: string; headline: string | null; status: string; detail: string | null; created_at: string }
 export interface SlackView {
   connected: boolean; tail: string | null; enabled: boolean; offReason: string | null;
+  /** Where it posts and who connected it, when known. `by` is a person's name; `via` says how it was connected. */
+  channel: string | null; team: string | null; by: string | null; via: 'button' | 'link' | 'webhook' | null; at: string | null;
+  /** Connect links still waiting to be used. Never the links themselves. */
+  links: { id: string; expiresAt: string }[];
   sends: { id: string; at: string; headline: string; test: boolean; ok: boolean; detail: string | null }[];
 }
 
 /** What the browser may see: never the address, only its last 4 characters. */
-export function slackView(row: { webhook_url: string; enabled: boolean; off_reason: string | null } | null, sends: SlackSendRow[]): SlackView {
+export interface SlackRow {
+  webhook_url: string; enabled: boolean; off_reason: string | null;
+  channel?: string | null; team_name?: string | null; connected_by_name?: string | null; connected_via?: string | null; connected_at?: string | null;
+}
+export function slackView(row: SlackRow | null, sends: SlackSendRow[], links: { id: string; expires_at: string }[] = []): SlackView {
+  const via = row?.connected_via;
   return {
     connected: !!row,
     tail: row ? row.webhook_url.slice(-4) : null,
     enabled: row?.enabled === true,
     offReason: row?.off_reason ?? null,
+    channel: row?.channel ?? null, team: row?.team_name ?? null, by: row?.connected_by_name ?? null,
+    via: via === 'button' || via === 'link' || via === 'webhook' ? via : null, at: row?.connected_at ?? null,
+    links: links.map((l) => ({ id: l.id, expiresAt: l.expires_at })),
     sends: sends.filter((s) => s.status === 'sent' || s.status === 'failed').slice(0, SLACK.listSize).map((s) => ({
       id: s.id, at: s.created_at, headline: s.kind === 'test' ? 'Test' : s.headline || 'Untitled story',
       test: s.kind === 'test', ok: s.status === 'sent', detail: s.status === 'sent' ? null : s.detail,

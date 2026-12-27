@@ -54,6 +54,7 @@ import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.
 import { Route as ApiPublicSlackSendRouteImport } from './routes/api/public/slack-send'
 import { Route as ApiPublicSocialSweepRouteImport } from './routes/api/public/social-sweep'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
+import { Route as ConnectSlackTokenRouteImport } from './routes/connect.slack.$token'
 import { Route as DashboardTopicSlugRouteImport } from './routes/dashboard/topic/$slug'
 import { Route as DashboardWidgetsIndexRouteImport } from './routes/dashboard/widgets/index'
 import { Route as DashboardWidgetsTestRouteImport } from './routes/dashboard/widgets/test'
@@ -69,7 +70,7 @@ import { Route as FeedSlugSiftRouteImport } from './routes/feed/$slug/sift'
 import { Route as FeedSlugWidgetRouteImport } from './routes/feed/$slug/widget'
 import { Route as StudioHandoverTokenRouteImport } from './routes/studio/handover/$token'
 import { Route as StudioPreviewSlugRouteImport } from './routes/studio/preview/$slug'
-import { Route as ApiPublicSharePictureStoryIdRouteImport } from './routes/api/public/share-picture.$storyId'
+import { Route as ApiSlackOauthCallbackRouteImport } from './routes/api/slack/oauth/callback'
 import { Route as FeedSlugDailyDateRouteImport } from './routes/feed/$slug/daily/$date'
 import { Route as FeedSlugReviewReviewSlugRouteImport } from './routes/feed/$slug/review/$reviewSlug'
 import { Route as FeedSlugStoryStoryIdRouteImport } from './routes/feed/$slug/story/$storyId'
@@ -306,6 +307,11 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConnectSlackTokenRoute = ConnectSlackTokenRouteImport.update({
+  id: '/connect/slack/$token',
+  path: '/connect/slack/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardTopicSlugRoute = DashboardTopicSlugRouteImport.update({
   id: '/dashboard/topic/$slug',
   path: '/dashboard/topic/$slug',
@@ -384,12 +390,11 @@ const StudioPreviewSlugRoute = StudioPreviewSlugRouteImport.update({
   path: '/studio/preview/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicSharePictureStoryIdRoute =
-  ApiPublicSharePictureStoryIdRouteImport.update({
-    id: '/api/public/share-picture/$storyId',
-    path: '/api/public/share-picture/$storyId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const ApiSlackOauthCallbackRoute = ApiSlackOauthCallbackRouteImport.update({
+  id: '/api/slack/oauth/callback',
+  path: '/api/slack/oauth/callback',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedSlugDailyDateRoute = FeedSlugDailyDateRouteImport.update({
   id: '/daily/$date',
   path: '/daily/$date',
@@ -487,6 +492,7 @@ export interface FileRoutesByFullPath {
   '/api/public/slack-send': typeof ApiPublicSlackSendRoute
   '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/connect/slack/$token': typeof ConnectSlackTokenRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
   '/feed/$slug/about': typeof FeedSlugAboutRoute
@@ -502,7 +508,7 @@ export interface FileRoutesByFullPath {
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
   '/dashboard/widgets/': typeof DashboardWidgetsIndexRoute
   '/feed/$slug/': typeof FeedSlugIndexRoute
-  '/api/public/share-picture/$storyId': typeof ApiPublicSharePictureStoryIdRoute
+  '/api/slack/oauth/callback': typeof ApiSlackOauthCallbackRoute
   '/feed/$slug/daily/$date': typeof FeedSlugDailyDateRoute
   '/feed/$slug/review/$reviewSlug': typeof FeedSlugReviewReviewSlugRoute
   '/feed/$slug/story/$storyId': typeof FeedSlugStoryStoryIdRoute
@@ -558,6 +564,7 @@ export interface FileRoutesByTo {
   '/api/public/slack-send': typeof ApiPublicSlackSendRoute
   '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/connect/slack/$token': typeof ConnectSlackTokenRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
   '/feed/$slug/about': typeof FeedSlugAboutRoute
@@ -573,7 +580,7 @@ export interface FileRoutesByTo {
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
   '/dashboard/widgets': typeof DashboardWidgetsIndexRoute
   '/feed/$slug': typeof FeedSlugIndexRoute
-  '/api/public/share-picture/$storyId': typeof ApiPublicSharePictureStoryIdRoute
+  '/api/slack/oauth/callback': typeof ApiSlackOauthCallbackRoute
   '/feed/$slug/daily/$date': typeof FeedSlugDailyDateRoute
   '/feed/$slug/review/$reviewSlug': typeof FeedSlugReviewReviewSlugRoute
   '/feed/$slug/story/$storyId': typeof FeedSlugStoryStoryIdRoute
@@ -631,6 +638,7 @@ export interface FileRoutesById {
   '/api/public/slack-send': typeof ApiPublicSlackSendRoute
   '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/connect/slack/$token': typeof ConnectSlackTokenRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
   '/dashboard/widgets/test': typeof DashboardWidgetsTestRoute
   '/feed/$slug/about': typeof FeedSlugAboutRoute
@@ -646,7 +654,7 @@ export interface FileRoutesById {
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
   '/dashboard/widgets/': typeof DashboardWidgetsIndexRoute
   '/feed/$slug/': typeof FeedSlugIndexRoute
-  '/api/public/share-picture/$storyId': typeof ApiPublicSharePictureStoryIdRoute
+  '/api/slack/oauth/callback': typeof ApiSlackOauthCallbackRoute
   '/feed/$slug/daily/$date': typeof FeedSlugDailyDateRoute
   '/feed/$slug/review/$reviewSlug': typeof FeedSlugReviewReviewSlugRoute
   '/feed/$slug/story/$storyId': typeof FeedSlugStoryStoryIdRoute
@@ -705,6 +713,7 @@ export interface FileRouteTypes {
     | '/api/public/slack-send'
     | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
+    | '/connect/slack/$token'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
     | '/feed/$slug/about'
@@ -720,7 +729,7 @@ export interface FileRouteTypes {
     | '/studio/preview/$slug'
     | '/dashboard/widgets/'
     | '/feed/$slug/'
-    | '/api/public/share-picture/$storyId'
+    | '/api/slack/oauth/callback'
     | '/feed/$slug/daily/$date'
     | '/feed/$slug/review/$reviewSlug'
     | '/feed/$slug/story/$storyId'
@@ -776,6 +785,7 @@ export interface FileRouteTypes {
     | '/api/public/slack-send'
     | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
+    | '/connect/slack/$token'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
     | '/feed/$slug/about'
@@ -791,7 +801,7 @@ export interface FileRouteTypes {
     | '/studio/preview/$slug'
     | '/dashboard/widgets'
     | '/feed/$slug'
-    | '/api/public/share-picture/$storyId'
+    | '/api/slack/oauth/callback'
     | '/feed/$slug/daily/$date'
     | '/feed/$slug/review/$reviewSlug'
     | '/feed/$slug/story/$storyId'
@@ -848,6 +858,7 @@ export interface FileRouteTypes {
     | '/api/public/slack-send'
     | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
+    | '/connect/slack/$token'
     | '/dashboard/topic/$slug'
     | '/dashboard/widgets/test'
     | '/feed/$slug/about'
@@ -863,7 +874,7 @@ export interface FileRouteTypes {
     | '/studio/preview/$slug'
     | '/dashboard/widgets/'
     | '/feed/$slug/'
-    | '/api/public/share-picture/$storyId'
+    | '/api/slack/oauth/callback'
     | '/feed/$slug/daily/$date'
     | '/feed/$slug/review/$reviewSlug'
     | '/feed/$slug/story/$storyId'
@@ -921,12 +932,13 @@ export interface RootRouteChildren {
   ApiPublicSlackSendRoute: typeof ApiPublicSlackSendRoute
   ApiPublicSocialSweepRoute: typeof ApiPublicSocialSweepRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
+  ConnectSlackTokenRoute: typeof ConnectSlackTokenRoute
   DashboardTopicSlugRoute: typeof DashboardTopicSlugRoute
   DashboardWidgetsTestRoute: typeof DashboardWidgetsTestRoute
   StudioHandoverTokenRoute: typeof StudioHandoverTokenRoute
   StudioPreviewSlugRoute: typeof StudioPreviewSlugRoute
   DashboardWidgetsIndexRoute: typeof DashboardWidgetsIndexRoute
-  ApiPublicSharePictureStoryIdRoute: typeof ApiPublicSharePictureStoryIdRoute
+  ApiSlackOauthCallbackRoute: typeof ApiSlackOauthCallbackRoute
   FeedTopicSlugIndexRoute: typeof FeedTopicSlugIndexRoute
   ApiPublicFeedApiV1EventsRoute: typeof ApiPublicFeedApiV1EventsRoute
   DashboardTopicSlugSettingsSectionRoute: typeof DashboardTopicSlugSettingsSectionRoute
@@ -1251,6 +1263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/connect/slack/$token': {
+      id: '/connect/slack/$token'
+      path: '/connect/slack/$token'
+      fullPath: '/connect/slack/$token'
+      preLoaderRoute: typeof ConnectSlackTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard/topic/$slug': {
       id: '/dashboard/topic/$slug'
       path: '/dashboard/topic/$slug'
@@ -1356,11 +1375,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioPreviewSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/share-picture/$storyId': {
-      id: '/api/public/share-picture/$storyId'
-      path: '/api/public/share-picture/$storyId'
-      fullPath: '/api/public/share-picture/$storyId'
-      preLoaderRoute: typeof ApiPublicSharePictureStoryIdRouteImport
+    '/api/slack/oauth/callback': {
+      id: '/api/slack/oauth/callback'
+      path: '/api/slack/oauth/callback'
+      fullPath: '/api/slack/oauth/callback'
+      preLoaderRoute: typeof ApiSlackOauthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/feed/$slug/daily/$date': {
@@ -1514,12 +1533,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicSlackSendRoute: ApiPublicSlackSendRoute,
   ApiPublicSocialSweepRoute: ApiPublicSocialSweepRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
+  ConnectSlackTokenRoute: ConnectSlackTokenRoute,
   DashboardTopicSlugRoute: DashboardTopicSlugRoute,
   DashboardWidgetsTestRoute: DashboardWidgetsTestRoute,
   StudioHandoverTokenRoute: StudioHandoverTokenRoute,
   StudioPreviewSlugRoute: StudioPreviewSlugRoute,
   DashboardWidgetsIndexRoute: DashboardWidgetsIndexRoute,
-  ApiPublicSharePictureStoryIdRoute: ApiPublicSharePictureStoryIdRoute,
+  ApiSlackOauthCallbackRoute: ApiSlackOauthCallbackRoute,
   FeedTopicSlugIndexRoute: FeedTopicSlugIndexRoute,
   ApiPublicFeedApiV1EventsRoute: ApiPublicFeedApiV1EventsRoute,
   DashboardTopicSlugSettingsSectionRoute:

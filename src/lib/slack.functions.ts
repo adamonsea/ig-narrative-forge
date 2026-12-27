@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { feedSlackAction, type SlackReply } from "./slack.server";
+import { feedSlackAction, slackLinkGo, slackLinkPage, type SlackReply } from "./slack.server";
 import { userManagesFeed } from "./social.server";
 
 const input = z.intersection(
@@ -12,6 +13,9 @@ const input = z.intersection(
     z.object({ action: z.literal("toggle"), on: z.boolean() }),
     z.object({ action: z.literal("remove") }),
     z.object({ action: z.literal("test") }),
+    z.object({ action: z.literal("start") }),
+    z.object({ action: z.literal("makeLink") }),
+    z.object({ action: z.literal("cancelLink"), linkId: z.string().uuid() }),
   ]),
 );
 
@@ -23,5 +27,18 @@ export const feedSlack = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!(await userManagesFeed(supabaseAdmin, context.userId, data.topicId))) return { ok: false, error: "Not allowed" };
     const { topicId, ...action } = data;
-    return feedSlackAction(topicId, action);
+    return feedSlackAction(topicId, action, { userId: context.userId, host: siteHost() });
   });
+
+const siteHost = () => getRequestHeader("x-forwarded-host") ?? getRequestHeader("host") ?? null;
+const token = z.object({ token: z.string().max(200) });
+
+/** The public connect page. No sign-in: returns a valid link's feed name and icon, or null. Nothing else about the feed. */
+export const slackLinkInfo = createServerFn({ method: "GET" })
+  .inputValidator((v: unknown) => token.parse(v))
+  .handler(async ({ data }) => slackLinkPage(data.token));
+
+/** Add to Slack on the public connect page. No sign-in: the link itself is the permission, for its one feed. */
+export const slackLinkStart = createServerFn({ method: "POST" })
+  .inputValidator((v: unknown) => token.parse(v))
+  .handler(async ({ data }) => ({ go: await slackLinkGo(data.token, siteHost()) }));

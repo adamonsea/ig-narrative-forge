@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { pushTrouble } from "../_shared/pushRules.ts";
 import { EMAIL_FAILED_MESSAGE, emailAlertLines } from "../_shared/emailSendRules.ts";
 import { SLACK_FAILED_MESSAGE, slackAlertLines } from "../_shared/slackRules.ts";
+import { SHARE_RENDER_MESSAGE, shareRenderAlertLine } from "../_shared/sharePicture.ts";
 import { Resend } from "npm:resend@4.0.0";
 import { capacityWarnings, firecrawlUsedToday, isBlockedReason } from "../_shared/capacityWarnings.ts";
 import { isReaderFault } from "../_shared/eventSourceFailures.ts";
@@ -264,7 +265,12 @@ async function checkPush(supabase: any, resendApiKey: string | undefined) {
       .eq("level", "error").eq("function_name", "slack-send").eq("message", SLACK_FAILED_MESSAGE)
       .gte("created_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString()).limit(200);
     const slackLines = slackAlertLines((slackRows ?? []) as any[]);
-    if (!failed.length && !stuck.length && !emailLines.length && !slackLines.length) return null;
+    // JPG copies made by storage's own conversion this calendar month, against Supabase's included allowance.
+    const monthStart = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
+    const { count: renderCount } = await supabase.from("system_logs").select("id", { count: "exact", head: true })
+      .eq("function_name", "share-copy").eq("message", SHARE_RENDER_MESSAGE).gte("created_at", monthStart);
+    const renderLine = shareRenderAlertLine(renderCount ?? 0);
+    if (!failed.length && !stuck.length && !emailLines.length && !slackLines.length && !renderLine) return null;
     const line = (r: any, what: string) => `<li>${escapeHtml(String(r.topics?.name ?? "A feed"))}, ${escapeHtml(String(r.notification_type))}: ${what}</li>`;
     const items = [
       ...failed.map((r: any) => line(r, `${r.delivered} of ${r.devices} delivered. Answers: ${escapeHtml(JSON.stringify(r.statuses ?? {}))}`)),
@@ -275,8 +281,8 @@ async function checkPush(supabase: any, resendApiKey: string | undefined) {
     if (resendApiKey) {
       await new Resend(resendApiKey).emails.send({
         from: "Curatr <noreply@curatr.pro>", to: [OWNER_EMAIL],
-        subject: `Reader emails or notifications not arriving (${failed.length + stuck.length + emailLines.length + slackLines.length})`,
-        html: `${emailItems ? `<p>These email sends failed in the last 24 hours. Nobody received them.</p><ul>${emailItems}</ul>` : ""}${slackItems ? `<p>These Slack posts failed in the last 24 hours.</p><ul>${slackItems}</ul>` : ""}${items ? `<p>Reader notifications had trouble in the last 24 hours. No reader's sign-up was changed.</p><ul>${items}</ul>` : ""}`,
+        subject: failed.length + stuck.length + emailLines.length + slackLines.length ? `Reader emails or notifications not arriving (${failed.length + stuck.length + emailLines.length + slackLines.length})` : 'JPG copies: storage allowance nearly used',
+        html: `${emailItems ? `<p>These email sends failed in the last 24 hours. Nobody received them.</p><ul>${emailItems}</ul>` : ""}${slackItems ? `<p>These Slack posts failed in the last 24 hours.</p><ul>${slackItems}</ul>` : ""}${renderLine ? `<p>${escapeHtml(renderLine)}</p>` : ""}${items ? `<p>Reader notifications had trouble in the last 24 hours. No reader's sign-up was changed.</p><ul>${items}</ul>` : ""}`,
       });
     }
     await supabase.from("queue_alert_log").upsert([{ alert_key: key, last_notified_at: new Date().toISOString() }], { onConflict: "alert_key" });

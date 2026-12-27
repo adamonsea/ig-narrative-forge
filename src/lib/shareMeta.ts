@@ -5,7 +5,6 @@
  * Reads only public topic/story fields with the publishable key.
  */
 import { currentFeedSlug } from '../../supabase/functions/_shared/feedSlug';
-import { isPublisherCopy, sharePictureUrl, storedFile } from './sharePicture';
 import { feedInstallBranding, type FeedInstallBranding, type FeedInstallTopic } from './feedManifest';
 export const SUPABASE_URL = "https://fpoywkjgdapgjtdeooak.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY =
@@ -84,7 +83,7 @@ interface StoryPictureRow {
 
 /**
  * A story's preview picture: its JPG copy with its real size (WebP fails in LinkedIn, Outlook and Slack).
- * A picture of ours with no copy yet goes through /api/public/share-picture, which makes and stores it.
+ * A story with no copy keeps its WebP: previews never make one, because crawlers can ask for thousands of old pages.
  */
 export function storyPreviewPicture(story: StoryPictureRow | null | undefined, fallback: string | null): Pick<ShareMeta, "image" | "imageWidth" | "imageHeight"> {
   const cover = story?.cover_illustration_url || null;
@@ -93,9 +92,6 @@ export function storyPreviewPicture(story: StoryPictureRow | null | undefined, f
       image: story.cover_share_url,
       ...(story.cover_share_width && story.cover_share_height ? { imageWidth: story.cover_share_width, imageHeight: story.cover_share_height } : {}),
     };
-  }
-  if (story && cover && storedFile(cover, SUPABASE_URL) && !isPublisherCopy(cover) && !sharePictureUrl(cover, null)) {
-    return { image: `${SITE_URL}/api/public/share-picture/${story.id}` };
   }
   return { image: cover || fallback };
 }

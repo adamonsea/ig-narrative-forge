@@ -1,3 +1,4 @@
+import { encodeShareJpeg } from '../_shared/jpegEncode.ts';
 import { shareFields } from '../_shared/sharePicture.ts';
 import { pictureBrief, sceneDirection, compositionRule } from '../_shared/pictureVariety.ts'
 import { userOwnsTopic } from '../_shared/auth.ts'
@@ -1749,7 +1750,7 @@ ${TRADEMARK_RULE}`;
     };
 
     // The JPG copy for Slack, previews, RSS and email, saved in the same write as the picture.
-    if (!isPreview) Object.assign(updateData, await shareFields(supabase, Deno.env.get('SUPABASE_URL') ?? '', imageUrl));
+    if (!isPreview) Object.assign(updateData, await shareFields(supabase, Deno.env.get('SUPABASE_URL') ?? '', imageUrl, fetch, { bytes: imageData, encode: encodeShareJpeg }));
 
     // Count replacements of an existing image so the soft cap can be enforced.
     if (isRegeneration) {

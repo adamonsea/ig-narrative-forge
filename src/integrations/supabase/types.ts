@@ -2761,29 +2761,50 @@ export type Database = {
       }
       feed_slack: {
         Row: {
+          channel: string | null
+          channel_id: string | null
+          connected_at: string | null
+          connected_by: string | null
+          connected_by_name: string | null
+          connected_via: string | null
           created_at: string
           enabled: boolean
           enabled_at: string | null
           off_reason: string | null
+          team_name: string | null
           topic_id: string
           updated_at: string
           webhook_url: string
         }
         ComputedFields: never
         Insert: {
+          channel?: string | null
+          channel_id?: string | null
+          connected_at?: string | null
+          connected_by?: string | null
+          connected_by_name?: string | null
+          connected_via?: string | null
           created_at?: string
           enabled?: boolean
           enabled_at?: string | null
           off_reason?: string | null
+          team_name?: string | null
           topic_id: string
           updated_at?: string
           webhook_url: string
         }
         Update: {
+          channel?: string | null
+          channel_id?: string | null
+          connected_at?: string | null
+          connected_by?: string | null
+          connected_by_name?: string | null
+          connected_via?: string | null
           created_at?: string
           enabled?: boolean
           enabled_at?: string | null
           off_reason?: string | null
+          team_name?: string | null
           topic_id?: string
           updated_at?: string
           webhook_url?: string
@@ -2800,6 +2821,71 @@ export type Database = {
             foreignKeyName: "feed_slack_topic_id_fkey"
             columns: ["topic_id"]
             isOneToOne: true
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feed_slack_connects: {
+        Row: {
+          cancelled_at: string | null
+          created_at: string
+          created_by: string | null
+          expires_at: string
+          id: string
+          kind: string
+          link_id: string | null
+          redirect_uri: string | null
+          token_hash: string
+          topic_id: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at: string
+          id?: string
+          kind: string
+          link_id?: string | null
+          redirect_uri?: string | null
+          token_hash: string
+          topic_id: string
+          used_at?: string | null
+        }
+        Update: {
+          cancelled_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          expires_at?: string
+          id?: string
+          kind?: string
+          link_id?: string | null
+          redirect_uri?: string | null
+          token_hash?: string
+          topic_id?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feed_slack_connects_link_id_fkey"
+            columns: ["link_id"]
+            isOneToOne: false
+            referencedRelation: "feed_slack_connects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_slack_connects_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_slack_connects_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
             referencedRelation: "topics"
             referencedColumns: ["id"]
           },

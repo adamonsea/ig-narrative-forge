@@ -1,3 +1,4 @@
+import { encodeShareJpeg } from '../_shared/jpegEncode.ts';
 import { shareFields } from '../_shared/sharePicture.ts';
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
@@ -184,7 +185,7 @@ serve(async (req) => {
       .from('stories')
       .update({ 
         cover_illustration_url: publicUrl,
-        ...(await shareFields(supabase, supabaseUrl ?? '', publicUrl)),
+        ...(await shareFields(supabase, supabaseUrl ?? '', publicUrl, fetch, { encode: encodeShareJpeg })),
         updated_at: new Date().toISOString()
       })
       .eq('id', storyId);
