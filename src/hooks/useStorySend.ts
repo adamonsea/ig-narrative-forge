@@ -15,6 +15,8 @@ export function useStorySend(topicId?: string) {
     queryKey: key(topicId),
     enabled: Boolean(topicId),
     staleTime: 60_000,
+    // A send waiting for its picture: look again until it has gone.
+    refetchInterval: (q) => (q.state.data?.waiting?.length ? 10_000 : false),
     queryFn: async (): Promise<SendBoard | null> => (await call({ data: { topicId: topicId!, action: "board" } })).board ?? null,
   });
   /** Sends now; throws a plain sentence ("Already sent 14:02") when it didn't go. */

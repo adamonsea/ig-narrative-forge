@@ -6,9 +6,10 @@
  * sends a story to a channel twice. Rules: slackRules.ts. Storage is passed in.
  */
 import { KNOWN_PUBLICATIONS } from './publisherNames.ts';
+import { feedAllowsAutoPictures, needsPublishIllustration } from './illustration-gate.ts';
 import { ensureShareCopy, sharePictureUrl } from './sharePicture.ts';
 import {
-  SLACK, SLACK_FAILED_MESSAGE, ownPicture, postToSlack, skipReason, slackFeedIcon, storyMessage, storyText, testMessage,
+  SLACK, SLACK_FAILED_MESSAGE, ownPicture, postToSlack, skipReason, slackFeedIcon, storyMessage, storyText, testMessage, waitForPicture,
   type SlackMode, type SlackResult, type SlideText,
 } from './slackRules.ts';
 
@@ -30,6 +31,8 @@ export interface SlackStory {
   /** The picture's JPG copy (Slack shows no WebP), made by the store the first time it's needed. */
   share?: string | null | undefined;
   sourceDate: string | null; arrival: string | null;
+  /** Set when the story has no picture: whether the publisher's rules give it one, when it went live, and a picture job running now. */
+  picture?: { expected: boolean; publishedAt: string | null; jobAt: string | null } | undefined;
 }
 export interface SlackStore {
   /** Take every waiting story send, each by one caller only. */
@@ -38,6 +41,8 @@ export interface SlackStore {
   dest(slackId: string, topicId: string): Promise<SlackFeed | null>;
   story(send: QueuedSend): Promise<SlackStory | null>;
   finish(id: string, status: 'sent' | 'failed' | 'skipped', detail: string): Promise<void>;
+  /** Back to waiting, for its picture; the queue looks again each minute and when the picture is saved. */
+  hold?(id: string): Promise<void>;
   switchOff(slackId: string, reason: string): Promise<void>;
   logFailure(topicId: string, feedName: string, reason: string, channel?: string | null): Promise<void>;
   /** A recent picture of the feed's own, as a JPG, for the test card. */
@@ -46,7 +51,7 @@ export interface SlackStore {
    * A hand-picked send: takes the one slot a story has per channel. `already` when it has gone there
    * (or is going now), by any route; null when the story isn't one of this feed's.
    */
-  claimHand?(dest: SlackFeed, storyId: string): Promise<{ send: QueuedSend } | { already: string | null } | null>;
+  claimHand?(dest: SlackFeed, storyId: string): Promise<{ send: QueuedSend } | { already: string | null; waiting?: boolean } | null>;
 }
 export interface SendDeps {
   siteUrl: string; supabaseUrl: string;
@@ -55,10 +60,10 @@ export interface SendDeps {
   timeoutMs?: number | undefined;
 }
 
-type Outcome = { status: 'sent' | 'failed' | 'skipped'; detail: string };
+type Outcome = { status: 'sent' | 'failed' | 'skipped' | 'held'; detail: string };
 /** One story to one channel. Its own retry, failure record and switch-off: nothing here touches another channel. */
 async function deliverOne(store: SlackStore, send: QueuedSend, deps: SendDeps): Promise<Outcome> {
-  const done = async (status: Outcome['status'], detail: string): Promise<Outcome> => { await store.finish(send.id, status, detail); return { status, detail }; };
+  const done = async (status: 'sent' | 'failed' | 'skipped', detail: string): Promise<Outcome> => { await store.finish(send.id, status, detail); return { status, detail }; };
   try {
     const feed = send.slack_id ? await store.dest(send.slack_id, send.topic_id) : null;
     const story = feed ? await store.story(send) : null;
@@ -67,6 +72,12 @@ async function deliverOne(store: SlackStore, send: QueuedSend, deps: SendDeps): 
       sourceDate: story?.sourceDate, arrival: story?.arrival, now: (deps.now ?? Date.now)(), mode: feed.mode, hand: send.route === 'hand',
     });
     if (skip || !feed || !story) return await done('skipped', skip ?? 'No longer live');
+    // A picture still on its way: the send waits in the queue, up to three minutes, and nothing is posted yet.
+    const p = story.picture;
+    if (p && store.hold && waitForPicture({
+      hasPicture: Boolean(story.cover), expected: p.expected, jobAt: p.jobAt, now: (deps.now ?? Date.now)(),
+      publishedAt: p.publishedAt ?? (send.route === 'hand' ? null : send.created_at),
+    })) { await store.hold(send.id); return { status: 'held', detail: SLACK.waiting }; }
     const { headline, summary } = storyText(story.slides, story.title);
     const r = await postToSlack(feed.webhook_url, storyMessage({
       headline, summary, source: story.source,
@@ -85,16 +96,20 @@ async function deliverOne(store: SlackStore, send: QueuedSend, deps: SendDeps): 
   }
 }
 
-export async function deliverQueued(store: SlackStore, deps: SendDeps): Promise<{ sent: number; failed: number; skipped: number }> {
-  const out = { sent: 0, failed: 0, skipped: 0 };
-  for (const send of await store.claim()) out[(await deliverOne(store, send, deps)).status]++;
+export async function deliverQueued(store: SlackStore, deps: SendDeps): Promise<{ sent: number; failed: number; skipped: number; held?: number }> {
+  const out: { sent: number; failed: number; skipped: number; held?: number } = { sent: 0, failed: 0, skipped: 0 };
+  for (const send of await store.claim()) {
+    const { status } = await deliverOne(store, send, deps);
+    if (status === 'held') out.held = (out.held ?? 0) + 1; else out[status]++;
+  }
   return out;
 }
 
-export type HandResult = { ok: true; at: string } | { ok: false; already?: string | null; detail: string };
+export type HandResult = { ok: true; at: string; /** Held until the story's picture is ready. */ waiting?: true } | { ok: false; already?: string | null; detail: string };
 /**
  * The owner sends one published story to one channel now, whatever the channel's mode or the story's age.
  * Never twice to the same channel: a story that has already gone there, by any route, is refused.
+ * A story whose picture is still on its way is held in the queue and sent when it is ready.
  */
 export async function sendStoryNow(store: SlackStore, o: { topicId: string; slackId: string; storyId: string }, deps: SendDeps): Promise<HandResult> {
   const dest = await store.dest(o.slackId, o.topicId);
@@ -102,9 +117,11 @@ export async function sendStoryNow(store: SlackStore, o: { topicId: string; slac
   if (!dest.enabled) return { ok: false, detail: 'That channel is switched off.' };
   const c = await store.claimHand(dest, o.storyId);
   if (!c) return { ok: false, detail: 'That story is no longer live.' };
-  if ('already' in c) return { ok: false, already: c.already, detail: c.already ? 'Already sent' : 'Being sent now' };
+  const at = new Date((deps.now ?? Date.now)()).toISOString();
+  if ('already' in c) return c.waiting ? { ok: true, at, waiting: true } : { ok: false, already: c.already, detail: c.already ? 'Already sent' : 'Being sent now' };
   const r = await deliverOne(store, c.send, deps);
-  return r.status === 'sent' ? { ok: true, at: new Date((deps.now ?? Date.now)()).toISOString() }
+  if (r.status === 'held') return { ok: true, at, waiting: true };
+  return r.status === 'sent' ? { ok: true, at }
     : { ok: false, detail: r.status === 'skipped' ? 'That story is no longer live.' : r.detail };
 }
 
@@ -125,7 +142,7 @@ export function supabaseSlackStore(db: any, supabaseUrl = ''): SlackStore {
   const jpg = async (s: any): Promise<string | null> => ownPicture(s.cover_illustration_url, s.illustration_generated_at, supabaseUrl)
     ? ((await ensureShareCopy(db, supabaseUrl, s).catch(() => null))?.cover_share_url ?? null) : null;
   const readStory = async (send: QueuedSend) => {
-    const cols = 'id, title, status, is_published, publication_name, cover_illustration_url, ' + SHARE_COLS + ', illustration_generated_at, topic_articles!inner(topic_id, created_at, source_id, shared_article_content(published_at, source_domain)), slides(slide_number, content)';
+    const cols = 'id, title, status, is_published, published_at, skip_auto_illustration, illustration_claimed_at, publication_name, cover_illustration_url, ' + SHARE_COLS + ', illustration_generated_at, topic_articles!inner(topic_id, created_at, source_id, shared_article_content(published_at, source_domain)), slides(slide_number, content)';
     const base = () => db.from('stories').select(cols).eq('topic_articles.topic_id', send.topic_id);
     let { data } = send.story_id ? await base().eq('id', send.story_id).maybeSingle() : { data: null };
     if (!data && send.topic_article_id) ({ data } = await base().eq('topic_article_id', send.topic_article_id).eq('is_published', true).limit(1).maybeSingle());
@@ -164,7 +181,7 @@ export function supabaseSlackStore(db: any, supabaseUrl = ''): SlackStore {
           .eq('id', was.id).in('status', ['failed', 'skipped']).select(SEND_COLS).maybeSingle();
         if (again) return { send: again as QueuedSend };
       }
-      return { already: was.status === 'sent' ? (was.finished_at ?? was.created_at) : null };
+      return { already: was.status === 'sent' ? (was.finished_at ?? was.created_at) : null, ...(was.status === 'queued' ? { waiting: true } : {}) };
     },
     async story(send) {
       let s = await readStory(send);
@@ -178,7 +195,18 @@ export function supabaseSlackStore(db: any, supabaseUrl = ''): SlackStore {
         const { data: src } = await db.from('content_sources').select('source_name').eq('id', ta.source_id).maybeSingle();
         source = src?.source_name?.trim() || null;
       }
+      // No picture yet: is one still coming? The same rules the publisher uses to give a live story its picture.
+      let picture: SlackStory['picture'];
+      if (!s.cover_illustration_url) {
+        let expected = needsPublishIllustration(s);
+        if (expected) {
+          const { data: auto } = await db.from('topic_automation_settings').select('automation_mode, auto_illustrate_in_holiday').eq('topic_id', send.topic_id).maybeSingle();
+          expected = feedAllowsAutoPictures(auto);
+        }
+        picture = { expected, publishedAt: s.published_at ?? null, jobAt: s.illustration_claimed_at ?? null };
+      }
       return {
+        picture,
         id: s.id, title: s.title, live: s.is_published === true && s.status === 'published', slides: s.slides ?? [],
         cover: s.cover_illustration_url, generatedAt: s.illustration_generated_at, share: await jpg(s),
         source: source || KNOWN_PUBLICATIONS[domain] || domain || null,
@@ -187,6 +215,9 @@ export function supabaseSlackStore(db: any, supabaseUrl = ''): SlackStore {
     },
     async finish(id, status, detail) {
       await db.from('feed_slack_sends').update({ status, detail, finished_at: new Date().toISOString() }).eq('id', id);
+    },
+    async hold(id) {
+      await db.rpc('hold_slack_send', { p_id: id });
     },
     async switchOff(slackId, reason) {
       await db.from('feed_slack').update({ enabled: false, off_reason: reason }).eq('id', slackId);

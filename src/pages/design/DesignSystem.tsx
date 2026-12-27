@@ -376,6 +376,7 @@ export default function DesignSystem() {
               <SendButton
                 destinations={[{ id: "a", kind: "slack", label: "#news · Acme" }, { id: "b", kind: "slack", label: "#clients · Acme" }]}
                 sent={[{ storyId: "s", destinationId: "b", label: "#clients", at: "2026-12-27T14:02:00Z" }]}
+                waiting={["a"]}
                 onSend={async () => {}}
               />
             </Spec>

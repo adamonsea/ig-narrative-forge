@@ -43,7 +43,7 @@ export async function feedSlackAction(topicId: string, a: SlackAction, who: Slac
     const list = (rows ?? []) as SlackRow[];
     const sends = (await Promise.all(list.map(async (r) => {
       const { data } = await db.from("feed_slack_sends").select("id, kind, headline, status, detail, created_at, slack_id").eq("topic_id", topicId).eq("slack_id", r.id)
-        .in("status", ["sent", "failed"]).order("created_at", { ascending: false }).limit(SLACK.listSize);
+        .or("status.in.(sent,failed),kind.eq.skip").order("created_at", { ascending: false }).limit(SLACK.listSize);
       return (data ?? []) as SlackSendRow[];
     }))).flat();
     return slackView(list, sends, links);
@@ -102,13 +102,16 @@ export interface SendReply { ok: boolean; error?: string; board?: SendBoard; alr
 export async function storySendAction(topicId: string, a: SendAction): Promise<SendReply> {
   const db = await admin();
   const board = async (): Promise<SendBoard> => {
-    const [{ data: rows }, { data: sent }] = await Promise.all([
+    const [{ data: rows }, { data: sent }, { data: held }] = await Promise.all([
       db.from("feed_slack").select("id, webhook_url, channel, team_name").eq("topic_id", topicId).eq("enabled", true).order("connected_at", { ascending: true, nullsFirst: true }),
       db.from("feed_slack_sends").select("story_id, slack_id, channel, finished_at, created_at").eq("topic_id", topicId).eq("kind", "story").eq("status", "sent")
         .not("story_id", "is", null).order("created_at", { ascending: false }).limit(500),
+      db.from("feed_slack_sends").select("story_id, slack_id").eq("topic_id", topicId).eq("kind", "story").in("status", ["queued", "sending"])
+        .not("story_id", "is", null).not("slack_id", "is", null).limit(100),
     ]);
     return {
       destinations: (rows ?? []).map((r: any) => ({ id: r.id as string, kind: "slack" as const, label: channelLabel(r) })),
+      waiting: (held ?? []).map((h: any) => ({ storyId: h.story_id as string, destinationId: h.slack_id as string })),
       sent: (sent ?? []).map((s: any) => ({ storyId: s.story_id as string, destinationId: (s.slack_id ?? null) as string | null, label: channelName(s.channel), at: (s.finished_at ?? s.created_at) as string })),
     };
   };

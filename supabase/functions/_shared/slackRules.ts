@@ -16,6 +16,10 @@ export const SLACK = {
   gone: 'Slack says this address no longer exists',
   full: 'Up to 5 channels per feed.',
   duplicate: 'Already connected',
+  /** How long a story waits for its picture before it is sent without one. */
+  pictureWaitMs: 180_000,
+  waiting: 'Waiting for the picture',
+  waitingMenu: 'Sending when the picture is ready',
 } as const;
 /** How a channel gets its stories: every new one as it is published, or only the ones the owner sends by hand. */
 export type SlackMode = 'auto' | 'hand';
@@ -141,6 +145,22 @@ export function skipReason(i: {
   return age !== null && age > SLACK.maxAgeHours ? 'Over 72 hours old' : null;
 }
 
+/**
+ * Whether a story's post waits for its picture: it has none yet, and one is still on its way, either the
+ * automatic picture a newly published story gets (`expected`, the publisher's own rule) or a picture job
+ * running now. Three minutes from the later of the two, then it goes without.
+ */
+export function waitForPicture(i: {
+  hasPicture: boolean; expected: boolean; publishedAt?: string | null | undefined; jobAt?: string | null | undefined; now: number;
+}): boolean {
+  if (i.hasPicture) return false;
+  const within = (t: string | null | undefined) => {
+    const ms = t ? Date.parse(t) : NaN;
+    return Number.isFinite(ms) && i.now - ms < SLACK.pictureWaitMs;
+  };
+  return (i.expected && within(i.publishedAt)) || within(i.jobAt);
+}
+
 /** "#channel · Workspace", or the last 4 characters of a pasted address. Never the address. */
 export function channelLabel(c: { channel?: string | null | undefined; team_name?: string | null | undefined; webhook_url?: string | undefined }): string {
   const name = c.channel ? `#${c.channel.replace(/^#/, '')}` : c.webhook_url ? `Webhook …${c.webhook_url.slice(-4)}` : 'Slack channel';
@@ -156,7 +176,7 @@ export interface SlackChannelView {
   /** `by` is a person's name; `via` says how it was connected. */
   by: string | null; via: 'button' | 'link' | 'webhook' | null; at: string | null;
   /** The last 10 posts to this channel; the first is its last result. */
-  sends: { id: string; at: string; headline: string; test: boolean; ok: boolean; detail: string | null }[];
+  sends: { id: string; at: string; headline: string; test: boolean; ok: boolean; detail: string | null; /** Left out: this source item had already gone to the channel. */ skipped?: true }[];
 }
 export interface SlackView {
   channels: SlackChannelView[];
@@ -179,9 +199,10 @@ export function slackView(rows: SlackRow[], sends: SlackSendRow[], links: { id: 
         id: row.id, label: channelLabel(row), channel: row.channel ?? null, team: row.team_name ?? null, tail: row.webhook_url.slice(-4),
         mode: row.mode === 'hand' ? 'hand' : 'auto', enabled: row.enabled === true, offReason: row.off_reason ?? null,
         by: row.connected_by_name ?? null, via: via === 'button' || via === 'link' || via === 'webhook' ? via : null, at: row.connected_at ?? null,
-        sends: sends.filter((s) => s.slack_id === row.id && (s.status === 'sent' || s.status === 'failed')).slice(0, SLACK.listSize).map((s) => ({
+        sends: sends.filter((s) => s.slack_id === row.id && (s.status === 'sent' || s.status === 'failed' || s.kind === 'skip')).slice(0, SLACK.listSize).map((s) => ({
           id: s.id, at: s.created_at, headline: s.kind === 'test' ? 'Test' : s.headline || 'Untitled story',
-          test: s.kind === 'test', ok: s.status === 'sent', detail: s.status === 'sent' ? null : s.detail,
+          test: s.kind === 'test', ok: s.status === 'sent', detail: s.kind === 'skip' ? 'Already sent' : s.status === 'sent' ? null : s.detail,
+          ...(s.kind === 'skip' ? { skipped: true as const } : {}),
         })),
       };
     }),
@@ -196,7 +217,11 @@ export function slackView(rows: SlackRow[], sends: SlackSendRow[], links: { id: 
  */
 export interface SendDestination { id: string; kind: 'slack'; label: string }
 export interface StorySent { storyId: string; destinationId: string | null; label: string; at: string }
-export interface SendBoard { destinations: SendDestination[]; sent: StorySent[] }
+export interface SendBoard {
+  destinations: SendDestination[]; sent: StorySent[];
+  /** Hand-picked or automatic sends still waiting, e.g. for the story's picture. */
+  waiting?: { storyId: string; destinationId: string }[] | undefined;
+}
 export const alreadySent = (at: string, fmt: (iso: string) => string) => `Already sent ${fmt(at)}`;
 
 /** One plain line per failed Slack post for the daily alert email. */

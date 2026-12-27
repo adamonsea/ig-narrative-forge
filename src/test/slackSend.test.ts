@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { isSlackWebhook, skipReason, slackAlertLines, slackView, storyText } from "@/lib/slackRules";
+import { isSlackWebhook, skipReason, slackAlertLines, slackView, storyText, waitForPicture } from "@/lib/slackRules";
 import { deliverQueued, sendStoryNow, sendTest, type QueuedSend, type SlackFeed, type SlackStore, type SlackStory } from "../../supabase/functions/_shared/slackSend";
 
 // A stand-in Slack: a local server that records what it is sent. Never the real Slack.
@@ -72,6 +72,8 @@ function world() {
     async dest(id, topic) { const f = feeds.get(id); return f && f.topic_id === topic ? { ...f } : null; },
     async story(send) { return stories.get(send.story_id ?? "") ?? [...stories.values()].find((s) => s.topic_article_id === send.topic_article_id && s.live) ?? null; },
     async finish(id, status, detail) { const s = sends.find((x) => x.id === id)!; if (s.status === "sending") { s.status = status; s.detail = detail; s.finished_at = new Date(NOW).toISOString(); } },
+    // Mirrors hold_slack_send: only a send in hand goes back to waiting.
+    async hold(id) { const s = sends.find((x) => x.id === id)!; if (s.status === "sending") { s.status = "queued"; s.detail = "Waiting for the picture"; } },
     async switchOff(id, reason) { const f = feeds.get(id)!; f.enabled = false; f.off_reason = reason; },
     async logFailure(topicId, feed, reason, channel) { logs.push({ topicId, feed, reason, channel: channel ?? null }); },
     // Mirrors the unique index: one slot per channel and source item, whatever route took it.
@@ -79,7 +81,7 @@ function world() {
       const s = stories.get(storyId);
       if (!s || s.topic_id !== dest.topic_id || !s.live) return null;
       const was = taken(dest.id, s.topic_article_id);
-      if (was && was.status !== "failed" && was.status !== "skipped") return { already: was.status === "sent" ? was.finished_at ?? was.created_at : null };
+      if (was && was.status !== "failed" && was.status !== "skipped") return { already: was.status === "sent" ? was.finished_at ?? was.created_at : null, ...(was.status === "queued" ? { waiting: true } : {}) };
       const send: Send = was ?? { id: `send-${sends.length + 1}`, topic_id: s.topic_id, slack_id: dest.id, topic_article_id: s.topic_article_id, story_id: storyId, created_at: new Date(NOW).toISOString(), status: "sending", detail: null };
       send.status = "sending"; send.route = "hand";
       if (!was) sends.push(send);
@@ -381,5 +383,92 @@ describe("several channels and a hand-picked Send", () => {
     // Next story: only the channel still on gets it.
     w.addStory("s2", A, "art2"); w.publish("s2"); await w.run();
     expect(got).toHaveLength(2);
+  });
+});
+
+describe("waiting for the picture", () => {
+  const at = (ms: number) => new Date(NOW + ms).toISOString();
+  // A newly published story with no picture yet, and one on its way under the publisher's rules.
+  const noPictureYet = (w: ReturnType<typeof world>, id: string, o: Partial<Story> = {}) =>
+    w.addStory(id, A, `art-${id}`, { cover: null, generatedAt: null, share: null, picture: { expected: true, publishedAt: at(0), jobAt: null }, ...o });
+  const pictureArrives = (w: ReturnType<typeof world>, id: string) => Object.assign(w.stories.get(id)!, {
+    cover: `${SUPA}/storage/v1/object/public/visuals/story-${id}.webp`, generatedAt: at(0),
+    share: `${SUPA}/storage/v1/object/public/visuals/story-${id}.jpg`, picture: undefined,
+  });
+  const images = () => got.map((g) => g.body.blocks.filter((b: any) => b.type === "image").map((b: any) => b.image_url));
+
+  it("a picture that arrives 30 seconds after publishing: one post, with the picture", async () => {
+    const w = world(); noPictureYet(w, "s1"); w.publish("s1");
+    expect(await w.run()).toEqual({ sent: 0, failed: 0, skipped: 0, held: 1 });
+    expect(got).toHaveLength(0);
+    expect(w.sends[0]).toMatchObject({ status: "queued", detail: "Waiting for the picture" });
+    w.deps.now = () => NOW + 30_000; pictureArrives(w, "s1");
+    expect(await w.run()).toEqual({ sent: 1, failed: 0, skipped: 0 });
+    await w.run();
+    expect(images()).toEqual([[`${SUPA}/storage/v1/object/public/visuals/story-s1.jpg`]]);
+  });
+
+  it("a picture that never comes: one post without it, at the 3-minute limit and not before", async () => {
+    const w = world(); noPictureYet(w, "s1"); w.publish("s1");
+    for (const ms of [0, 60_000, 120_000, 179_000]) { w.deps.now = () => NOW + ms; expect(await w.run()).toMatchObject({ sent: 0, held: 1 }); }
+    expect(got).toHaveLength(0);
+    w.deps.now = () => NOW + 180_000;
+    expect(await w.run()).toEqual({ sent: 1, failed: 0, skipped: 0 });
+    w.deps.now = () => NOW + 240_000; await w.run();
+    expect(images()).toEqual([[]]);
+  });
+
+  it("no picture expected: sent at once", async () => {
+    const w = world();
+    // The owner published without a picture, or Autopilot's pictures are off.
+    noPictureYet(w, "s1", { picture: { expected: false, publishedAt: at(0), jobAt: null } }); w.publish("s1");
+    expect(await w.run()).toEqual({ sent: 1, failed: 0, skipped: 0 });
+    expect(images()).toEqual([[]]);
+  });
+
+  it("a held story is never sent twice, even when the picture arrives right at the limit", async () => {
+    const w = world(); w.addChannel("a2", A, HOOK_A2); noPictureYet(w, "s1"); w.publish("s1");
+    await w.run();
+    // The picture-saved wake-up and the minute check land together, at the limit.
+    w.deps.now = () => NOW + 180_000; pictureArrives(w, "s1");
+    await Promise.all([w.run(), w.run(), w.run()]);
+    await w.run();
+    expect(got.map((g) => g.path).sort()).toEqual(["/services/TAAA/BAA2/secretAAA2abcd", "/services/TAAA/BAAA/secretAAAA1234"]);
+    expect(w.sends.map((s) => s.status)).toEqual(["sent", "sent"]);
+  });
+
+  it("a hand-picked send waits, then sends once; asking again while it waits adds nothing", async () => {
+    const w = world(); w.addChannel("a2", A, HOOK_A2, { mode: "hand" });
+    noPictureYet(w, "s1", { live: true });
+    expect(await w.hand("s1", "a2")).toMatchObject({ ok: true, waiting: true });
+    expect(await w.hand("s1", "a2")).toMatchObject({ ok: true, waiting: true });
+    expect(got).toHaveLength(0);
+    expect(w.sends).toHaveLength(1);
+    w.deps.now = () => NOW + 24_000; pictureArrives(w, "s1");
+    // The queue sends it, although the channel takes only hand-picked stories: the owner picked this one.
+    expect(await w.run()).toEqual({ sent: 1, failed: 0, skipped: 0 });
+    expect(images()).toEqual([[`${SUPA}/storage/v1/object/public/visuals/story-s1.jpg`]]);
+    expect(await w.hand("s1", "a2")).toMatchObject({ ok: false, detail: "Already sent" });
+    expect(got).toHaveLength(1);
+  });
+
+  it("waits only while a picture is really on its way", () => {
+    const base = { hasPicture: false, expected: true, publishedAt: at(0), jobAt: null, now: NOW + 60_000 };
+    expect(waitForPicture(base)).toBe(true);
+    expect(waitForPicture({ ...base, hasPicture: true })).toBe(false);
+    expect(waitForPicture({ ...base, expected: false })).toBe(false);
+    expect(waitForPicture({ ...base, now: NOW + 180_000 })).toBe(false);
+    // An older story with none expected, but a picture being made for it now.
+    expect(waitForPicture({ ...base, expected: false, publishedAt: at(-86_400_000), jobAt: at(50_000) })).toBe(true);
+    expect(waitForPicture({ ...base, publishedAt: null })).toBe(false);
+  });
+
+  it("History shows a story left out because the channel already had it", () => {
+    const v = slackView(
+      [{ id: "c1", webhook_url: HOOK_A, enabled: true, off_reason: null, channel: "ai-test" }],
+      [{ id: "k", kind: "skip", headline: "Rewrite", status: "skipped", detail: "Already sent", created_at: at(0), slack_id: "c1" },
+        { id: "q", kind: "story", headline: "Out of age", status: "skipped", detail: "Over 72 hours old", created_at: at(0), slack_id: "c1" }],
+    );
+    expect(v.channels[0]!.sends).toEqual([{ id: "k", at: at(0), headline: "Rewrite", test: false, ok: false, detail: "Already sent", skipped: true }]);
   });
 });

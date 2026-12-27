@@ -10276,6 +10276,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      hold_slack_send: { Args: { p_id: string }; Returns: boolean }
       increment_short_link_clicks: {
         Args: { link_code: string }
         Returns: undefined
@@ -10293,6 +10294,7 @@ export type Database = {
       is_story_published: { Args: { p_story_id: string }; Returns: boolean }
       is_story_visible: { Args: { story_updated_at: string }; Returns: boolean }
       is_test_visitor: { Args: { p_visitor_id: string }; Returns: boolean }
+      kick_slack_queue: { Args: Record<PropertyKey, never>; Returns: undefined }
       log_drip_feed_event: {
         Args: {
           p_details?: Json

@@ -1,5 +1,7 @@
 -- Slack queue: a story is queued once per channel, the first time it is published, for every switched-on
 -- channel in "Every new story" mode. Up to 5 channels per feed; no channel twice.
+-- A republish to a channel that already has the source item leaves a "skipped, already sent" row; a send held
+-- for its picture goes back to waiting once, and the minute check exists only while something waits.
 -- Runs on the private "zztest Own content" feed. Ends by raising, so everything rolls back and nothing is sent.
 DO $test$
 DECLARE feed uuid; sc uuid; ta uuid; ta2 uuid; st uuid; n int; c1 uuid; c2 uuid; c3 uuid;
@@ -65,8 +67,13 @@ BEGIN
   INSERT INTO public.feed_slack_sends(topic_id, slack_id, route, topic_article_id, story_id, kind, headline, status) VALUES (feed, c3, 'hand', ta2, st, 'story', 'zztest', 'sent');
   UPDATE public.stories SET status = 'draft', is_published = false WHERE id = st;
   UPDATE public.stories SET status = 'published', is_published = true WHERE id = st;
-  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE topic_article_id = ta2;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE topic_article_id = ta2 AND kind = 'story';
   IF n <> 3 THEN RAISE EXCEPTION '7 failed: % rows after republish', n; END IF;
+  -- 10: that republish is recorded once in the channel's history as skipped, already sent; the waiting channels get no such row.
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE topic_article_id = ta2 AND kind = 'skip';
+  IF n <> 1 THEN RAISE EXCEPTION '10 failed: % skip rows', n; END IF;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE slack_id = c3 AND story_id = st AND kind = 'skip' AND status = 'skipped' AND detail = 'Already sent';
+  IF n <> 1 THEN RAISE EXCEPTION '10 failed: skip row not on the channel that had it'; END IF;
   BEGIN
     INSERT INTO public.feed_slack_sends(topic_id, slack_id, route, topic_article_id, story_id, kind, headline, status) VALUES (feed, c3, 'hand', ta2, st, 'story', 'zztest', 'sending');
     RAISE EXCEPTION '7 failed: same story taken twice for one channel';
@@ -90,5 +97,36 @@ BEGIN
   SELECT count(*) INTO n FROM public.feed_slack_sends WHERE slack_id = c2;
   IF n <> 1 THEN RAISE EXCEPTION '9 failed: history lost'; END IF;
 
-  RAISE EXCEPTION 'ROLLBACK: slack_queue 9/9 passed';
+  -- 11: a send held for its picture goes back to waiting once, and only from a send in hand; the minute check
+  -- exists while something waits and stops itself when nothing does.
+  UPDATE public.feed_slack_sends SET status = 'sent' WHERE topic_id = feed AND status = 'queued' AND slack_id <> c1;
+  SELECT id INTO sc FROM public.feed_slack_sends WHERE slack_id = c1 AND story_id = st AND kind = 'story';
+  IF public.hold_slack_send(sc) THEN RAISE EXCEPTION '11 failed: held a send nobody had claimed'; END IF;
+  UPDATE public.feed_slack_sends SET status = 'sending' WHERE topic_id = feed AND status = 'queued';
+  IF NOT public.hold_slack_send(sc) THEN RAISE EXCEPTION '11 failed: not held'; END IF;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE id = sc AND status = 'queued' AND detail = 'Waiting for the picture';
+  IF n <> 1 THEN RAISE EXCEPTION '11 failed: held row not waiting'; END IF;
+  SELECT count(*) INTO n FROM cron.job WHERE jobname = 'slack-held-sends';
+  IF n <> 1 THEN RAISE EXCEPTION '11 failed: minute check not armed (%)', n; END IF;
+  -- The picture is saved while it waits: the row is still there to be taken once, and the check stays armed.
+  UPDATE public.stories SET cover_illustration_url = 'https://zztest.example/p.webp' WHERE id = st;
+  PERFORM public.kick_slack_queue();
+  SELECT count(*) INTO n FROM cron.job WHERE jobname = 'slack-held-sends';
+  IF n <> 1 THEN RAISE EXCEPTION '11 failed: check stopped with a send waiting'; END IF;
+  UPDATE public.feed_slack_sends SET status = 'sending' WHERE id = sc AND status = 'queued';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION '11 failed: held row not claimable'; END IF;
+  UPDATE public.feed_slack_sends SET status = 'sending' WHERE id = sc AND status = 'queued';
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION '11 failed: held row claimed twice'; END IF;
+  UPDATE public.feed_slack_sends SET status = 'sent' WHERE topic_id = feed AND status IN ('queued', 'sending');
+  IF EXISTS (SELECT 1 FROM public.feed_slack_sends WHERE status = 'queued' AND kind = 'story') THEN
+    RAISE NOTICE 'other feeds have sends waiting; stop check not exercised';
+  ELSE
+    PERFORM public.kick_slack_queue();
+    SELECT count(*) INTO n FROM cron.job WHERE jobname = 'slack-held-sends';
+    IF n <> 0 THEN RAISE EXCEPTION '11 failed: minute check left running with nothing waiting'; END IF;
+  END IF;
+
+  RAISE EXCEPTION 'ROLLBACK: slack_queue 11/11 passed';
 END $test$;

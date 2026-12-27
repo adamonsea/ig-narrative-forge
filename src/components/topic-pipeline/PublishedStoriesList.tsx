@@ -20,7 +20,7 @@ import { MultiTenantQueueItem } from "@/hooks/useMultiTenantTopicPipeline";
 import { publicationFromUrl, resolvePublicationName } from "@/lib/urlUtils";
 import { DeskBadge, DeskCard, MetaLine, PinButton, PublishSplitButton, SendButton, SpikeButton } from "./DeskCard";
 import { useStorySend } from "@/hooks/useStorySend";
-import { sentFor, sentLine } from "@/lib/storySend";
+import { sentFor, sentLine, waitingFor } from "@/lib/storySend";
 import { publishNowUpdate } from "@/lib/publishStory";
 import { pinTimeLeft } from "@/lib/storyPin";
 import { StoryDrawer, type PublishedStory } from "./StoryDrawer";
@@ -550,7 +550,7 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
                   {onSkip && <SpikeButton label="Remove from feed" onClick={() => onSkip(story)} />}
                   <Button size="sm" variant="ghost" onClick={() => onReturnToReview(story.id)}>Unpublish</Button>
                   {feedOrder && sendBoard && (
-                    <SendButton destinations={sendBoard.destinations} sent={sentFor(sendBoard, story.id)} onSend={(to) => sendStory(story.id, to)} />
+                    <SendButton destinations={sendBoard.destinations} sent={sentFor(sendBoard, story.id)} waiting={waitingFor(sendBoard, story.id)} onSend={(to) => sendStory(story.id, to)} />
                   )}
                   {feedOrder && onPin && (
                     <PinButton

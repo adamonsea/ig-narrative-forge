@@ -125,7 +125,7 @@ export function SlackSetting({ topicId }: { topicId: string }) {
   const channelRow = (c: SlackChannelView) => {
     const who = c.via === "link" ? "via connect link" : c.by ? `by ${c.by}` : null;
     const last = c.sends[0];
-    const meta = [who, c.at ? day(c.at) : null, last ? `Last: ${last.ok ? "Sent" : "Failed"} ${when(last.at)}` : null].filter(Boolean).join(" · ");
+    const meta = [who, c.at ? day(c.at) : null, last ? `Last: ${last.skipped ? "Skipped" : last.ok ? "Sent" : "Failed"} ${when(last.at)}` : null].filter(Boolean).join(" · ");
     const open = history === c.id;
     return (
       <li key={c.id} className="space-y-3 px-4 py-4">
@@ -167,8 +167,8 @@ export function SlackSetting({ topicId }: { topicId: string }) {
             {c.sends.map((s) => (
               <li key={s.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 px-4 py-3">
                 <span className="truncate text-base">{s.headline}</span>
-                <span className={s.ok ? "text-sm text-muted-foreground" : "text-sm text-destructive-ink"}>{s.ok ? "Sent" : "Failed"}</span>
-                <span className="col-span-2 text-sm text-muted-foreground">{when(s.at)}{!s.ok && s.detail ? ` · ${s.detail}` : ""}</span>
+                <span className={s.ok || s.skipped ? "text-sm text-muted-foreground" : "text-sm text-destructive-ink"}>{s.skipped ? "Skipped · already sent" : s.ok ? "Sent" : "Failed"}</span>
+                <span className="col-span-2 text-sm text-muted-foreground">{when(s.at)}{!s.ok && !s.skipped && s.detail ? ` · ${s.detail}` : ""}</span>
               </li>
             ))}
           </ul>

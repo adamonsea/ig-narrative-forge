@@ -30,4 +30,15 @@ describe("Send on a published Desk story", () => {
     fireEvent.click(await screen.findByRole("button", { name: "#curatr-test · Acme" }));
     expect(await screen.findByText("Already sent 14:02")).toBeTruthy();
   });
+
+  it("says a send is waiting for the picture, and doesn't offer it again", async () => {
+    const onSend = vi.fn(async () => {});
+    show({ onSend, waiting: ["a"] });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    const held = await screen.findByRole("button", { name: /#curatr-test · Acme/ });
+    expect(held).toBeDisabled();
+    expect(held.textContent).toContain("Sending when the picture is ready");
+    fireEvent.click(held);
+    expect(onSend).not.toHaveBeenCalled();
+  });
 });

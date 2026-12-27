@@ -252,10 +252,12 @@ export function PinButton({ pinned = false, pinnedUntil, onPin, disabled, busy }
  * Send a published story somewhere by hand. A general list of destinations (Slack channels today; reader alerts and
  * other channels join it later). Each place takes a story once: one it has already gone to shows a tick and the time.
  */
-export function SendButton({ destinations, sent, onSend }: {
+export function SendButton({ destinations, sent, waiting, onSend }: {
   destinations: SendDestination[];
   /** Where this story has already gone. */
   sent: StorySent[];
+  /** Destinations this story is on its way to, held for its picture. */
+  waiting?: string[] | undefined;
   onSend: (destinationId: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -289,17 +291,19 @@ export function SendButton({ destinations, sent, onSend }: {
         <ul className="space-y-1" aria-busy={Boolean(sending)}>
           {destinations.map((d) => {
             const was = sent.find((x) => x.destinationId === d.id);
+            const held = !was && Boolean(waiting?.includes(d.id));
             return (
               <li key={d.id}>
                 <button
                   type="button"
-                  disabled={Boolean(sending) || Boolean(was)}
+                  disabled={Boolean(sending) || Boolean(was) || held}
                   onClick={() => void choose(d.id)}
                   className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-3 py-2 text-left text-base transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
                 >
-                  <span className={cn("truncate", was && "text-muted-foreground")}>{d.label}</span>
+                  <span className={cn("truncate", (was || held) && "text-muted-foreground")}>{d.label}</span>
                   {was ? <Check className="h-4 w-4 text-pop" aria-hidden="true" /> : sending === d.id ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" /> : null}
                   {was && <span className="col-span-2 text-sm text-muted-foreground">Already sent {sentTime(was.at)}</span>}
+                  {held && <span role="status" className="col-span-2 text-sm text-muted-foreground">Sending when the picture is ready</span>}
                 </button>
               </li>
             );
