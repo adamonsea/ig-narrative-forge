@@ -12,7 +12,7 @@
   "mcp": {
     "server": {
       "name": "curatr",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "title": "Curatr"
     },
     "tools": [
@@ -70,6 +70,84 @@
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
           },
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_feed_usage",
+        "title": "Feed usage",
+        "description": "Show how many stories were written and pictures made on one feed over the last days, and the credits used.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feed_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A feed id from list_feeds."
+            },
+            "days": {
+              "default": 7,
+              "description": "How many days back to look.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            }
+          },
+          "required": [
+            "feed_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_stories",
+        "title": "Stories in a feed",
+        "description": "List a feed's waiting stories (Story pool) and live stories, with each one's source and the More of this terms it matched. Pool rows carry a pool_id and live rows a live_id; pass each to the matching list in remove_stories.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feed_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A feed id from list_feeds."
+            },
+            "where": {
+              "default": "both",
+              "description": "Story pool, Live now, or both.",
+              "type": "string",
+              "enum": [
+                "pool",
+                "live",
+                "both"
+              ]
+            },
+            "limit": {
+              "default": 50,
+              "description": "How many stories from each list.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "required": [
+            "feed_id"
+          ],
           "additionalProperties": false
         },
         "outputSchema": null
@@ -147,6 +225,175 @@
                 "format": "uuid",
                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
               }
+            }
+          },
+          "required": [
+            "feed_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "update_coverage",
+        "title": "Change what a feed looks for",
+        "description": "Add or remove terms in a feed's two lists: More of this (stories that mention these belong) and Less of this (stories about these are left out). A term sits in one list only. Waiting stories are checked again against the new terms. With no changes it returns the current lists.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feed_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A feed id from list_feeds."
+            },
+            "add_more": {
+              "description": "Terms to add to More of this.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "remove_more": {
+              "description": "Terms to take out of More of this.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "add_less": {
+              "description": "Terms to add to Less of this.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            },
+            "remove_less": {
+              "description": "Terms to take out of Less of this.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          },
+          "required": [
+            "feed_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "remove_stories",
+        "title": "Remove stories",
+        "description": "Remove stories from a feed. pool_ids deletes waiting stories from the Story pool for good, so they are not gathered again. live_ids takes live stories out of the feed; they do not go back to the Story pool. Before calling, show the owner the titles you are about to remove and get a clear yes. Use the pool_id or live_id that get_stories gave each story.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feed_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A feed id from list_feeds."
+            },
+            "pool_ids": {
+              "description": "pool_id values from get_stories.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            },
+            "live_ids": {
+              "description": "live_id values from get_stories.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              }
+            }
+          },
+          "required": [
+            "feed_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "set_autopilot",
+        "title": "Change Autopilot settings",
+        "description": "Switch a feed's Autopilot off, switch Autopilot pictures on or off, or change the publishing pace (now: as soon as ready; spread: through the day; twice: twice a day). Autopilot can't be switched on here because it publishes without the owner: the owner does that in Curatr, and this tool returns the link.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feed_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A feed id from list_feeds."
+            },
+            "autopilot": {
+              "description": "Only off is carried out. On returns the link to the feed's Autopilot settings.",
+              "type": "string",
+              "enum": [
+                "off",
+                "on"
+              ]
+            },
+            "pictures": {
+              "description": "Whether Autopilot makes a picture for each story it publishes. Pictures use credits.",
+              "type": "string",
+              "enum": [
+                "on",
+                "off"
+              ]
+            },
+            "pace": {
+              "description": "How often new stories go live.",
+              "type": "string",
+              "enum": [
+                "now",
+                "spread",
+                "twice"
+              ]
             }
           },
           "required": [
@@ -328,6 +575,40 @@
           },
           "required": [
             "feed_id"
+          ],
+          "additionalProperties": false
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "archive_feed",
+        "title": "Archive a feed",
+        "description": "Archive one of the owner's feeds: it is backed up, readers lose it and it stops gathering. Nothing is deleted. Before calling, tell the owner that and get a clear yes, then pass the feed's exact name.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "feed_id": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "description": "A feed id from list_feeds."
+            },
+            "confirm_name": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "The feed's name, exactly as list_feeds shows it."
+            }
+          },
+          "required": [
+            "feed_id",
+            "confirm_name"
           ],
           "additionalProperties": false
         },

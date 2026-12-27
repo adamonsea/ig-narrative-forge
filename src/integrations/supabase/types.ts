@@ -10362,6 +10362,10 @@ export type Database = {
         Args: { p_outcome: string; p_tool: string; p_topic_id: string }
         Returns: undefined
       }
+      mcp_studio_usage: {
+        Args: { p_days?: number; p_topic_id: string }
+        Returns: Json
+      }
       mcp_studio_write: {
         Args: {
           p_client_id: string

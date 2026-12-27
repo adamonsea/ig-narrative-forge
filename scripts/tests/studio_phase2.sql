@@ -13,7 +13,8 @@ BEGIN
   rejected:=false; BEGIN PERFORM mcp_studio_write('draft_feed','zztest-studio',NULL,0); EXCEPTION WHEN insufficient_privilege THEN rejected:=true; END;
   IF NOT rejected THEN RAISE EXCEPTION 'level 1 could write'; END IF;
   UPDATE mcp_studio_grants SET version=2 WHERE user_id=owner_id AND client_id='zztest-studio';
-  UPDATE user_credits SET credits_balance=0 WHERE user_id=owner_id;
+  -- The test account is treated as an ordinary charged account for the length of this test (rolled back).
+  UPDATE user_credits SET credits_balance=0,billing_exempt=false WHERE user_id=owner_id;
   rejected:=false; BEGIN PERFORM mcp_studio_write('pin_stories','zztest-studio',NULL,1); EXCEPTION WHEN others THEN rejected:=true; END;
   IF NOT rejected THEN RAISE EXCEPTION 'zero-credit Add story allowed'; END IF;
   UPDATE user_credits SET credits_balance=20,billing_enforce_test=true WHERE user_id=owner_id;

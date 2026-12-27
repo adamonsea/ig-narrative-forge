@@ -6,6 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { WorkspaceDrawer } from "@/components/workspace/WorkspaceDrawer";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { archiveFeed } from "@/lib/feedSetup/refine";
 
 interface FeedSafetyDialogProps {
   open: boolean;
@@ -39,23 +40,8 @@ export const FeedSafetyDialog = ({
     if (!canArchive) return;
     setWorking(true);
     try {
-      // 1. Take a manual snapshot first (archive also snapshots automatically)
-      const { error: backupError } = await supabase.rpc("create_topic_backup", {
-        p_topic_id: topicId,
-        p_reason: "manual_pre_archive",
-      });
-      if (backupError) throw backupError;
-
-      // 2. Lift protection and archive in a single update
-      const { error } = await supabase
-        .from("topics")
-        .update({
-          deletion_protected: false,
-          is_archived: true,
-          archived_at: new Date().toISOString(),
-        })
-        .eq("id", topicId);
-      if (error) throw error;
+      // Backs up first (archive also snapshots automatically), then lifts protection and archives.
+      await archiveFeed(supabase, topicId);
 
       toast({
         title: "Feed archived",

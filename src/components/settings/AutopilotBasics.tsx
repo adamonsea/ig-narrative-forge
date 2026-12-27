@@ -1,5 +1,5 @@
 import { SettingGroup, SettingRow } from "@/components/settings/SettingRow";
-import { definedOnly } from "@/lib/optionalProps";
+import { saveAutopilot, savePace } from "@/lib/feedSetup/refine";
 import { useEffect, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { InlineError, SaveIndicator, type SaveState } from "@/components/ui/editorial";
@@ -61,20 +61,8 @@ export function AutopilotBasics({ topicId, onChanged }: { topicId: string; onCha
     setRetry(null);
     setMode(next ? "holiday" : "auto_gather");
     setState("saving");
-    const nextRun = new Date(Date.now() + frequency * 3600 * 1000).toISOString();
-    const automation = next
-      ? { automation_mode: "holiday", is_active: true, auto_simplify_enabled: true, auto_illustrate_enabled: illustrateInHoliday, next_run_at: nextRun }
-      : { automation_mode: "auto_gather", is_active: true, auto_simplify_enabled: false, auto_illustrate_enabled: false, next_run_at: nextRun };
-    const [a, t] = await Promise.all([
-      supabase.from("topic_automation_settings").update({ ...automation, updated_at: new Date().toISOString() }).eq("topic_id", topicId),
-      // The story writer reads this flag to put finished stories live. Turning Autopilot on
-      // makes sure it is set; turning it off leaves it as it was, so stories the owner
-      // writes by hand keep behaving exactly as before.
-      next
-        ? supabase.from("topics").update({ auto_simplify_enabled: true, updated_at: new Date().toISOString() }).eq("id", topicId)
-        : Promise.resolve({ error: null }),
-    ]);
-    if (a.error || t.error) { setMode(previous); fail({ kind: "toggle", next }); return; }
+    const { error } = await saveAutopilot(supabase, topicId, next, { pictures: illustrateInHoliday, frequencyHours: frequency });
+    if (error) { setMode(previous); fail({ kind: "toggle", next }); return; }
     done();
   };
 
@@ -84,7 +72,7 @@ export function AutopilotBasics({ topicId, onChanged }: { topicId: string; onCha
     const fields = paceFields(choice);
     setPace({ ...pace, ...fields });
     setState("saving");
-    const { error } = await supabase.from("topics").update(definedOnly({ ...fields, updated_at: new Date().toISOString() })).eq("id", topicId);
+    const { error } = await savePace(supabase, topicId, choice);
     if (error) { setPace(previous); fail({ kind: "pace", choice }); return; }
     done();
   };

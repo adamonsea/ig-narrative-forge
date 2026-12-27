@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { CopyLink } from "@/components/settings/SettingRow";
 import { TermList } from "@/components/feed-setup/TermList";
 import { CleanUpPastStories } from "@/components/settings/CleanUpPastStories";
+import { recheckWaitingStories, saveCoverage } from "@/lib/feedSetup/refine";
 import { addToList, dedupeTerms, freshSuggestions, normaliseTerm, removeTerm, type ListName } from "@/lib/termLists";
 
 interface Suggestion {
@@ -68,7 +69,7 @@ export function LookForPanel({
       const previous: LookForPatch = { keywords, negative_keywords: negativeKeywords, coverage_setup_state: setupState };
       onChange(patch);
       setState("saving");
-      const { error } = await supabase.from("topics").update({ ...patch, updated_at: new Date().toISOString() } as never).eq("id", topicId);
+      const { error } = await saveCoverage(supabase, topicId, patch);
       if (error) {
         onChange(previous);
         setState("not-saved");
@@ -78,7 +79,7 @@ export function LookForPanel({
       setState("saved");
       window.setTimeout(() => setState(null), 2000);
       // Waiting stories are re-checked against the new terms.
-      if (rescore) void supabase.rpc("rescore_articles_for_topic", { p_topic_id: topicId });
+      if (rescore) void recheckWaitingStories(supabase, topicId);
     },
     [keywords, negativeKeywords, setupState, onChange, topicId, toast],
   );

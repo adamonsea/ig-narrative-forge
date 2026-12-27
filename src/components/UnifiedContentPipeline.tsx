@@ -3,6 +3,7 @@ import { AgencyFeedBanner } from '@/components/agency/AgencyFeedBanner';
 import { DeskHealthNotice } from '@/components/health/DeskHealthNotice';
 import { DeskBillingNotice } from '@/components/billing/DeskBillingNotice';
 import { settingsPath } from '@/lib/settingsSections';
+import { removeLiveStories } from '@/lib/feedSetup/refine';
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -308,10 +309,7 @@ export const UnifiedContentPipeline: React.FC<UnifiedContentPipelineProps> = ({ 
     setLeaving(ids, 'skip');
     window.setTimeout(() => { setSkipped(ids, true); setLeaving(ids, null); }, LEAVE_MS);
     try {
-      const { error } = await supabase
-        .from('stories')
-        .update({ status: 'archived', is_published: false, updated_at: new Date().toISOString() })
-        .in('id', ids);
+      const { error } = await removeLiveStories(supabase, ids);
       if (error) throw error;
       const restore = async () => {
         const groups = new Map<string, string[]>();

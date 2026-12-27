@@ -74,3 +74,18 @@ export function freshSuggestions<T extends { value: string }>(suggestions: T[], 
     .filter((s) => !dismissed[s.value] && !dismissed[normaliseTerm(s.value)] && !hasTerm(lists.more, s.value) && !hasTerm(lists.less, s.value))
     .slice(0, max);
 }
+
+export interface CoverageChange { addMore?: string[] | undefined; removeMore?: string[] | undefined; addLess?: string[] | undefined; removeLess?: string[] | undefined }
+
+/**
+ * Several changes at once, by the same rules as one at a time: removals first,
+ * then additions, and a term added to one list leaves the other.
+ */
+export function changeCoverage(lists: { more: string[]; less: string[] }, change: CoverageChange): { more: string[]; less: string[] } {
+  let next = { more: dedupeTerms(lists.more), less: dedupeTerms(lists.less) };
+  for (const term of change.removeMore ?? []) next = { ...next, more: removeTerm(next.more, term) };
+  for (const term of change.removeLess ?? []) next = { ...next, less: removeTerm(next.less, term) };
+  for (const term of change.addMore ?? []) { const r = addToList(next, "more", term); next = { more: r.more, less: r.less }; }
+  for (const term of change.addLess ?? []) { const r = addToList(next, "less", term); next = { more: r.more, less: r.less }; }
+  return next;
+}

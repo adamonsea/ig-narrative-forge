@@ -45,7 +45,7 @@ export default defineTool({
    await ctx.progress({progress:4,total:4,message:'Your private draft is ready'});
    const sources=result.connectedNews;
    const preview=previewUrl(result.feed.slug);
-   return {content:[{type:'text',text:`${resolvedName} is private. ${result.sourceIds.length} news sources and ${connectedEvents.length} event sources connected. First stories are queued for gathering. Check it and publish in Curatr: ${preview}${warnings.length?'\n'+warnings.join('\n'):''}`}],structuredContent:{feed:{...result.feed,is_public:false},sources:[...sources,...connectedEvents],preview_url:preview,gathering:'queued',warnings}};
+   return {content:[{type:'text',text:`${resolvedName} is private. ${result.sourceIds.length} news sources and ${connectedEvents.length} event sources connected. First stories are queued for gathering.\nMore of this: ${draft.keywords.join(', ')||'none'}\nLess of this: ${draft.negative_keywords.join(', ')||'none'}\nCheck it and publish in Curatr: ${preview}${warnings.length?'\n'+warnings.join('\n'):''}`}],structuredContent:{feed:{...result.feed,is_public:false},terms:{more:draft.keywords,less:draft.negative_keywords},sources:[...sources,...connectedEvents],preview_url:preview,gathering:'queued',warnings}};
   }catch(error){if(feedId) await logResult(db,'draft_feed',feedId,'partial');toolFailure(error);}
  },
 });

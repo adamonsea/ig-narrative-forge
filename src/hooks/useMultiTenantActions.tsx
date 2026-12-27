@@ -3,6 +3,7 @@ import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { illustrateOnPublish } from "@/lib/illustrateOnPublish";
+import { discardPoolArticles } from "@/lib/feedSetup/refine";
 import { MultiTenantArticle } from "./useMultiTenantTopicPipeline";
 
 /**
@@ -145,13 +146,7 @@ export const useMultiTenantActions = () => {
       // Update the multi-tenant article status to discarded 
       // Auto-suppression handled by database trigger
       const { error: updateError } = await withRetry(() =>
-        supabase
-          .from('topic_articles')
-          .update({
-            processing_status: 'discarded',
-            updated_at: new Date().toISOString()
-          })
-          .eq('id', articleId) as any
+        discardPoolArticles(supabase, [articleId]) as any
       );
 
       if (updateError) {

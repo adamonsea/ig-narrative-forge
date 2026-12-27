@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Disclosure, InfoHint, SaveIndicator, type SaveState } from '@/components/ui/editorial';
 import { Check, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { autopilotPictureFields } from '@/lib/feedSetup/refine';
 
 interface TopicAutomationSettingsProps {
   topicId: string;
@@ -151,10 +152,7 @@ export function TopicAutomationSettings({ topicId, onModeChange }: TopicAutomati
 
   const handleAutoIllustrateToggle = (checked: boolean) => {
     setAutoIllustrateInHoliday(checked);
-    saveSettings({
-      auto_illustrate_in_holiday: checked,
-      auto_illustrate_enabled: automationMode === 'auto_illustrate' || (automationMode === 'holiday' && checked),
-    });
+    saveSettings(autopilotPictureFields(automationMode, checked));
   };
 
   if (loading) {

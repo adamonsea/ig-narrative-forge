@@ -213,6 +213,10 @@ export const AiAssistantAccess = ({ topicId, topicSlug, topicName, enabled, acce
           )}
         </>
       )}
+
+      <SettingRow label="Manage from Claude" hint="Check and tidy your feeds by chatting.">
+        <StudioConnect />
+      </SettingRow>
     </div>
   );
 };
@@ -257,28 +261,67 @@ const SetupGuide = ({ tool, endpoint, topicName, needsKey }: SetupGuideProps) =>
     <>
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Add to {tool}</Button>
       <WorkspaceDrawer open={open} onOpenChange={setOpen} title={`Add to ${tool}`} srDescription={`Connect ${topicName} to ${tool}`}>
-        <ol className="space-y-3">
-          {steps.map((step, index) => (
-            <li key={step} className="flex items-start gap-3">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground tabular-nums">
-                {index + 1}
-              </span>
-              <span className="text-base">{step}</span>
-            </li>
-          ))}
-        </ol>
+        <Steps steps={steps} />
 
         <div className="space-y-2">
           <Label className="text-sm font-medium">Address</Label>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 overflow-x-auto whitespace-nowrap rounded-lg border border-border bg-muted px-3 py-2 text-sm">{endpoint}</code>
-            <Button variant="outline" size="icon" onClick={copy} aria-label="Copy address" title="Copy address">
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            </Button>
-          </div>
+          <AddressLine address={endpoint} copied={copied} onCopy={copy} />
           {needsKey && <p className="text-sm text-muted-foreground">Needs a key.</p>}
         </div>
       </WorkspaceDrawer>
     </>
   );
 };
+
+const STUDIO_ADDRESS = "https://curatr.pro/studio/mcp";
+const STUDIO_STEPS = [
+  "In Claude, open Settings, then Connectors, and choose Add custom connector.",
+  "Name it Curatr and paste the address below.",
+  "Sign in to Curatr and allow access.",
+];
+
+/** For the feed's owner: their own account's connection, not the readers' one above. */
+const StudioConnect = () => {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard.writeText(STUDIO_ADDRESS);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  return (
+    <>
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>Connect</Button>
+      <WorkspaceDrawer open={open} onOpenChange={setOpen} title="Manage from Claude" srDescription="Connect your Curatr account to Claude">
+        <Steps steps={STUDIO_STEPS} />
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Address</Label>
+          <AddressLine address={STUDIO_ADDRESS} copied={copied} onCopy={copy} />
+        </div>
+        <p className="text-sm text-muted-foreground">Connected before changes were allowed? Disconnect Curatr in Claude and connect it again.</p>
+      </WorkspaceDrawer>
+    </>
+  );
+};
+
+const Steps = ({ steps }: { steps: string[] }) => (
+  <ol className="space-y-3">
+    {steps.map((step, index) => (
+      <li key={step} className="flex items-start gap-3">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-medium text-foreground tabular-nums">
+          {index + 1}
+        </span>
+        <span className="text-base">{step}</span>
+      </li>
+    ))}
+  </ol>
+);
+
+const AddressLine = ({ address, copied, onCopy }: { address: string; copied: boolean; onCopy: () => void }) => (
+  <div className="flex items-center gap-2">
+    <code className="flex-1 overflow-x-auto whitespace-nowrap rounded-lg border border-border bg-muted px-3 py-2 text-sm">{address}</code>
+    <Button variant="outline" size="icon" onClick={onCopy} aria-label="Copy address" title="Copy address">
+      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+    </Button>
+  </div>
+);
