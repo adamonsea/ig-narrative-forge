@@ -8,7 +8,7 @@
 import { KNOWN_PUBLICATIONS } from './publisherNames.ts';
 import { ensureShareCopy, sharePictureUrl } from './sharePicture.ts';
 import {
-  SLACK, SLACK_FAILED_MESSAGE, ownPicture, postToSlack, skipReason, storyMessage, storyText, testMessage,
+  SLACK, SLACK_FAILED_MESSAGE, ownPicture, postToSlack, skipReason, slackFeedIcon, storyMessage, storyText, testMessage,
   type SlackMode, type SlackResult, type SlideText,
 } from './slackRules.ts';
 
@@ -21,6 +21,8 @@ export interface QueuedSend {
 export interface SlackFeed {
   id: string; topic_id: string; name: string; slug: string; webhook_url: string; enabled: boolean; enabled_at: string | null;
   mode: SlackMode; channel: string | null;
+  /** The feed's own install artwork; empty means no icon, never Curatr's fallback. */
+  icon: string | null;
 }
 export interface SlackStory {
   id: string; title: string | null; live: boolean; slides: SlideText[];
@@ -69,7 +71,7 @@ async function deliverOne(store: SlackStore, send: QueuedSend, deps: SendDeps): 
     const r = await postToSlack(feed.webhook_url, storyMessage({
       headline, summary, source: story.source,
       image: ownPicture(story.cover, story.generatedAt, deps.supabaseUrl) ? sharePictureUrl(story.cover, story.share) : null,
-      feedName: feed.name, url: `${deps.siteUrl}/@${feed.slug}/story/${story.id}`,
+      feedName: feed.name, feedIcon: slackFeedIcon(deps.siteUrl, feed.slug, feed.icon), url: `${deps.siteUrl}/@${feed.slug}/story/${story.id}`,
     }), deps.fetch, deps.timeoutMs);
     const out = await done(r.ok ? 'sent' : 'failed', r.detail);
     if (!r.ok) {
@@ -111,7 +113,7 @@ export async function sendTest(store: SlackStore, slackId: string, topicId: stri
   const feed = await store.dest(slackId, topicId);
   if (!feed) return null;
   const picture = await store.testPicture?.(topicId).catch(() => null) ?? null;
-  const r = await postToSlack(feed.webhook_url, testMessage(feed.name, `${deps.siteUrl}/@${feed.slug}`, picture), deps.fetch, deps.timeoutMs);
+  const r = await postToSlack(feed.webhook_url, testMessage(feed.name, `${deps.siteUrl}/@${feed.slug}`, picture, slackFeedIcon(deps.siteUrl, feed.slug, feed.icon)), deps.fetch, deps.timeoutMs);
   if (r.gone) await store.switchOff(feed.id, r.detail);
   return r;
 }
@@ -138,9 +140,11 @@ export function supabaseSlackStore(db: any, supabaseUrl = ''): SlackStore {
     async dest(slackId, topicId) {
       const [{ data: row }, { data: topic }] = await Promise.all([
         db.from('feed_slack').select('id, topic_id, webhook_url, enabled, enabled_at, mode, channel').eq('id', slackId).eq('topic_id', topicId).maybeSingle(),
-        db.from('topics').select('name, slug').eq('id', topicId).maybeSingle(),
+        db.from('topics').select('name, slug, branding_config').eq('id', topicId).maybeSingle(),
       ]);
-      return row && topic ? { ...row, mode: row.mode === 'hand' ? 'hand' : 'auto', name: topic.name, slug: topic.slug } : null;
+      const brand = topic?.branding_config;
+      const icon = brand?.icon_variants?.['pwa-192'] || brand?.icon_variants?.['pwa-512'] || brand?.icon_url || null;
+      return row && topic ? { ...row, mode: row.mode === 'hand' ? 'hand' : 'auto', name: topic.name, slug: topic.slug, icon } : null;
     },
     async claimHand(dest, storyId) {
       const { data: st } = await db.from('stories').select('id, title, topic_article_id, topic_articles!inner(topic_id)')

@@ -6,7 +6,7 @@
  * Only the way the posting address arrives lives here; sending stays in slackSend.ts. Storage and fetch are passed in.
  * The client secret is used in one place (the code exchange) and never returned, logged or stored.
  */
-import { SLACK, isSlackWebhook, postToSlack, type SlackMessage } from './slackRules.ts';
+import { SLACK, feedContext, isSlackWebhook, postToSlack, slackFeedIcon, type SlackMessage } from './slackRules.ts';
 
 export const SLACK_APP = {
   clientId: '12814005094659.13044102137584',
@@ -66,7 +66,7 @@ export interface ConnectStore {
   use(id: string, nowIso: string): Promise<boolean>;
   cancel(id: string, topicId: string, nowIso: string): Promise<boolean>;
   openLinks(topicId: string, nowIso: string): Promise<{ id: string; expires_at: string }[]>;
-  feed(topicId: string): Promise<{ name: string; slug: string; icon: string | null } | null>;
+  feed(topicId: string): Promise<{ name: string; slug: string; icon: string | null; installIcon?: string | null } | null>;
   /** Adds a channel to the feed, or replaces the one named (that row only). */
   save(topicId: string, c: Connection, replaceId?: string | null): Promise<SaveResult>;
   /** Makes a connect link usable again after a save that added nothing. */
@@ -118,10 +118,11 @@ export async function startFromLink(store: ConnectStore, token: string, host: st
   return newState(store, { topicId: row.topic_id, userId: null, linkId: row.id, host, now });
 }
 
-export function connectedMessage(feedName: string, url: string): SlackMessage {
+export function connectedMessage(feedName: string, url: string, feedIcon: string | null = null): SlackMessage {
   return {
-    text: 'Curatr is connected to this channel',
+    text: `${feedName}: Curatr is connected to this channel`,
     blocks: [
+      feedContext(feedName, feedIcon),
       { type: 'section', text: { type: 'mrkdwn', text: '*Curatr is connected to this channel*' } },
       { type: 'section', text: { type: 'mrkdwn', text: `New stories from ${feedName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')} will appear here as they are published.` } },
       { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: `Read on ${feedName}`.slice(0, 75) }, url }] },
@@ -183,7 +184,7 @@ export async function finishConnect(store: ConnectStore, o: {
     if (link) await store.reopen?.(link.id).catch(() => undefined);
     return fail(saved === 'duplicate' ? SLACK.duplicate : saved === 'full' ? SLACK.full : CONNECT_TEXT.failed);
   }
-  await postToSlack(hook.url, connectedMessage(feed.name, `${o.siteUrl}/@${feed.slug}`), o.fetch, o.timeoutMs).catch(() => null);
+  await postToSlack(hook.url, connectedMessage(feed.name, `${o.siteUrl}/@${feed.slug}`, slackFeedIcon(o.siteUrl, feed.slug, feed.installIcon)), o.fetch, o.timeoutMs).catch(() => null);
   return { result: 'connected', back, message: connectedLine(channel, team), ...(channel ? { channel } : {}), ...(team ? { team } : {}) };
 }
 
@@ -234,7 +235,11 @@ export function supabaseConnectStore(db: any): ConnectStore {
     },
     async feed(topicId) {
       const { data } = await db.from('topics').select('name, slug, branding_config').eq('id', topicId).maybeSingle();
-      return data ? { name: data.name, slug: data.slug, icon: data.branding_config?.icon_url || data.branding_config?.logo_url || null } : null;
+      const brand = data?.branding_config;
+      return data ? {
+        name: data.name, slug: data.slug, icon: brand?.icon_url || brand?.logo_url || null,
+        installIcon: brand?.icon_variants?.['pwa-192'] || brand?.icon_variants?.['pwa-512'] || brand?.icon_url || null,
+      } : null;
     },
     async save(topicId, c, replaceId) { return saveChannel(db, topicId, c, replaceId); },
     async reopen(id) { await db.from(T).update({ used_at: null }).eq('id', id).eq('kind', 'link'); },

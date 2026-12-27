@@ -17,7 +17,7 @@ function world(slack: (body: URLSearchParams) => unknown = () => ({ ok: true, te
   const saved = new Map<string, Connection>();
   const channels = new Map<string, (Connection & { id: string })[]>();
   const calls: { url: string; body: string }[] = [];
-  const feeds = new Map([[A, { name: "Eastbourne Briefing", slug: "eastbourne", icon: "https://x/icon.png" }], [B, { name: "Other Feed", slug: "other", icon: null }]]);
+  const feeds = new Map([[A, { name: "Eastbourne Briefing", slug: "eastbourne", icon: "https://x/icon.png", installIcon: "https://x/icon.png" }], [B, { name: "Other Feed", slug: "other", icon: null, installIcon: null }]]);
   const store: ConnectStore = {
     async insert(r) { const row = { ...r, id: `row-${rows.length + 1}`, used_at: null, cancelled_at: null }; rows.push(row); return { ...row }; },
     async byHash(h) { const r = rows.find((x) => x.token_hash === h); return r ? { ...r } : null; },
@@ -83,7 +83,12 @@ describe("Add to Slack", () => {
     expect(Object.fromEntries(exchange)).toEqual({ client_id: SLACK_APP.clientId, client_secret: SECRET, code: "code-1", redirect_uri: "https://curatr.pro/api/slack/oauth/callback" });
     // One card, to the new channel.
     expect(w.calls.slice(1).map((c) => c.url)).toEqual([HOOK]);
-    expect(JSON.parse(w.calls[1]!.body).text).toBe("Curatr is connected to this channel");
+    const card = JSON.parse(w.calls[1]!.body);
+    expect(card.text).toBe("Eastbourne Briefing: Curatr is connected to this channel");
+    expect(card.blocks[0]).toEqual({ type: "context", elements: [
+      { type: "image", image_url: "https://curatr.pro/@eastbourne/install-icon-192.png", alt_text: "Eastbourne Briefing" },
+      { type: "plain_text", text: "Eastbourne Briefing" },
+    ] });
   });
 
   it("the secret and the address never appear in what comes back", async () => {
@@ -219,6 +224,16 @@ describe("the card's wording", () => {
   it("says where it posts", () => {
     expect(connectedLine("curatr-news", "UP There Everywhere")).toBe("Connected to #curatr-news in UP There Everywhere");
     expect(connectedLine("#general", null)).toBe("Connected to #general");
+  });
+
+  it("uses the feed name only when the feed has no install icon", async () => {
+    const w = world();
+    const state = w.stateOf(await startConnect(w.store, { topicId: B, userId: ADAM, host: "curatr.pro", now: NOW }));
+    expect((await w.finish({ state })).result).toBe("connected");
+    const card = JSON.parse(w.calls[1]!.body);
+    expect(card.text).toBe("Other Feed: Curatr is connected to this channel");
+    expect(card.blocks[0]).toEqual({ type: "context", elements: [{ type: "plain_text", text: "Other Feed" }] });
+    expect(JSON.stringify(card.blocks[0])).not.toContain("curatr-icon");
   });
 });
 

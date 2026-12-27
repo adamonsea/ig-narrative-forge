@@ -13,11 +13,12 @@ beforeAll(async () => {
     let raw = "";
     req.on("data", (c) => { raw += c; });
     req.on("end", () => {
-      got.push({ path: req.url ?? "", body: JSON.parse(raw || "{}") });
+      const body = JSON.parse(raw || "{}");
+      got.push({ path: req.url ?? "", body });
       if (mode === "hang" || (mode === "hang-once" && got.length === 1)) return;
       if (mode === "gone404") { res.writeHead(404); res.end("no_service"); return; }
       if (mode === "gone410") { res.writeHead(410); res.end("channel_is_archived"); return; }
-      if (mode === "bad-picture" && raw.includes('"image"')) { res.writeHead(400); res.end("invalid_blocks"); return; }
+      if (mode === "bad-picture" && body.blocks?.some((b: any) => b.type === "image")) { res.writeHead(400); res.end("invalid_blocks"); return; }
       res.writeHead(200); res.end("ok");
     });
   });
@@ -43,7 +44,8 @@ function world() {
   const logs: { topicId: string; feed: string; reason: string; channel?: string | null }[] = [];
   const addChannel = (id: string, topic: string, hook: string, o: Partial<SlackFeed> = {}) => feeds.set(id, {
     id, topic_id: topic, name: topic === A ? "Eastbourne Briefing" : "Client B", slug: topic === A ? "eastbourne" : "client-b",
-    webhook_url: hook, enabled: true, enabled_at: new Date(NOW - 3600_000).toISOString(), mode: "auto", channel: id, ...o,
+    webhook_url: hook, enabled: true, enabled_at: new Date(NOW - 3600_000).toISOString(), mode: "auto", channel: id,
+    ...o, icon: o.icon === undefined ? `${SUPA}/storage/v1/object/public/visuals/feed-${topic}.png` : o.icon,
   });
   const addStory = (id: string, topic: string, article: string, o: Partial<Story> = {}) => stories.set(id, {
     id, title: `Title ${id}`, live: false, topic_id: topic, topic_article_id: article,
@@ -100,15 +102,45 @@ describe("posting new stories to Slack", () => {
     expect(got).toHaveLength(1);
     expect(got[0]!.path).toBe("/services/TAAA/BAAA/secretAAAA1234");
     const blocks = got[0]!.body.blocks;
-    expect(blocks.map((b: any) => b.type)).toEqual(["image", "section", "section", "context", "actions"]);
+    expect(blocks.map((b: any) => b.type)).toEqual(["context", "image", "section", "section", "context", "actions"]);
+    expect(blocks[0]).toEqual({ type: "context", elements: [
+      { type: "image", image_url: "https://curatr.pro/@eastbourne/install-icon-192.png", alt_text: "Eastbourne Briefing" },
+      { type: "plain_text", text: "Eastbourne Briefing" },
+    ] });
+    expect(got[0]!.body.text).toBe("Eastbourne Briefing: Headline s1");
     // Slack shows no WebP: the picture sent is the JPG copy.
-    expect(blocks[0].image_url).toBe(`${SUPA}/storage/v1/object/public/visuals/story-s1.jpg`);
-    expect(blocks[1].text.text).toBe("*Headline s1*");
-    expect(blocks[2].text.text).toBe("Key point one.");
-    expect(blocks[3].elements[0].text).toBe("From The Argus");
-    expect(blocks[4].elements[0]).toMatchObject({ type: "button", text: { type: "plain_text", text: "Read on Eastbourne Briefing" }, url: "https://curatr.pro/@eastbourne/story/s1" });
+    expect(blocks[1].image_url).toBe(`${SUPA}/storage/v1/object/public/visuals/story-s1.jpg`);
+    expect(blocks[2].text.text).toBe("*Headline s1*");
+    expect(blocks[3].text.text).toBe("Key point one.");
+    expect(blocks[4].elements[0].text).toBe("From The Argus");
+    expect(blocks[5].elements[0]).toMatchObject({ type: "button", text: { type: "plain_text", text: "Read on Eastbourne Briefing" }, url: "https://curatr.pro/@eastbourne/story/s1" });
     expect(JSON.stringify(got[0]!.body)).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
     expect(w.sends[0]).toMatchObject({ status: "sent", detail: "Sent" });
+  });
+
+  it("brands two feeds with their own icons and names, and an iconless feed with its name only", async () => {
+    const w = world();
+    w.addChannel(B, B, HOOK_B, { enabled_at: null });
+    w.addStory("a1", A, "art-a"); w.addStory("b1", B, "art-b");
+    w.publish("a1"); w.publish("b1"); await w.run();
+    const a = got.find((g) => g.path.includes("TAAA"))!.body;
+    const b = got.find((g) => g.path.includes("TBBB"))!.body;
+    expect(a.blocks[0]).toEqual({ type: "context", elements: [
+      { type: "image", image_url: "https://curatr.pro/@eastbourne/install-icon-192.png", alt_text: "Eastbourne Briefing" },
+      { type: "plain_text", text: "Eastbourne Briefing" },
+    ] });
+    expect(b.blocks[0]).toEqual({ type: "context", elements: [
+      { type: "image", image_url: "https://curatr.pro/@client-b/install-icon-192.png", alt_text: "Client B" },
+      { type: "plain_text", text: "Client B" },
+    ] });
+    expect(a.text).toBe("Eastbourne Briefing: Headline a1");
+    expect(b.text).toBe("Client B: Headline b1");
+
+    const plain = world(); plain.feeds.get(A)!.icon = null;
+    plain.addStory("no-icon", A, "art-no-icon"); plain.publish("no-icon"); await plain.run();
+    const card = got.at(-1)!.body;
+    expect(card.blocks[0]).toEqual({ type: "context", elements: [{ type: "plain_text", text: "Eastbourne Briefing" }] });
+    expect(JSON.stringify(card.blocks[0])).not.toContain("curatr-icon");
   });
 
   it("publishing again, or unpublishing and republishing, sends nothing more", async () => {
@@ -255,14 +287,19 @@ describe("the Slack address", () => {
     await w.run();
     expect(got).toHaveLength(2);
     expect(got[0]!.body.blocks.some((b: any) => b.type === "image")).toBe(false);
-    expect(got[1]!.body.blocks[0]).toMatchObject({ type: "image", image_url: `${SUPA}/storage/v1/object/public/visuals/story-p1.png` });
+    expect(got[1]!.body.blocks[1]).toMatchObject({ type: "image", image_url: `${SUPA}/storage/v1/object/public/visuals/story-p1.png` });
   });
 
   it("the test card carries a recent picture of the feed's own when there is one", async () => {
     const w = world();
     await sendTest({ ...w.store, testPicture: async () => `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` }, A, A, w.deps);
     await sendTest(w.store, A, A, w.deps);
-    expect(got[0]!.body.blocks[0]).toMatchObject({ type: "image", image_url: `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` });
+    expect(got[0]!.body.blocks[0]).toMatchObject({ type: "context", elements: [
+      { type: "image", image_url: "https://curatr.pro/@eastbourne/install-icon-192.png", alt_text: "Eastbourne Briefing" },
+      { type: "plain_text", text: "Eastbourne Briefing" },
+    ] });
+    expect(got[0]!.body.blocks[1]).toMatchObject({ type: "image", image_url: `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` });
+    expect(got[0]!.body.text).toBe("Eastbourne Briefing: Test");
     expect(got[1]!.body.blocks.some((b: any) => b.type === "image")).toBe(false);
   });
 });

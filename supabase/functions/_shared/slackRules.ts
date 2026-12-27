@@ -4,6 +4,7 @@
  * src/lib/slackRules.ts; checked by src/test/slackSend.test.ts.
  */
 import { itemAgeHours } from './autopilotAge.ts';
+import { feedIconUrl } from './pushRules.ts';
 
 export const SLACK = {
   timeoutMs: 8000,
@@ -54,20 +55,36 @@ export function ownPicture(cover: string | null | undefined, generatedAt: string
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export interface SlackMessage { text: string; blocks: Record<string, unknown>[] }
 
-export function storyMessage(s: { headline: string; summary: string; image: string | null; source: string | null; feedName: string; url: string }): SlackMessage {
-  const blocks: Record<string, unknown>[] = [];
+/** The feed's own install icon, never Curatr's fallback when the feed has none. */
+export const slackFeedIcon = (siteUrl: string, slug: string, ownIcon: string | null | undefined): string | null =>
+  ownIcon ? feedIconUrl(siteUrl, slug) : null;
+
+/** One quiet feed identity at the top of every Slack card. */
+export function feedContext(feedName: string, icon: string | null): Record<string, unknown> {
+  return {
+    type: 'context',
+    elements: [
+      ...(icon ? [{ type: 'image', image_url: icon, alt_text: feedName.slice(0, 1900) }] : []),
+      { type: 'plain_text', text: feedName },
+    ],
+  };
+}
+
+export function storyMessage(s: { headline: string; summary: string; image: string | null; source: string | null; feedName: string; url: string; feedIcon?: string | null }): SlackMessage {
+  const blocks: Record<string, unknown>[] = [feedContext(s.feedName, s.feedIcon ?? null)];
   if (s.image) blocks.push({ type: 'image', image_url: s.image, alt_text: s.headline.slice(0, 1900) });
   blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*${esc(s.headline).slice(0, 2900)}*` } });
   if (s.summary) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(s.summary).slice(0, 2900) } });
   if (s.source) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `From ${esc(s.source)}` }] });
   blocks.push({ type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: `Read on ${s.feedName}`.slice(0, 75) }, url: s.url }] });
-  return { text: s.headline, blocks };
+  return { text: `${s.feedName}: ${s.headline}`, blocks };
 }
 
-export function testMessage(feedName: string, url: string, image: string | null = null): SlackMessage {
+export function testMessage(feedName: string, url: string, image: string | null = null, feedIcon: string | null = null): SlackMessage {
   return {
-    text: `Test from ${feedName}`,
+    text: `${feedName}: Test`,
     blocks: [
+      feedContext(feedName, feedIcon),
       ...(image ? [{ type: 'image', image_url: image, alt_text: `A recent picture from ${feedName}`.slice(0, 1900) }] : []),
       { type: 'section', text: { type: 'mrkdwn', text: `*Test from ${esc(feedName)}*` } },
       { type: 'section', text: { type: 'mrkdwn', text: 'New stories will appear here as they are published.' } },
