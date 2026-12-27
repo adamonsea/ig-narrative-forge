@@ -14,7 +14,7 @@ import { usePictureReferenceSize } from '@/hooks/usePictureReferenceSize';
 import { pictureCredits } from "@/lib/rateCard";
 import {
   LOOKS, STARTING_LOOKS, MAX_AVOID, MAX_DESCRIPTION, MAX_REFERENCES,
-  styleCardFor, type StartingLook, type StoredStyleCard,
+  styleCardFor, usesOwnLook, type StartingLook, type StoredStyleCard,
 } from "@/lib/styleCard";
 import lookIllustrative from "@/assets/picture-looks/look-illustrative.webp.asset.json";
 import lookPhotographic from "@/assets/picture-looks/look-photographic.webp.asset.json";
@@ -47,6 +47,12 @@ const sameDraft = (a: StyleCardDraft, b: StyleCardDraft) =>
 /** True when this draft sends example pictures with each picture, which sets the price. */
 export function draftHasReferences(d: StyleCardDraft): boolean {
   return d.references ? d.references.length > 0 : Boolean(d.look && LOOKS[d.look].houseReferences);
+}
+
+/** True when this draft's own example pictures and description set the look (the same rule the artist uses). */
+export function draftUsesOwnLook(d: StyleCardDraft): boolean {
+  if (!d.look || d.references === undefined) return false;
+  return usesOwnLook(styleCardFor({ picture_style_card: { look: d.look, description: d.description, avoid: d.avoid, references: d.references } }));
 }
 
 /** The card's fields: starting look, description, avoid line and example pictures. Controlled; shown on /design. */
@@ -132,6 +138,7 @@ export function StyleCardFields({ draft, onChange, onAddPicture, adding = false,
             <Button type="button" variant="ghost" className="h-11" disabled={disabled} onClick={() => onChange({ ...draft, references: undefined })}>Use Curatr's</Button>
           )}
         </div>
+        {draftUsesOwnLook(draft) && <p className="text-base text-muted-foreground">Your pictures and description set the look.</p>}
         <p className="text-sm text-muted-foreground">Only add pictures you have the right to use. Up to {MAX_REFERENCES}.</p>
       </div>
     </div>

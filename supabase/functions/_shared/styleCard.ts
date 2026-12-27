@@ -110,6 +110,26 @@ export function cardHasReferences(card: StyleCard): boolean {
   return card.houseReferences || (card.references?.length ?? 0) > 0;
 }
 
+/** The owner's own description and avoid line: null where the card still has its look's preset wording. */
+export function ownWords(card: StyleCard): { description: string | null; avoid: string | null } {
+  const preset = card.look ? LOOKS[card.look] : null;
+  return {
+    description: card.saved && card.description && card.description !== preset?.description ? card.description : null,
+    avoid: card.saved && card.avoid && card.avoid !== preset?.avoid ? card.avoid : null,
+  };
+}
+
+/**
+ * True when the owner's own example pictures and description set the look and the house style
+ * steps out completely: a saved, non-satirical card whose owner chose their own examples, with at
+ * least one usable example picture, or none left and a description of their own.
+ * `usable` is how many of the owner's examples can actually be sent (the illustrator passes what loaded).
+ */
+export function usesOwnLook(card: StyleCard, usable: number = card.references?.length ?? 0): boolean {
+  if (!card.saved || card.look === null || card.look === 'satirical' || card.references === null) return false;
+  return usable > 0 || ownWords(card).description !== null;
+}
+
 /** Where a feed's own reference pictures live in storage. */
 export function referenceFolder(feedId: string): string {
   return `style-references/${feedId}/`;

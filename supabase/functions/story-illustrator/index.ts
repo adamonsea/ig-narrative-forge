@@ -1,9 +1,9 @@
 import { encodeShareJpeg } from '../_shared/jpegEncode.ts';
 import { shareFields } from '../_shared/sharePicture.ts';
-import { pictureBrief, sceneDirection, compositionRule } from '../_shared/pictureVariety.ts'
+import { pictureBrief, sceneDirection } from '../_shared/pictureVariety.ts'
 import { userOwnsTopic } from '../_shared/auth.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
-import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
+import type { ColourSet } from '../_shared/illustrationColourSets.ts'
 import { topicOwner, isBillingEnforced, meterUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts'
 /** gpt-image-2 per-1M-token rates (text in $5, image in $8, image out $30). */
 function imageTokenCostUsd(textIn: number, imageIn: number, out: number) {
@@ -12,7 +12,8 @@ function imageTokenCostUsd(textIn: number, imageIn: number, out: number) {
 import { handleGroupArt } from './groupArt.ts'
 import { handleStyleReferenceUpload } from './styleReference.ts'
 import { pictureCredits, tierForModel, prepCostUsd, PREP_MODEL, referenceWidth, smallerReferencesFor } from '../_shared/rateCard.ts'
-import { styleCardFor, cardReferenceUrls, cardPromptLines, cleanCard } from '../_shared/styleCard.ts'
+import { styleCardFor, cardReferenceUrls, cleanCard, usesOwnLook, ownWords } from '../_shared/styleCard.ts'
+import { storyArtistBrief, TRADEMARK_RULE } from '../_shared/artistBrief.ts'
 import { recordAiCall } from '../_shared/aiSpend.ts'
 import type { PrepMeter } from '../_shared/prompt-helpers.ts'
 import { automaticPictureBlock } from '../_shared/illustration-gate.ts'
@@ -22,10 +23,10 @@ import { z } from 'https://deno.land/x/zod@v3.22.4/mod.ts'
 import { 
   analyzeStoryTone, 
   extractSubjectMatter,
+  writeOwnLookIdea,
   extractLocationDetails,
   matchPlaceName,
-  buildIllustrativePrompt, illustrativeVariantForQuality, deepInkFor, foilInkFor, NO_FRAME_RULE, WHITE_PAPER_RULE,
-  buildPhotographicPrompt, customStyleBrief,
+  illustrativeVariantForQuality, deepInkFor, foilInkFor,
   generateSatiricalGag,
   buildSatiricalPrompt,
 } from '../_shared/prompt-helpers.ts'
@@ -35,8 +36,8 @@ import {
   loadReferenceImagesFromUrls,
   HOUSE_STYLE_REFERENCE_URLS,
   type StyleReferenceBlob,
-  STYLE_REFERENCE_NOTE,
-  SUBJECT_REFERENCE_NOTE,
+  referenceNotes,
+  referenceDataUrls,
 } from '../_shared/style-references.ts'
 
 /**
@@ -123,8 +124,6 @@ const VALID_ILLUSTRATION_STYLES = ['editorial_illustrative', 'editorial_photogra
 type IllustrationStyle = typeof VALID_ILLUSTRATION_STYLES[number]
 
 // Every picture price comes from the shared rate card (_shared/rateCard.ts).
-// Applies to every feed and every model: no franchise characters, mascots or logos.
-const TRADEMARK_RULE = 'Never depict trademarked, copyrighted or franchise characters, creatures, mascots, logos, brand marks or product packaging; use only original, generic shapes.'
 
 function isValidIllustrationStyle(value: unknown): value is IllustrationStyle {
   return typeof value === 'string' && 
@@ -723,6 +722,12 @@ serve(async (req) => {
       ? cardReferenceUrls(styleCard, topicId, Deno.env.get('SUPABASE_URL') ?? '', HOUSE_STYLE_REFERENCE_URLS)
       : []
     let styleReferences: StyleReferenceBlob[] = referenceUrls.length > 0 ? await loadStyleReferences(referenceUrls, referenceWidth(smallerReferences)) : []
+    // Own look: the owner's own examples and description set the look and the house style steps out
+    // completely. Judged by the examples that actually loaded, so a feed whose examples all fail
+    // draws in its own look only when the description is the owner's own.
+    const ownExamples = styleCard.references ? styleReferences.length : 0
+    const ownLook = usesOwnLook(styleCard, ownExamples)
+    if (ownLook) console.log(`Own look: ${ownExamples} example(s), description ${ownWords(styleCard).description ? 'own' : 'preset'}`)
     console.log('picture reference setting', { smallerReferences, referenceWidth: referenceWidth(smallerReferences) ?? 'full' })
     // The batch route cannot send reference pictures, so a feed that uses them is always drawn straight away.
     if (styleReferences.length > 0) useBatch = false
@@ -860,7 +865,16 @@ serve(async (req) => {
     
     
     // Extract subject matter with location context
-    let subjectMatter = await extractSubjectMatter(
+    // An own-look feed gets one idea conceived the way its style would, instead of a literal news scene.
+    let subjectMatter = ownLook
+      ? (brandSafePictures ? '' : await writeOwnLookIdea(
+          slides || [],
+          OPENAI_API_KEY,
+          story.title,
+          { ...ownWords(styleCard), location: locationDetails, tone: storyTone, examples: await referenceDataUrls(styleReferences) },
+          prepMeter
+        ))
+      : await extractSubjectMatter(
       slides || [],
       OPENAI_API_KEY,
       story.title,
@@ -889,12 +903,6 @@ serve(async (req) => {
           prepMeter
         ).catch(() => [] as string[])
 
-    // Build appropriate prompt based on illustration style, passing region and location hint for place accuracy
-    // The four newer styles get their own complete prompt: appending a sentence to the
-    // house (risograph) prompt produced near-identical covers.
-    const placeLine = locationDetails ? ` Location: ${locationDetails}.` : (topicRegion ? ` Set in ${topicRegion}.` : '')
-    const customStylePrompt = customStyleBrief(illustrationStyle, subjectMatter, promptTitle, placeLine, primaryColor)
-
     // Satirical: an LLM writes the joke first, then the artist draws it.
     // Tragic stories are declined by the gag writer and fall back to house style.
     let satiricalPrompt: string | null = null
@@ -912,16 +920,12 @@ serve(async (req) => {
       }
     }
 
-    let illustrationPrompt = satiricalPrompt ?? customStylePrompt
-      ?? (illustrationStyle === 'editorial_photographic'
-        ? buildPhotographicPrompt(storyTone, subjectMatter, promptTitle, primaryColor, topicRegion, locationDetails)
-        : buildIllustrativePrompt(storyTone, subjectMatter, promptTitle, primaryColor, topicRegion, locationDetails, illustrativeVariantForQuality(modelConfig.quality)))
-
-    if (!brandSafePictures && !satiricalPrompt) illustrationPrompt += compositionRule(pictureBrief(String(storyId)))
-    if (colourSet && illustrationStyle !== 'editorial_photographic') illustrationPrompt += colourSetRule(colourSet)
-    // What the owner wrote on the style card; a card left at its look's own wording adds nothing.
-    illustrationPrompt += cardPromptLines(styleCard)
-    illustrationPrompt = `${illustrationPrompt} ${TRADEMARK_RULE}`
+    // One chooser for every route: the owner's own look, or the house brief exactly as before.
+    const illustrationPrompt = storyArtistBrief({
+      ownLook, card: styleCard, examples: ownExamples, style: illustrationStyle, tone: storyTone, subject: subjectMatter,
+      title: promptTitle, colour: primaryColor, colourSet, region: topicRegion, location: locationDetails,
+      variant: illustrativeVariantForQuality(modelConfig.quality), brandSafe: brandSafePictures, satiricalPrompt, storyId: String(storyId),
+    })
     console.log(`Using ${illustrationStyle} style prompt for model ${model}`)
     console.log('Prompt preview:', illustrationPrompt.substring(0, 200) + '...')
 
@@ -951,7 +955,9 @@ serve(async (req) => {
       }
 
       // Build MidJourney-optimized prompt
-      const mjPrompt = `${modelConfig.stylePrefix}${subjectMatter}. ${promptTitle}. ${expressionInstruction}. ${TRADEMARK_RULE} --ar 3:2 --v 7 --quality 1 --style raw`;
+      const mjPrompt = ownLook
+        ? `${illustrationPrompt.replace(/\s*\n+\s*/g, ' ')} --ar 3:2 --v 7 --quality 1 --style raw`
+        : `${modelConfig.stylePrefix}${subjectMatter}. ${promptTitle}. ${expressionInstruction}. ${TRADEMARK_RULE} --ar 3:2 --v 7 --quality 1 --style raw`;
       console.log('MidJourney prompt:', mjPrompt.substring(0, 200) + '...');
 
       // Start generation with KIE API
@@ -1038,7 +1044,7 @@ serve(async (req) => {
       console.log('🎨 Using FLUX-specific simplified prompt strategy');
       
       // FLUX-specific prompt with quantified constraints and explicit bans
-      const fluxPrompt = `MANDATORY STYLE RULES (FLUX MUST FOLLOW):
+      const fluxPrompt = ownLook ? illustrationPrompt : `MANDATORY STYLE RULES (FLUX MUST FOLLOW):
 1. COLORS: Deep ink (${deepInkFor(primaryColor)}, dark shade of the accent hue, never pure black) + Primary Accent (${primaryColor}) + one small foil (${foilInkFor(primaryColor)}) on ONE shape only - no gray fills, no other colors
 2. ACCENT LIMIT: Apply primary color to EXACTLY 2-3 small objects maximum (one window, one door, one sign) - NOT on multiple storefronts
 3. LINE WORK: Thick outer contours ONLY - NO window panes, NO brick texture, NO roof tiles, NO interior architectural detail
@@ -1285,7 +1291,7 @@ ${TRADEMARK_RULE}`;
         styleReferences = await loadStyleReferences(HOUSE_STYLE_REFERENCE_URLS.slice(0, 2), referenceWidth(smallerReferences));
       }
       if (styleReferences.length > 0) {
-        console.log(`🎨 Attaching ${styleReferences.length} house style reference(s)`);
+        console.log(`🎨 Attaching ${styleReferences.length} ${ownLook ? 'own example' : 'house style'} reference(s)`);
       }
 
       // Photographs of the real place, when the owner has saved some and the
@@ -1305,7 +1311,7 @@ ${TRADEMARK_RULE}`;
           form.append('model', openaiModelName);
           form.append(
             'prompt',
-            `${illustrationPrompt}${STYLE_REFERENCE_NOTE}${subjectReferences.length > 0 ? SUBJECT_REFERENCE_NOTE : ''}`,
+            `${illustrationPrompt}${referenceNotes(ownLook, subjectReferences.length > 0)}`,
           );
           form.append('n', '1');
           form.append('size', '1536x1024');
@@ -1384,7 +1390,7 @@ ${TRADEMARK_RULE}`;
           }
 
           // FLUX-specific prompt (simplified for reliability)
-          const fluxFallbackPrompt = `Editorial illustration for news story. Subject: ${subjectMatter}. Story: "${promptTitle}". Style: Clean editorial illustration with bold outlines in ${deepInkFor(primaryColor)} (a dark shade of the accent, never pure black) and ${primaryColor} accent color, with one small ${foilInkFor(primaryColor)} shape, on a pure white background. Tone: ${storyTone}. No text. No border or frame. ${TRADEMARK_RULE}`;
+          const fluxFallbackPrompt = ownLook ? illustrationPrompt : `Editorial illustration for news story. Subject: ${subjectMatter}. Story: "${promptTitle}". Style: Clean editorial illustration with bold outlines in ${deepInkFor(primaryColor)} (a dark shade of the accent, never pure black) and ${primaryColor} accent color, with one small ${foilInkFor(primaryColor)} shape, on a pure white background. Tone: ${storyTone}. No text. No border or frame. ${TRADEMARK_RULE}`;
 
           const fluxResponse = await fetch('https://api.replicate.com/v1/models/black-forest-labs/flux-schnell/predictions', {
             method: 'POST',

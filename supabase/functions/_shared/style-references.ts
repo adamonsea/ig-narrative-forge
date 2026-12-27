@@ -102,3 +102,44 @@ export async function loadReferenceImagesFromUrls(
   }
   return refs;
 }
+
+/**
+ * Own look (styleCard.ts `usesOwnLook`): the owner's example pictures are the style itself, whatever
+ * it is (graphic, painterly, photographic), so these notes name no house look and no finish.
+ */
+export const OWN_STYLE_REFERENCE_NOTE =
+  '\n\nSTYLE EXAMPLES: The attached example picture(s) ARE the required style for this picture. ' +
+  'Match their treatment, simplicity, amount of detail, shape language, use of empty space, ' +
+  'background colour handling and finish as closely as possible. ' +
+  'Do NOT copy their subjects or compositions: make the new picture described above in that same style. ' +
+  'Never show the examples themselves inside the picture, whether as thumbnails, posters, framed pictures, pages or screens.';
+
+/** Place photographs beside an owner's own examples: the place keeps its shape, the finish comes from the examples. */
+export const OWN_SUBJECT_REFERENCE_NOTE =
+  '\n\nPLACE PHOTOGRAPHS: The final attached image(s) are photographs of the real place named above. ' +
+  'They define its SHAPE ONLY: overall massing, proportions, number of storeys, roofline, window pattern and setting. ' +
+  'Keep those shapes so the place is recognisable. Do NOT copy the photographs, and do NOT take their look, ' +
+  'colour, lighting or level of detail: the finish comes entirely from the style examples.';
+
+/** The notes sent with attached pictures: the owner's own versions for an own-look feed, the house ones otherwise. */
+export function referenceNotes(ownLook: boolean, placePhotos: boolean): string {
+  return ownLook
+    ? `${OWN_STYLE_REFERENCE_NOTE}${placePhotos ? OWN_SUBJECT_REFERENCE_NOTE : ''}`
+    : `${STYLE_REFERENCE_NOTE}${placePhotos ? SUBJECT_REFERENCE_NOTE : ''}`;
+}
+
+/** Example pictures as data links, for a writer that looks at them (fail-open: a picture that cannot be read is left out). */
+export async function referenceDataUrls(refs: StyleReferenceBlob[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const ref of refs) {
+    try {
+      const bytes = new Uint8Array(await ref.blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      out.push(`data:${ref.blob.type || 'image/png'};base64,${btoa(bin)}`);
+    } catch (error) {
+      console.warn(`Could not read style reference ${ref.name}: ${error}`);
+    }
+  }
+  return out;
+}

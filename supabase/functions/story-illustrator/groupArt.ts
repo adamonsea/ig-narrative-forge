@@ -3,20 +3,19 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { meterUsage, agencyFeedState, AGENCY_PAUSE_MESSAGES } from '../_shared/allowance.ts'
 import { requireTopicManager } from '../_shared/auth.ts'
-import { buildIllustrativePrompt, buildPhotographicPrompt, customStyleBrief, extractSubjectMatter } from '../_shared/prompt-helpers.ts'
+import { extractSubjectMatter, writeOwnLookIdea } from '../_shared/prompt-helpers.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
-import { loadStyleReferences, STYLE_REFERENCE_NOTE, SUBJECT_REFERENCE_NOTE } from '../_shared/style-references.ts'
+import { loadStyleReferences, referenceNotes, referenceDataUrls } from '../_shared/style-references.ts'
 import { libraryMatches, groupScene, type GroupScene } from '../_shared/groupScene.ts'
-import { colourSetRule, type ColourSet } from '../_shared/illustrationColourSets.ts'
 import { pictureCredits, referenceWidth, smallerReferencesFor } from '../_shared/rateCard.ts'
-import { styleCardFor, cardReferenceUrls, cardPromptLines } from '../_shared/styleCard.ts'
+import { styleCardFor, cardReferenceUrls, usesOwnLook, ownWords } from '../_shared/styleCard.ts'
+import { groupArtistBrief, EVENT_IDEA_DIRECTION } from '../_shared/artistBrief.ts'
 import { HOUSE_STYLE_REFERENCE_URLS } from '../_shared/style-references.ts'
 
 // Exactly the news picture pipeline: same scene writer, 'quick' screen-print brief, gpt-image-2 low, the feed's
 // style card and its reference pictures, and the same Standard price from the rate card.
 export const groupArtCredits = (references: boolean, smallerReferences = true) => pictureCredits({ tier: 'standard', references, smallerReferences })
 const GROUP_ART_QUALITY = 'low'
-const TRADEMARK_RULE = 'Never depict trademarked, copyrighted or franchise characters, creatures, mascots, logos, brand marks or product packaging; use only original, generic shapes.'
 
 /** Scene-writer direction for a group: show what the events mean and feel like, not a venue or a poster. */
 export const EVENT_SCENE_DIRECTION = 'These are upcoming local events that belong together as one group. Show what this kind of event is about and how it feels to be there: the activity, the people taking part and the atmosphere (e.g. visitors studying big canvases at an exhibition, a band playing to a small crowd, families round a lit Christmas tree). One clear moment. Any venue is only a simple background. Not a poster, not a listing, not a building portrait. Name no real people.'
@@ -30,27 +29,7 @@ const MAX_UPLOAD = 3 * 1024 * 1024
 const TYPES: Record<string, string> = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }
 
 
-/** Prompt for a group picture: the group's theme, the feed's style, one colour, no text. */
-export function groupArtPrompt(name: string, tags: string[], style: string | null, color: string | null, region?: string | null, set?: ColourSet | null, scene?: GroupScene | null, subject?: string | null): string {
-  const theme = [name, ...tags.filter((t) => t.toLowerCase() !== name.toLowerCase())].slice(0, 4).join(', ')
-  const what = subject ?? scene?.subject ?? `${theme}: people taking part, the moment that makes this kind of event`
-  const ink = color ?? '#10B981'
-  const title = `${name} events`
-  // Same briefs as story pictures for every style; satirical has no story to joke about, so it uses the house brief as news does when no gag fits.
-  const custom = style ? customStyleBrief(style, what, title, scene?.hint ? ` Location: ${scene.hint}.` : region ? ` Set in ${region}.` : '', ink) : null
-  let p = custom ?? (style === 'editorial_photographic'
-    ? buildPhotographicPrompt('uplifting', what, title, ink, region ?? undefined, scene?.hint ?? null)
-    : buildIllustrativePrompt('uplifting', what, title, ink, region ?? undefined, scene?.hint ?? null, 'quick'))
-  if (set && style !== 'editorial_photographic') p += colourSetRule(set)
-  return `${p} ${TRADEMARK_RULE}${LETTERBOX_RULE}`
-}
-
-/** The group card shows the picture as a wide letterbox band with date cards over its centre; compose for that, not a 3:2 story cover. */
-export const LETTERBOX_RULE = '\n\nFORMAT (overrides any 3:2 composition above): this picture is shown as a WIDE LETTERBOX BAND, about 2.2:1. ' +
-  'Only the middle horizontal band (roughly the central 60% of the height) is visible; the top and bottom fifths are cropped away. ' +
-  'Compose for that band: keep every important shape inside the middle band (a background building may be cut off), with sky and ground as plain flat fill above and below. ' +
-  'Small date cards sit over the centre, so keep the centre calm and open, with the main subject spread to the left and right thirds. ' +
-  'A wide, low, panoramic arrangement, never a tall or close-cropped subject.'
+export { groupArtPrompt, LETTERBOX_RULE } from '../_shared/artistBrief.ts'
 
 const json = (body: unknown, status: number, headers: Record<string, string>) =>
   new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json' } })
@@ -133,6 +112,9 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       : cardReferenceUrls(card, c.topic_id, url, HOUSE_STYLE_REFERENCE_URLS)
     const smallerReferences = await smallerReferencesFor(service)
     const styles = refUrls.length ? await loadStyleReferences(refUrls, referenceWidth(smallerReferences)) : []
+    // The owner's own examples and description set the look (judged by the examples that loaded); the house style steps out.
+    const ownExamples = card.references ? styles.length : 0
+    const ownLook = usesOwnLook(card, ownExamples)
     const credits = groupArtCredits(styles.length > 0, smallerReferences && styles.every((r) => r.width === 768))
     const meter = await meterUsage(service, { payerId: payer, topicId: c.topic_id, actor: isService ? 'system' : 'user', kind: 'picture', credits, refId: c.id, chargeUser: true })
     if (meter.charge && payer) {
@@ -141,11 +123,13 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
     }
     const key = Deno.env.get('OPENAI_API_KEY')
     // Same scene writer as news pictures, reading the group's own upcoming events.
-    const subject = key
-      ? await extractSubjectMatter(groupStoryText(c.name, evs ?? []), key, `${c.name} events`, scene.hint, EVENT_SCENE_DIRECTION)
-      : null
-    console.log('group art subject', subject)
-    const prompt = groupArtPrompt(c.name, c.tags ?? [], style, color, t?.region ?? null, picked.set, scene, subject && subject !== 'local news scene' ? subject : null) + cardPromptLines(card)
+    const subject = !key ? null : ownLook
+      ? await writeOwnLookIdea(groupStoryText(c.name, evs ?? []), key, `${c.name} events`,
+        { ...ownWords(card), direction: EVENT_IDEA_DIRECTION, examples: await referenceDataUrls(styles) })
+      : await extractSubjectMatter(groupStoryText(c.name, evs ?? []), key, `${c.name} events`, scene.hint, EVENT_SCENE_DIRECTION)
+    console.log('group art subject', ownLook ? 'own look' : 'house', subject)
+    const prompt = groupArtistBrief({ ownLook, card, examples: ownExamples, name: c.name, tags: c.tags ?? [], colour: color, region: t?.region ?? null,
+      colourSet: picked.set, scene, subject: subject && subject !== 'local news scene' ? subject : null })
     // No venue photos: they pulled in architectural detail; the house covers alone set the look.
     const photos: Array<{ blob: Blob; name: string }> = []
     // Moderation is non-deterministic and sometimes trips on real place photos: retry once without them.
@@ -158,7 +142,7 @@ export async function handleGroupArt(req: Request, body: any, cors: Record<strin
       const refs = withPhotos ? photos : []
       const form = new FormData()
       form.append('model', 'gpt-image-2')
-      form.append('prompt', `${prompt}${STYLE_REFERENCE_NOTE}${refs.length ? SUBJECT_REFERENCE_NOTE : ''}`)
+      form.append('prompt', `${prompt}${referenceNotes(ownLook, refs.length > 0)}`)
       form.append('n', '1'); form.append('size', '1536x1024'); form.append('quality', GROUP_ART_QUALITY)
       form.append('output_format', 'webp'); form.append('output_compression', '70')
       for (const r of [...styles.slice(0, 3), ...refs]) form.append('image[]', r.blob, r.name)

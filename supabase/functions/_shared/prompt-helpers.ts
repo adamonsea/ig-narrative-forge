@@ -323,6 +323,96 @@ ${storyText.slice(0, 2000)}`
   }
 }
 
+export interface OwnLookIdeaInput {
+  /** The owner's own description of the look, when they wrote one. */
+  description?: string | null;
+  /** The owner's own avoid line, when they wrote one. */
+  avoid?: string | null;
+  /** Verified place details for this story, if any. */
+  location?: string | null;
+  tone?: string | null;
+  /** Extra direction, e.g. for an event group. */
+  direction?: string | null;
+  /** The owner's example pictures as data links, looked at in low detail. */
+  examples?: string[];
+}
+
+/** A plain subject from the title, used when the idea writer cannot be reached. */
+export function plainIdea(title?: string | null): string {
+  const t = (title ?? '').replace(/\s+/g, ' ').trim();
+  return t ? `One clear, simple picture that stands for this story: ${t}` : 'One clear, simple picture that stands for this story';
+}
+
+/** What the idea writer is asked, for a feed whose own examples and description set the look. Pure. */
+export function ownLookIdeaBrief(storyText: string, storyTitle: string | null | undefined, input: OwnLookIdeaInput, withExamples: boolean): string {
+  const style = input.description
+    ? `"${input.description}"${withExamples ? ' The attached pictures are examples of it.' : ''}`
+    : 'It is shown by the attached example pictures.';
+  return `Choose the one picture that will illustrate this story, and describe it in 20-40 words for an artist.
+
+THE STYLE this feed's pictures are made in: ${style}
+${withExamples ? `Study the examples only to judge how this style works: how literal or abstract it is, how simple or detailed, and how many elements one picture holds.\n` : ''}
+HOW TO CHOOSE:
+- Conceive the picture the way this style would. If the style is graphic or symbolic, give ONE single graphic idea (an object, a symbol, a visual metaphor). If the style shows scenes, give one scene.
+- Use only as many elements as ${withExamples ? 'the examples have' : 'the style suggests'}. Fewer is better.
+- ${withExamples ? 'Never reuse the subjects of the example pictures. ' : ''}Subjects named in the style description are examples of the approach, not fixed content: choose a fresh idea that belongs to THIS story, so pictures differ from story to story.
+- Do not default to a person at a screen, hands on a phone or a meeting, unless the style clearly shows scenes like that.
+- Sad or serious stories get a restrained, respectful idea, never a playful one.${input.tone ? ` This story's tone: ${input.tone}.` : ''}
+- No text, letters, logos or brand marks. Name a real person only if the story names them.
+- Describe only what is in the picture. Do not describe the style, colours or materials.${input.avoid ? `\n- This feed avoids: ${input.avoid}` : ''}${input.location ? `\n- If the place matters to the story, it is: ${input.location}` : ''}${input.direction ? `\n- ${input.direction}` : ''}
+
+Reply with the description only.
+
+${storyTitle ? `Story title: ${storyTitle}\n\n` : ''}Story text:
+${storyText.slice(0, 2000)}`;
+}
+
+/**
+ * Idea writer for an own-look feed: one picture idea for the story, conceived the way the owner's
+ * style would. Takes the place of extractSubjectMatter and the scene direction for those feeds.
+ * Looks at the owner's examples; if that call fails it tries once with words only, then falls back to the title.
+ */
+export async function writeOwnLookIdea(
+  slides: SlideContent[],
+  openaiKey: string,
+  storyTitle: string | null | undefined,
+  input: OwnLookIdeaInput,
+  meter?: PrepMeter,
+  fetcher: typeof fetch = fetch
+): Promise<string> {
+  if (!openaiKey || slides.length === 0) return plainIdea(storyTitle);
+  const storyText = slides.map(s => s.content).join('\n');
+  const examples = (input.examples ?? []).slice(0, 3);
+  const ask = async (withExamples: boolean): Promise<string | null> => {
+    try {
+      const text = ownLookIdeaBrief(storyText, storyTitle, input, withExamples);
+      const response = await fetcher('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'gpt-5.4-mini',
+          reasoning_effort: 'none',
+          messages: [{
+            role: 'user',
+            content: withExamples
+              ? [{ type: 'text', text }, ...examples.map((url) => ({ type: 'image_url', image_url: { url, detail: 'low' } }))]
+              : text,
+          }],
+          max_completion_tokens: 100,
+        }),
+      });
+      if (!response.ok) { console.warn(`Picture idea failed (${response.status})${withExamples ? ', with examples' : ''}`); return null; }
+      const data = await response.json();
+      meter?.(data?.usage);
+      return data.choices?.[0]?.message?.content?.trim() || null;
+    } catch (error) {
+      console.warn('Error writing picture idea:', error);
+      return null;
+    }
+  };
+  return (examples.length > 0 ? await ask(true) : null) ?? await ask(false) ?? plainIdea(storyTitle);
+}
+
 /**
  * Builds illustrative editorial cartoon prompt with print-made aesthetic
  * Place-specific accuracy only when story content warrants it
@@ -333,7 +423,7 @@ ${storyText.slice(0, 2000)}`
 export function deepInkFor(hex: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
   if (!m) return '#1F2433';
-  const n = parseInt(m[1], 16);
+  const n = parseInt(m[1]!, 16);
   const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
   let h = 0;
@@ -349,7 +439,7 @@ export function deepInkFor(hex: string): string {
 function hueOf(hex: string): { h: number; s: number } | null {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
   if (!m) return null;
-  const n = parseInt(m[1], 16);
+  const n = parseInt(m[1]!, 16);
   const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
   const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
   let h = 0;

@@ -79,6 +79,31 @@ describe('picture style card', () => {
   });
 });
 
+describe('own look', () => {
+  const own = 'https://x/own.webp';
+  const card = { look: 'illustrative', description: 'Cut-paper collage, one object.', avoid: 'Faces', references: [own] };
+  const line = 'Your pictures and description set the look.';
+  it('says so only when the draft uses its own look', () => {
+    setup();
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+    cleanup();
+    setup(card);
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+  it('adding or removing an example keeps the description', async () => {
+    mocks.invoke.mockResolvedValue({ data: { url: 'https://x/second.webp' }, error: null });
+    setup(card);
+    fireEvent.change(screen.getByLabelText('Add an example picture'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    await waitFor(() => expect(screen.getAllByRole('img', { name: 'Example picture' })).toHaveLength(2));
+    expect(screen.getByLabelText('Description')).toHaveValue('Cut-paper collage, one object.');
+    for (const b of screen.getAllByRole('button', { name: 'Remove example picture' })) fireEvent.click(b);
+    expect(screen.queryByRole('img', { name: 'Example picture' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Description')).toHaveValue('Cut-paper collage, one object.');
+    expect(screen.getByLabelText('Avoid')).toHaveValue('Faces');
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+});
+
 describe('source photos first (unchanged rule)', () => {
   it('a live story that already has a source photo gets no automatic picture', () => {
     expect(needsPublishIllustration({ status: 'published', is_published: true, cover_illustration_url: 'https://source.example/photo.jpg' })).toBe(false);
