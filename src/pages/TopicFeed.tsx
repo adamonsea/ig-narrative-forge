@@ -23,7 +23,8 @@ import { usePinnedStories } from "@/hooks/usePinnedStories";
 import { showEventsInFeed, whatsOnSets, londonToday, londonTime, individualEvents } from "@/lib/whatsOn";
 import { useWhatsOnEvents, useEventsFeed, usePublicEventThemes, eventsFeedKey } from "@/hooks/useFeedEvents";
 import { readerEventSets, readerEventRun, type ReaderEventSet } from "@/lib/eventThemes";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { canManageFeed } from "@/lib/feedAccess.functions";
 const FilterModal = React.lazy(() => import("@/components/FilterModal").then(m => ({ default: m.FilterModal })));
 import { DonationButton } from "@/components/DonationButton";
 const DonationModal = React.lazy(() => import("@/components/DonationModal").then(m => ({ default: m.DonationModal })));
@@ -367,6 +368,14 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
   const stopTrackerRef = useRef<HeadlineStopTracker | null>(null);
   const stopNodesRef = useRef<Map<Element, { id: string; pos: number }>>(new Map());
   const isOwnFeed = !!user && !!topic && (topic as any).created_by === user.id;
+  const topicId = topic?.id;
+  const { data: canManage = false } = useQuery({
+    queryKey: ["can-manage-feed", topicId, user?.id],
+    queryFn: () => topicId ? canManageFeed({ data: { topicId } }) : false,
+    enabled: !!user && !!topicId,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
 
   // "What's on": one fetch; the same card set (up to 8 events) at each What's on position
   const eventsInFeed = showEventsInFeed(topic?.events_enabled, topicMetadata?.eventsCardsEnabled);
@@ -1115,7 +1124,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
               <div className="flex items-center gap-2">
                 {/* Subscribe dropdown */}
                 <SubscribeMenu
-                  canManage={isOwnFeed}
+                  canManage={canManage}
                   topicName={topic.name}
                   topicId={topic.id}
                   showLabel={false}
@@ -1256,7 +1265,7 @@ const TopicFeed = ({ privatePreview = false }: { privatePreview?: boolean } = {}
               {/* Subscribe dropdown */}
               <div data-onboarding="notifications">
                 <SubscribeMenu
-                  canManage={isOwnFeed}
+                  canManage={canManage}
                   topicName={topic.name}
                   topicId={topic.id}
                   showPulse={shouldShowNotificationPrompt}
