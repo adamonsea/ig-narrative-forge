@@ -43,6 +43,7 @@ import { ShareBasics } from "@/components/settings/ShareBasics";
 import { FeedLeadSettings } from "@/components/settings/FeedLeadSettings";
 import { FeedHandleSetting } from "@/components/settings/FeedHandleSetting";
 import { FeedApiSetting } from "@/components/settings/FeedApiSetting";
+import { SlackSetting } from "@/components/settings/SlackSetting";
 import { ShowEventsInFeedSetting } from "@/components/settings/ShowEventsInFeedSetting";
 import { EventCaptionsSettings } from "@/components/settings/EventCaptionsSettings";
 import { FeedLookEditor } from "@/components/settings/look/FeedLookEditor";
@@ -399,6 +400,7 @@ export function EditorialControlCenter({
               <SettingRow label="RSS" hint="A live feed for reader apps.">
                 <Switch aria-label="RSS" checked={topic.rss_enabled || false} onCheckedChange={(checked) => onChannelToggle("rss_enabled", checked, "RSS feed")} />
               </SettingRow>
+              <SlackSetting topicId={topic.id} />
               {FEATURES.audioBriefings && (
                 <>
                   <SettingRow label="Daily audio briefing" hint="A daily spoken briefing.">

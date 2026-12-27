@@ -51,6 +51,7 @@ import { Route as PlaySlugRouteImport } from './routes/play/$slug'
 import { Route as StudioMcpRouteImport } from './routes/studio/mcp'
 import { Route as WaitlistWelcomeRouteImport } from './routes/waitlist/welcome'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable.oauth.consent'
+import { Route as ApiPublicSlackSendRouteImport } from './routes/api/public/slack-send'
 import { Route as ApiPublicSocialSweepRouteImport } from './routes/api/public/social-sweep'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as DashboardTopicSlugRouteImport } from './routes/dashboard/topic/$slug'
@@ -289,6 +290,11 @@ const DotlovableOauthConsentRoute = DotlovableOauthConsentRouteImport.update({
   path: '/.lovable/oauth/consent',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSlackSendRoute = ApiPublicSlackSendRouteImport.update({
+  id: '/api/public/slack-send',
+  path: '/api/public/slack-send',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSocialSweepRoute = ApiPublicSocialSweepRouteImport.update({
   id: '/api/public/social-sweep',
   path: '/api/public/social-sweep',
@@ -471,6 +477,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/': typeof DashboardIndexRoute
   '/design/': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/slack-send': typeof ApiPublicSlackSendRoute
   '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
@@ -540,6 +547,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardIndexRoute
   '/design': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/slack-send': typeof ApiPublicSlackSendRoute
   '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
@@ -611,6 +619,7 @@ export interface FileRoutesById {
   '/dashboard/': typeof DashboardIndexRoute
   '/design/': typeof DesignIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
+  '/api/public/slack-send': typeof ApiPublicSlackSendRoute
   '/api/public/social-sweep': typeof ApiPublicSocialSweepRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/dashboard/topic/$slug': typeof DashboardTopicSlugRoute
@@ -683,6 +692,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/design/'
     | '/.lovable/oauth/consent'
+    | '/api/public/slack-send'
     | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
@@ -752,6 +762,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/design'
     | '/.lovable/oauth/consent'
+    | '/api/public/slack-send'
     | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
@@ -822,6 +833,7 @@ export interface FileRouteTypes {
     | '/dashboard/'
     | '/design/'
     | '/.lovable/oauth/consent'
+    | '/api/public/slack-send'
     | '/api/public/social-sweep'
     | '/api/public/stripe-webhook'
     | '/dashboard/topic/$slug'
@@ -893,6 +905,7 @@ export interface RootRouteChildren {
   DashboardIndexRoute: typeof DashboardIndexRoute
   DesignIndexRoute: typeof DesignIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
+  ApiPublicSlackSendRoute: typeof ApiPublicSlackSendRoute
   ApiPublicSocialSweepRoute: typeof ApiPublicSocialSweepRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   DashboardTopicSlugRoute: typeof DashboardTopicSlugRoute
@@ -1203,6 +1216,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DotlovableOauthConsentRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/slack-send': {
+      id: '/api/public/slack-send'
+      path: '/api/public/slack-send'
+      fullPath: '/api/public/slack-send'
+      preLoaderRoute: typeof ApiPublicSlackSendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/social-sweep': {
       id: '/api/public/social-sweep'
       path: '/api/public/social-sweep'
@@ -1470,6 +1490,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardIndexRoute: DashboardIndexRoute,
   DesignIndexRoute: DesignIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
+  ApiPublicSlackSendRoute: ApiPublicSlackSendRoute,
   ApiPublicSocialSweepRoute: ApiPublicSocialSweepRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   DashboardTopicSlugRoute: DashboardTopicSlugRoute,

@@ -2759,6 +2759,107 @@ export type Database = {
           },
         ]
       }
+      feed_slack: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          enabled_at: string | null
+          off_reason: string | null
+          topic_id: string
+          updated_at: string
+          webhook_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          enabled_at?: string | null
+          off_reason?: string | null
+          topic_id: string
+          updated_at?: string
+          webhook_url: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          enabled_at?: string | null
+          off_reason?: string | null
+          topic_id?: string
+          updated_at?: string
+          webhook_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feed_slack_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_slack_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: true
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      feed_slack_sends: {
+        Row: {
+          created_at: string
+          detail: string | null
+          finished_at: string | null
+          headline: string | null
+          id: string
+          kind: string
+          status: string
+          story_id: string | null
+          topic_article_id: string | null
+          topic_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          finished_at?: string | null
+          headline?: string | null
+          id?: string
+          kind?: string
+          status?: string
+          story_id?: string | null
+          topic_article_id?: string | null
+          topic_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          finished_at?: string | null
+          headline?: string | null
+          id?: string
+          kind?: string
+          status?: string
+          story_id?: string | null
+          topic_article_id?: string | null
+          topic_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feed_slack_sends_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "safe_public_topics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feed_slack_sends_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       feed_temperature: {
         Row: {
           arrived_24h: number
