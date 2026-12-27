@@ -56,9 +56,9 @@ export interface SourceFigure { key: string; label: string; tip: string; value: 
 /** A small table of letters over figures (e.g. W M Y), each letter explained in a tooltip. */
 export function SourceFigures({ figures }: { figures: SourceFigure[] }) {
   return (
-    <dl className="flex shrink-0 gap-4 text-right">
+    <dl className="ml-auto flex max-w-full shrink-0 flex-wrap justify-end gap-x-2 gap-y-1 text-right">
       {figures.map((f) => (
-        <div key={f.key} className="flex min-w-6 flex-col items-end">
+        <div key={f.key} className="flex min-w-5 flex-col items-end">
           <Tooltip>
             <TooltipTrigger asChild>
               <dt tabIndex={0} className="cursor-default rounded text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -89,6 +89,7 @@ export function SourceCard({ name, domain, kind, health, status, dots, figures, 
       title={name}
       visual={<SourceIcon domain={domain} kind={kind} />}
       onOpen={onOpen}
+      wideMeta
       keepActions={busy}
       className={cn(HEALTH_FILL[health])}
       badges={status || lookout || premium ? (
@@ -108,7 +109,7 @@ export function SourceCard({ name, domain, kind, health, status, dots, figures, 
         </span>
       ) : null}
       meta={
-        <span className="flex w-full items-end justify-between gap-3">
+        <span className="flex w-full min-w-0 flex-wrap items-end justify-between gap-x-2 gap-y-1">
           <SourceDots counts={dots} dotClass={HEALTH_DOT[health]} />
           <SourceFigures figures={figures} />
         </span>

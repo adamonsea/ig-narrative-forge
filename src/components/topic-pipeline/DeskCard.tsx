@@ -36,6 +36,8 @@ interface DeskCardProps {
   badges?: ReactNode | undefined;
   /** The one quiet line under the headline. */
   meta: ReactNode;
+  /** Give the quiet line the card's full width, below the visual and headline. */
+  wideMeta?: boolean | undefined;
   /** At most two actions, shown on hover (or on the first tap on touch screens). */
   actions: ReactNode;
   /** Keep the actions showing (e.g. while one is running). */
@@ -58,7 +60,7 @@ interface DeskCardProps {
 
 /** A calm Desk card: at rest a thumbnail, headline and one quiet line; actions on hover; click to open. */
 export function DeskCard({
-  title, thumbnailUrl, thumbClassName, thumbTitle, badges, meta, actions, keepActions, pinActions, onOpen, visual, faded, leading, footer, className, id,
+  title, thumbnailUrl, thumbClassName, thumbTitle, badges, meta, wideMeta, actions, keepActions, pinActions, onOpen, visual, faded, leading, footer, className, id,
 }: DeskCardProps) {
   const [revealed, setRevealed] = useState(false);
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -90,7 +92,11 @@ export function DeskCard({
         className,
       )}
     >
-      <div className={cn("flex items-start gap-3 p-3", onOpen && "cursor-pointer")} onClick={handleBodyClick}>
+      <div className={cn(
+        "items-start gap-3 p-3",
+        wideMeta ? "grid grid-cols-[auto_minmax(0,1fr)] gap-y-1" : "flex",
+        onOpen && "cursor-pointer",
+      )} onClick={handleBodyClick}>
         {leading}
         {visual ? visual : thumbnailUrl && !thumbFailed ? (
           <img
@@ -126,12 +132,15 @@ export function DeskCard({
           ) : (
             <p className="line-clamp-2 text-lg font-semibold leading-snug text-foreground">{title}</p>
           )}
-          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-            {badges}
-            {meta}
-          </div>
+          {(!wideMeta || badges) && (
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              {badges}
+              {!wideMeta && meta}
+            </div>
+          )}
           {footer}
         </div>
+        {wideMeta && <div className="col-span-2 min-w-0 text-sm text-muted-foreground">{meta}</div>}
       </div>
       <div
         className="desk-card-actions"
