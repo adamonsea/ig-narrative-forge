@@ -15,6 +15,7 @@ const PREVIEW_HOST = "id-preview--65bbd18a-918e-4c43-a124-21fdf7b60408.lovable.a
 function world(slack: (body: URLSearchParams) => unknown = () => ({ ok: true, team: { name: "UP There Everywhere" }, incoming_webhook: { url: HOOK, channel: "#curatr-news", channel_id: "C123" } })) {
   const rows: ConnectRow[] = [];
   const saved = new Map<string, Connection>();
+  const channels = new Map<string, (Connection & { id: string })[]>();
   const calls: { url: string; body: string }[] = [];
   const feeds = new Map([[A, { name: "Eastbourne Briefing", slug: "eastbourne", icon: "https://x/icon.png" }], [B, { name: "Other Feed", slug: "other", icon: null }]]);
   const store: ConnectStore = {
@@ -25,7 +26,18 @@ function world(slack: (body: URLSearchParams) => unknown = () => ({ ok: true, te
     async cancel(id, topicId, nowIso) { const r = rows.find((x) => x.id === id && x.topic_id === topicId && x.kind === "link"); if (!r || r.used_at || r.cancelled_at) return false; r.cancelled_at = nowIso; return true; },
     async openLinks(topicId, nowIso) { return rows.filter((r) => r.topic_id === topicId && r.kind === "link" && !r.used_at && !r.cancelled_at && r.expires_at > nowIso).map((r) => ({ id: r.id, expires_at: r.expires_at })); },
     async feed(t) { return feeds.get(t) ?? null; },
-    async save(t, c) { saved.set(t, c); return true; },
+    // Mirrors saveChannel: a feed's list, 5 at most, no channel twice; replacing touches that row only.
+    async save(t, c, replaceId) {
+      const list = channels.get(t) ?? [];
+      const old = replaceId ? list.find((r) => r.id === replaceId) : undefined;
+      if (list.some((r) => r !== old && r.channel_id === c.channel_id && r.team_name === c.team_name)) return "duplicate";
+      if (old) { Object.assign(old, c); } else {
+        if (list.length >= 5) return "full";
+        list.push({ ...c, id: `ch-${t}-${list.length + 1}` });
+      }
+      channels.set(t, list); saved.set(t, c); return "saved";
+    },
+    async reopen(id) { const r = rows.find((x) => x.id === id); if (r) r.used_at = null; },
     async personName(u) { return u === ADAM ? "Adam McNaught-Davis" : null; },
   };
   const fetchStub = async (url: string, init: RequestInit) => {
@@ -36,7 +48,7 @@ function world(slack: (body: URLSearchParams) => unknown = () => ({ ok: true, te
   const finish = (q: { state: string | null; code?: string | null; error?: string | null; now?: number; clientSecret?: string | undefined }) =>
     finishConnect(store, { code: "code-1", error: null, clientSecret: SECRET, siteUrl: "https://curatr.pro", now: NOW, fetch: fetchStub, timeoutMs: 200, ...q });
   const stateOf = (url: string | null) => new URL(url!).searchParams.get("state")!;
-  return { rows, saved, calls, store, finish, stateOf };
+  return { rows, saved, channels, calls, store, finish, stateOf };
 }
 
 describe("Add to Slack", () => {
@@ -77,7 +89,7 @@ describe("Add to Slack", () => {
   it("the secret and the address never appear in what comes back", async () => {
     const w = world();
     const state = w.stateOf(await startConnect(w.store, { topicId: A, userId: ADAM, host: "curatr.pro", now: NOW }));
-    const out = JSON.stringify([await w.finish({ state }), await w.finish({ state: "made-up" }), slackView({ ...w.saved.get(A)!, enabled: true, off_reason: null }, [])]);
+    const out = JSON.stringify([await w.finish({ state }), await w.finish({ state: "made-up" }), slackView([{ id: "c1", ...w.saved.get(A)!, enabled: true, off_reason: null }], [])]);
     expect(out).not.toContain(SECRET);
     expect(out).not.toContain(HOOK);
     expect(out).not.toContain("secretUPUP");
@@ -94,7 +106,7 @@ describe("Add to Slack", () => {
     expect(w.calls).toHaveLength(0);
     const state = w.stateOf(await start());
     expect((await w.finish({ state })).result).toBe("connected");
-    w.saved.clear();
+    w.saved.clear(); w.channels.clear();
     expect(await w.finish({ state })).toEqual(refused);
     expect(w.saved.size).toBe(0);
     // Two returns at once: one wins.
@@ -154,7 +166,7 @@ describe("connect links", () => {
     expect(r).toMatchObject({ result: "connected", back: { kind: "link" } });
     expect([...w.saved.keys()]).toEqual([A]);
     expect(w.saved.get(A)).toMatchObject({ connected_via: "link", connected_by: null, connected_by_name: null, channel: "curatr-news" });
-    expect(slackView({ ...w.saved.get(A)!, enabled: true, off_reason: null }, [])).toMatchObject({ channel: "curatr-news", team: "UP There Everywhere", via: "link", by: null });
+    expect(slackView([{ id: "c1", ...w.saved.get(A)!, enabled: true, off_reason: null }], []).channels[0]).toMatchObject({ label: "#curatr-news · UP There Everywhere", channel: "curatr-news", team: "UP There Everywhere", via: "link", by: null });
     // Used: the page and the button both refuse it now.
     expect(await linkInfo(w.store, l.token, NOW + 3000)).toBeNull();
     expect(await startFromLink(w.store, l.token, "curatr.pro", NOW + 3000)).toBeNull();
@@ -207,5 +219,58 @@ describe("the card's wording", () => {
   it("says where it posts", () => {
     expect(connectedLine("curatr-news", "UP There Everywhere")).toBe("Connected to #curatr-news in UP There Everywhere");
     expect(connectedLine("#general", null)).toBe("Connected to #general");
+  });
+});
+
+describe("several channels per feed", () => {
+  const hook = (n: number) => ({ ok: true, team: { name: "Acme" }, incoming_webhook: { url: `https://hooks.slack.com/services/TAC/BAC/secret${n}`, channel: `#c${n}`, channel_id: `C${n}` } });
+  const add = async (w: ReturnType<typeof world>, topic = A, channelId?: string) =>
+    w.finish({ state: w.stateOf(await startConnect(w.store, { topicId: topic, userId: ADAM, host: "curatr.pro", now: NOW, ...(channelId ? { channelId } : {}) })) });
+
+  it("Add to Slack adds a channel each time, up to 5; the 6th is refused and nothing is posted to it", async () => {
+    let n = 0;
+    const w = world(() => hook(++n));
+    for (let i = 0; i < 5; i++) expect((await add(w)).result).toBe("connected");
+    expect(w.channels.get(A)!.map((c) => c.channel)).toEqual(["c1", "c2", "c3", "c4", "c5"]);
+    const posts = w.calls.filter((c) => c.url.startsWith("https://hooks.slack.com")).length;
+    expect(await add(w)).toMatchObject({ result: "failed", message: "Up to 5 channels per feed." });
+    expect(w.channels.get(A)).toHaveLength(5);
+    expect(w.calls.filter((c) => c.url.startsWith("https://hooks.slack.com"))).toHaveLength(posts);
+  });
+
+  it("the same channel in the same workspace is kept once: Already connected", async () => {
+    const w = world(() => hook(1));
+    await add(w);
+    expect(await add(w)).toMatchObject({ result: "failed", message: "Already connected" });
+    expect(w.channels.get(A)).toHaveLength(1);
+  });
+
+  it("Change channel replaces only that row, on that feed only", async () => {
+    let n = 0;
+    const w = world(() => hook(++n));
+    await add(w); await add(w); await add(w, B);
+    const second = w.channels.get(A)![1]!.id;
+    expect((await add(w, A, second)).result).toBe("connected");
+    expect(w.channels.get(A)!.map((c) => c.channel)).toEqual(["c1", "c4"]);
+    expect(w.channels.get(B)!.map((c) => c.channel)).toEqual(["c3"]);
+    // A row id from feed A used on feed B changes nothing in A: it adds to B instead.
+    await add(w, B, w.channels.get(A)![0]!.id);
+    expect(w.channels.get(A)!.map((c) => c.channel)).toEqual(["c1", "c4"]);
+    expect(w.channels.get(B)!.map((c) => c.channel)).toEqual(["c3", "c5"]);
+  });
+
+  it("a connect link adds a row to its own feed only, and a refused duplicate leaves the link usable", async () => {
+    let n = 0;
+    const w = world(() => hook(n));
+    n = 1; await add(w);
+    const link = (await makeLink(w.store, { topicId: A, userId: ADAM, host: "curatr.pro", now: NOW }))!;
+    const token = link.url.split("/").pop()!;
+    const go = async () => w.finish({ state: w.stateOf(await startFromLink(w.store, token, "curatr.pro", NOW)) });
+    expect(await go()).toMatchObject({ result: "failed", message: "Already connected" });
+    n = 2;
+    expect((await go()).result).toBe("connected");
+    expect(w.channels.get(A)!.map((c) => [c.channel, c.connected_via])).toEqual([["c1", "button"], ["c2", "link"]]);
+    expect(w.channels.has(B)).toBe(false);
+    expect(await startFromLink(w.store, token, "curatr.pro", NOW)).toBeNull();
   });
 });

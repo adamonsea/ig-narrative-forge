@@ -9,9 +9,19 @@ export const SLACK = {
   timeoutMs: 8000,
   maxAgeHours: 72,
   listSize: 10,
+  /** Channels one feed may post to. */
+  maxChannels: 5,
   guide: 'https://api.slack.com/messaging/webhooks',
   gone: 'Slack says this address no longer exists',
+  full: 'Up to 5 channels per feed.',
+  duplicate: 'Already connected',
 } as const;
+/** How a channel gets its stories: every new one as it is published, or only the ones the owner sends by hand. */
+export type SlackMode = 'auto' | 'hand';
+export const SLACK_MODES: { value: SlackMode; label: string }[] = [
+  { value: 'auto', label: 'Every new story' },
+  { value: 'hand', label: 'Only stories I send' },
+];
 export const SLACK_FAILED_MESSAGE = 'Slack send failed';
 
 /** Only Slack's own incoming-webhook addresses are accepted. */
@@ -96,51 +106,83 @@ export async function postToSlack(url: string, message: SlackMessage, fetchImpl:
   }
 }
 
-/** Why a queued story is not sent, or null when it should go. */
+/**
+ * Why a story is not sent to a channel, or null when it should go. A hand-picked send (`hand`) is the owner's
+ * choice: the channel's mode, when it was switched on and the story's age don't apply to it.
+ */
 export function skipReason(i: {
   enabled: boolean; enabledAt: string | null; queuedAt: string; live: boolean;
   sourceDate?: string | null | undefined; arrival?: string | null | undefined; now: number;
+  mode?: SlackMode | undefined; hand?: boolean | undefined;
 }): string | null {
   if (!i.enabled) return 'Slack was off';
-  if (i.enabledAt && Date.parse(i.queuedAt) < Date.parse(i.enabledAt)) return 'Published before Slack was switched on';
   if (!i.live) return 'No longer live';
+  if (i.hand) return null;
+  if (i.mode === 'hand') return 'Channel takes only stories sent by hand';
+  if (i.enabledAt && Date.parse(i.queuedAt) < Date.parse(i.enabledAt)) return 'Published before Slack was switched on';
   const age = itemAgeHours(i.sourceDate, i.arrival, i.now);
   return age !== null && age > SLACK.maxAgeHours ? 'Over 72 hours old' : null;
 }
 
-export interface SlackSendRow { id: string; kind: string; headline: string | null; status: string; detail: string | null; created_at: string }
+/** "#channel · Workspace", or the last 4 characters of a pasted address. Never the address. */
+export function channelLabel(c: { channel?: string | null | undefined; team_name?: string | null | undefined; webhook_url?: string | undefined }): string {
+  const name = c.channel ? `#${c.channel.replace(/^#/, '')}` : c.webhook_url ? `Webhook …${c.webhook_url.slice(-4)}` : 'Slack channel';
+  return c.team_name ? `${name} · ${c.team_name}` : name;
+}
+/** A channel's short name for "Sent to …" lines. */
+export const channelName = (channel: string | null | undefined) => (channel ? `#${channel.replace(/^#/, '')}` : 'Slack');
+
+export interface SlackSendRow { id: string; kind: string; headline: string | null; status: string; detail: string | null; created_at: string; slack_id?: string | null }
+export interface SlackChannelView {
+  id: string; label: string; channel: string | null; team: string | null; tail: string;
+  mode: SlackMode; enabled: boolean; offReason: string | null;
+  /** `by` is a person's name; `via` says how it was connected. */
+  by: string | null; via: 'button' | 'link' | 'webhook' | null; at: string | null;
+  /** The last 10 posts to this channel; the first is its last result. */
+  sends: { id: string; at: string; headline: string; test: boolean; ok: boolean; detail: string | null }[];
+}
 export interface SlackView {
-  connected: boolean; tail: string | null; enabled: boolean; offReason: string | null;
-  /** Where it posts and who connected it, when known. `by` is a person's name; `via` says how it was connected. */
-  channel: string | null; team: string | null; by: string | null; via: 'button' | 'link' | 'webhook' | null; at: string | null;
+  channels: SlackChannelView[];
+  /** False once the feed has its 5 channels. */
+  canAdd: boolean;
   /** Connect links still waiting to be used. Never the links themselves. */
   links: { id: string; expiresAt: string }[];
-  sends: { id: string; at: string; headline: string; test: boolean; ok: boolean; detail: string | null }[];
 }
 
 /** What the browser may see: never the address, only its last 4 characters. */
 export interface SlackRow {
-  webhook_url: string; enabled: boolean; off_reason: string | null;
+  id: string; webhook_url: string; enabled: boolean; off_reason: string | null; mode?: string | null;
   channel?: string | null; team_name?: string | null; connected_by_name?: string | null; connected_via?: string | null; connected_at?: string | null;
 }
-export function slackView(row: SlackRow | null, sends: SlackSendRow[], links: { id: string; expires_at: string }[] = []): SlackView {
-  const via = row?.connected_via;
+export function slackView(rows: SlackRow[], sends: SlackSendRow[], links: { id: string; expires_at: string }[] = []): SlackView {
   return {
-    connected: !!row,
-    tail: row ? row.webhook_url.slice(-4) : null,
-    enabled: row?.enabled === true,
-    offReason: row?.off_reason ?? null,
-    channel: row?.channel ?? null, team: row?.team_name ?? null, by: row?.connected_by_name ?? null,
-    via: via === 'button' || via === 'link' || via === 'webhook' ? via : null, at: row?.connected_at ?? null,
+    channels: rows.map((row) => {
+      const via = row.connected_via;
+      return {
+        id: row.id, label: channelLabel(row), channel: row.channel ?? null, team: row.team_name ?? null, tail: row.webhook_url.slice(-4),
+        mode: row.mode === 'hand' ? 'hand' : 'auto', enabled: row.enabled === true, offReason: row.off_reason ?? null,
+        by: row.connected_by_name ?? null, via: via === 'button' || via === 'link' || via === 'webhook' ? via : null, at: row.connected_at ?? null,
+        sends: sends.filter((s) => s.slack_id === row.id && (s.status === 'sent' || s.status === 'failed')).slice(0, SLACK.listSize).map((s) => ({
+          id: s.id, at: s.created_at, headline: s.kind === 'test' ? 'Test' : s.headline || 'Untitled story',
+          test: s.kind === 'test', ok: s.status === 'sent', detail: s.status === 'sent' ? null : s.detail,
+        })),
+      };
+    }),
+    canAdd: rows.length < SLACK.maxChannels,
     links: links.map((l) => ({ id: l.id, expiresAt: l.expires_at })),
-    sends: sends.filter((s) => s.status === 'sent' || s.status === 'failed').slice(0, SLACK.listSize).map((s) => ({
-      id: s.id, at: s.created_at, headline: s.kind === 'test' ? 'Test' : s.headline || 'Untitled story',
-      test: s.kind === 'test', ok: s.status === 'sent', detail: s.status === 'sent' ? null : s.detail,
-    })),
   };
 }
 
+/**
+ * "Send a story" on the Desk: a general list of places a published story can be sent by hand.
+ * Only Slack channels today; reader alerts and other channels join the same list later.
+ */
+export interface SendDestination { id: string; kind: 'slack'; label: string }
+export interface StorySent { storyId: string; destinationId: string | null; label: string; at: string }
+export interface SendBoard { destinations: SendDestination[]; sent: StorySent[] }
+export const alreadySent = (at: string, fmt: (iso: string) => string) => `Already sent ${fmt(at)}`;
+
 /** One plain line per failed Slack post for the daily alert email. */
-export function slackAlertLines(rows: { context?: { feed?: string; reason?: string } | null }[]): string[] {
-  return rows.filter((r) => r.context?.reason).map((r) => `${r.context!.feed ?? 'A feed'}, Slack: ${r.context!.reason}`);
+export function slackAlertLines(rows: { context?: { feed?: string; reason?: string; channel?: string | null } | null }[]): string[] {
+  return rows.filter((r) => r.context?.reason).map((r) => `${r.context!.feed ?? 'A feed'}, Slack${r.context!.channel ? ` #${r.context!.channel}` : ''}: ${r.context!.reason}`);
 }

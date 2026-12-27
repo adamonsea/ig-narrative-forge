@@ -18,7 +18,9 @@ import { AnimationInstructionsModal } from "@/components/topic-pipeline/Animatio
 import { ReelStudioModal } from "@/components/reels/ReelStudioModal";
 import { MultiTenantQueueItem } from "@/hooks/useMultiTenantTopicPipeline";
 import { publicationFromUrl, resolvePublicationName } from "@/lib/urlUtils";
-import { DeskBadge, DeskCard, MetaLine, PinButton, PublishSplitButton, SpikeButton } from "./DeskCard";
+import { DeskBadge, DeskCard, MetaLine, PinButton, PublishSplitButton, SendButton, SpikeButton } from "./DeskCard";
+import { useStorySend } from "@/hooks/useStorySend";
+import { sentFor, sentLine } from "@/lib/storySend";
 import { publishNowUpdate } from "@/lib/publishStory";
 import { pinTimeLeft } from "@/lib/storyPin";
 import { StoryDrawer, type PublishedStory } from "./StoryDrawer";
@@ -114,6 +116,8 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
   const [animatingVideos, setAnimatingVideos] = useState<Set<string>>(new Set());
   const [publishingNow, setPublishingNow] = useState<Set<string>>(new Set());
   const [pinningIds, setPinningIds] = useState<Set<string>>(new Set());
+  // Send is a Live now action: other lists never ask where stories have gone.
+  const { board: sendBoard, send: sendStory } = useStorySend(feedOrder ? topicId : undefined);
   const [cancellingQueue, setCancellingQueue] = useState<Set<string>>(new Set());
   const [openStoryId, setOpenStoryId] = useState<string | null>(null);
   const [compareId, setCompareId] = useState<string | null>(null);
@@ -528,6 +532,9 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
                   isLive && reads > 0 ? <span className="tabular-nums" title="Reads in the last 7 days">{reads} {reads === 1 ? 'read' : 'reads'}</span> : null,
                 ]} />
               }
+              footer={feedOrder && isLive && sentLine(sentFor(sendBoard, story.id)) ? (
+                <p className="mt-1 text-sm text-muted-foreground">{sentLine(sentFor(sendBoard, story.id))}</p>
+              ) : undefined}
               actions={toCheck ? (
                 <>
                   {onSkip && <SpikeButton onClick={() => onSkip(story)} disabled={publishing} />}
@@ -542,6 +549,9 @@ export const PublishedStoriesList: React.FC<PublishedStoriesListProps> = ({
                 <>
                   {onSkip && <SpikeButton label="Remove from feed" onClick={() => onSkip(story)} />}
                   <Button size="sm" variant="ghost" onClick={() => onReturnToReview(story.id)}>Unpublish</Button>
+                  {feedOrder && sendBoard && (
+                    <SendButton destinations={sendBoard.destinations} sent={sentFor(sendBoard, story.id)} onSend={(to) => sendStory(story.id, to)} />
+                  )}
                   {feedOrder && onPin && (
                     <PinButton
                       pinned={Boolean(pins[story.id])}

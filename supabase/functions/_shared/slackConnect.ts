@@ -6,7 +6,7 @@
  * Only the way the posting address arrives lives here; sending stays in slackSend.ts. Storage and fetch are passed in.
  * The client secret is used in one place (the code exchange) and never returned, logged or stored.
  */
-import { isSlackWebhook, postToSlack, type SlackMessage } from './slackRules.ts';
+import { SLACK, isSlackWebhook, postToSlack, type SlackMessage } from './slackRules.ts';
 
 export const SLACK_APP = {
   clientId: '12814005094659.13044102137584',
@@ -49,7 +49,11 @@ export async function hashToken(token: string): Promise<string> {
 export interface ConnectRow {
   id: string; topic_id: string; kind: 'state' | 'link'; token_hash: string; link_id: string | null;
   created_by: string | null; redirect_uri: string | null; expires_at: string; used_at: string | null; cancelled_at: string | null;
+  /** "Change channel": the one channel this round trip replaces. Empty when it adds a channel. */
+  slack_id?: string | null;
 }
+/** What saving a channel came to. `full` at 5 channels; `duplicate` when that channel is already on the feed. */
+export type SaveResult = 'saved' | 'duplicate' | 'full' | 'failed';
 export interface Connection {
   webhook_url: string; channel: string | null; channel_id: string | null; team_name: string | null;
   connected_by: string | null; connected_by_name: string | null; connected_via: 'button' | 'link' | 'webhook'; connected_at: string;
@@ -63,7 +67,10 @@ export interface ConnectStore {
   cancel(id: string, topicId: string, nowIso: string): Promise<boolean>;
   openLinks(topicId: string, nowIso: string): Promise<{ id: string; expires_at: string }[]>;
   feed(topicId: string): Promise<{ name: string; slug: string; icon: string | null } | null>;
-  save(topicId: string, c: Connection): Promise<boolean>;
+  /** Adds a channel to the feed, or replaces the one named (that row only). */
+  save(topicId: string, c: Connection, replaceId?: string | null): Promise<SaveResult>;
+  /** Makes a connect link usable again after a save that added nothing. */
+  reopen?(id: string): Promise<void>;
   personName(userId: string): Promise<string | null>;
 }
 
@@ -73,18 +80,19 @@ const live = (r: ConnectRow | null, kind: ConnectRow['kind'], now: number): r is
 const authorizeUrl = (state: string, redirectUri: string) =>
   `${SLACK_APP.authorizeUrl}?${new URLSearchParams({ client_id: SLACK_APP.clientId, scope: SLACK_APP.scope, redirect_uri: redirectUri, state })}`;
 
-async function newState(store: ConnectStore, o: { topicId: string; userId: string | null; linkId: string | null; host: string | null | undefined; now: number }): Promise<string | null> {
+async function newState(store: ConnectStore, o: { topicId: string; userId: string | null; linkId: string | null; host: string | null | undefined; now: number; channelId?: string | null | undefined }): Promise<string | null> {
   const state = newToken();
   const redirect = redirectUriFor(o.host);
   const row = await store.insert({
     topic_id: o.topicId, kind: 'state', token_hash: await hashToken(state), link_id: o.linkId, created_by: o.userId,
     redirect_uri: redirect, expires_at: new Date(o.now + SLACK_APP.stateMinutes * 60_000).toISOString(),
+    ...(o.channelId ? { slack_id: o.channelId } : {}),
   });
   return row ? authorizeUrl(state, redirect) : null;
 }
 
-/** A feed manager pressed Add to Slack. The caller has already been checked against the feed. */
-export const startConnect = (store: ConnectStore, o: { topicId: string; userId: string; host: string | null | undefined; now: number }) =>
+/** A feed manager pressed Add to Slack, or Change channel on one row (`channelId`). The caller has already been checked against the feed. */
+export const startConnect = (store: ConnectStore, o: { topicId: string; userId: string; host: string | null | undefined; now: number; channelId?: string | null | undefined }) =>
   newState(store, { ...o, linkId: null });
 
 /** A connect link for one feed. The address is returned once and never stored. */
@@ -170,8 +178,11 @@ export async function finishConnect(store: ConnectStore, o: {
     webhook_url: hook.url, channel, channel_id: typeof hook.channel_id === 'string' ? hook.channel_id.slice(0, 50) : null, team_name: team,
     connected_by: row.created_by, connected_by_name: row.created_by ? await store.personName(row.created_by).catch(() => null) : null,
     connected_via: link ? 'link' : 'button', connected_at: nowIso,
-  });
-  if (!saved) return fail();
+  }, row.slack_id ?? null);
+  if (saved !== 'saved') {
+    if (link) await store.reopen?.(link.id).catch(() => undefined);
+    return fail(saved === 'duplicate' ? SLACK.duplicate : saved === 'full' ? SLACK.full : CONNECT_TEXT.failed);
+  }
   await postToSlack(hook.url, connectedMessage(feed.name, `${o.siteUrl}/@${feed.slug}`), o.fetch, o.timeoutMs).catch(() => null);
   return { result: 'connected', back, message: connectedLine(channel, team), ...(channel ? { channel } : {}), ...(team ? { team } : {}) };
 }
@@ -179,6 +190,26 @@ export async function finishConnect(store: ConnectStore, o: {
 /** "Connected to #channel in Workspace", with whatever of the two is known. */
 export function connectedLine(channel: string | null | undefined, team: string | null | undefined): string {
   return `Connected${channel ? ` to #${channel.replace(/^#/, '')}` : ''}${team ? ` in ${team}` : ''}`;
+}
+
+/**
+ * One channel into a feed's list. Adding stops at 5 and refuses a channel the feed already has. Replacing touches
+ * that row only and keeps its mode; a different channel gets a new id, so "sent there already" never carries over.
+ */
+export async function saveChannel(db: any, topicId: string, c: Connection, replaceId?: string | null): Promise<SaveResult> {
+  const { data } = await db.from('feed_slack').select('id, webhook_url, channel_id, team_name').eq('topic_id', topicId);
+  const rows = (data ?? []) as { id: string; webhook_url: string; channel_id: string | null; team_name: string | null }[];
+  const same = (r: (typeof rows)[number]) => r.webhook_url === c.webhook_url || (!!c.channel_id && r.channel_id === c.channel_id && (r.team_name ?? '') === (c.team_name ?? ''));
+  const old = replaceId ? rows.find((r) => r.id === replaceId) : undefined;
+  if (rows.some((r) => r.id !== old?.id && same(r))) return 'duplicate';
+  const fields = { ...c, enabled: true, enabled_at: c.connected_at, off_reason: null };
+  if (old) {
+    const { error } = await db.from('feed_slack').update(same(old) ? fields : { ...fields, id: crypto.randomUUID() }).eq('id', old.id).eq('topic_id', topicId);
+    return error ? 'failed' : 'saved';
+  }
+  if (rows.length >= SLACK.maxChannels) return 'full';
+  const { error } = await db.from('feed_slack').insert({ topic_id: topicId, ...fields });
+  return !error ? 'saved' : /slack_channel_limit/.test(error.message ?? '') ? 'full' : error.code === '23505' ? 'duplicate' : 'failed';
 }
 
 /** The live store. `db` is a service-role client; both tables are closed to every other role. */
@@ -205,10 +236,8 @@ export function supabaseConnectStore(db: any): ConnectStore {
       const { data } = await db.from('topics').select('name, slug, branding_config').eq('id', topicId).maybeSingle();
       return data ? { name: data.name, slug: data.slug, icon: data.branding_config?.icon_url || data.branding_config?.logo_url || null } : null;
     },
-    async save(topicId, c) {
-      const { error } = await db.from('feed_slack').upsert({ topic_id: topicId, ...c, enabled: true, enabled_at: c.connected_at, off_reason: null }, { onConflict: 'topic_id' });
-      return !error;
-    },
+    async save(topicId, c, replaceId) { return saveChannel(db, topicId, c, replaceId); },
+    async reopen(id) { await db.from(T).update({ used_at: null }).eq('id', id).eq('kind', 'link'); },
     async personName(userId) {
       const { data } = await db.auth.admin.getUserById(userId);
       const u = data?.user;

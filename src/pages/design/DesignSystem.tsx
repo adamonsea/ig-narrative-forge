@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { InfoHint, InlineError, SaveIndicator, type SaveState } from "@/components/ui/editorial";
 import { RememberedFold } from "@/components/settings/RememberedFold";
 import { PictureEditor } from "@/components/picture-edit/PictureEditor";
-import { DeskCard, DeskBadge, MetaLine, PinButton, PublishSplitButton, ShelfLabel, SpikeButton } from "@/components/topic-pipeline/DeskCard";
+import { DeskCard, DeskBadge, MetaLine, PinButton, PublishSplitButton, SendButton, ShelfLabel, SpikeButton } from "@/components/topic-pipeline/DeskCard";
 import { AutopilotPill, GlanceTiles, PoolSummary } from "@/components/topic-pipeline/PoolGlance";
 import { AttentionTag } from "@/components/events/DeskEvents";
 import { HEALTH_DOT, HEALTH_FILL, HEALTH_TEXT, SourceFigures } from "@/components/sources/SourceCard";
@@ -371,6 +371,13 @@ export default function DesignSystem() {
             </Spec>
             <Spec name="Quick pin · tap, then choose a duration">
               <PinButton onPin={async () => {}} />
+            </Spec>
+            <Spec name="Send · a published story to one place by hand, once each">
+              <SendButton
+                destinations={[{ id: "a", kind: "slack", label: "#news · Acme" }, { id: "b", kind: "slack", label: "#clients · Acme" }]}
+                sent={[{ storyId: "s", destinationId: "b", label: "#clients", at: "2026-12-27T14:02:00Z" }]}
+                onSend={async () => {}}
+              />
             </Spec>
             <Spec name="Needs your OK · pinned at the top">
               <section className="space-y-2 rounded-xl border border-attention/50 bg-attention-soft p-3">

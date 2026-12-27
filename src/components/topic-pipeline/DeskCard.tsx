@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { ChevronDown, Loader2, Newspaper, Pin, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, Newspaper, Pin, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -7,6 +7,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { InlineError } from "@/components/ui/editorial";
 import { PIN_LENGTHS, pinTimeLeft } from "@/lib/storyPin";
 import { cn } from "@/lib/utils";
+import type { SendDestination, StorySent } from "@/lib/slackRules";
+import { sentTime } from "@/lib/storySend";
 
 const isTouch = () => typeof window !== "undefined" && window.matchMedia?.("(hover: none)").matches;
 
@@ -241,6 +243,70 @@ export function PinButton({ pinned = false, pinnedUntil, onPin, disabled, busy }
         </div>
         {pending && <p role="status" className="text-sm text-muted-foreground">Saving</p>}
         {error && <InlineError message="Couldn't change the pin. Choose a time to try again." />}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/**
+ * Send a published story somewhere by hand. A general list of destinations (Slack channels today; reader alerts and
+ * other channels join it later). Each place takes a story once: one it has already gone to shows a tick and the time.
+ */
+export function SendButton({ destinations, sent, onSend }: {
+  destinations: SendDestination[];
+  /** Where this story has already gone. */
+  sent: StorySent[];
+  onSend: (destinationId: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!destinations.length) return null;
+  const choose = async (id: string) => {
+    setSending(id);
+    setError(null);
+    try { await onSend(id); } catch (e) { setError(e instanceof Error && e.message ? e.message : "Not sent. Try again."); } finally { setSending(null); }
+  };
+  return (
+    <Popover open={open} onOpenChange={(next) => { if (!sending) { setOpen(next); setError(null); } }}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="Send"
+              onClick={(e) => e.stopPropagation()}
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>Send</TooltipContent>
+      </Tooltip>
+      <PopoverContent side="top" align="end" aria-label="Send this story" className="w-80 max-w-[calc(100vw-32px)] space-y-2 rounded-xl border-border" onClick={(e) => e.stopPropagation()}>
+        <p className="text-sm text-muted-foreground">Send to</p>
+        <ul className="space-y-1" aria-busy={Boolean(sending)}>
+          {destinations.map((d) => {
+            const was = sent.find((x) => x.destinationId === d.id);
+            return (
+              <li key={d.id}>
+                <button
+                  type="button"
+                  disabled={Boolean(sending) || Boolean(was)}
+                  onClick={() => void choose(d.id)}
+                  className="grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-lg px-3 py-2 text-left text-base transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+                >
+                  <span className={cn("truncate", was && "text-muted-foreground")}>{d.label}</span>
+                  {was ? <Check className="h-4 w-4 text-pop" aria-hidden="true" /> : sending === d.id ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" /> : null}
+                  {was && <span className="col-span-2 text-sm text-muted-foreground">Already sent {sentTime(was.at)}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {sending && <p role="status" className="text-sm text-muted-foreground">Sending</p>}
+        {error && <InlineError message={error} />}
       </PopoverContent>
     </Popover>
   );

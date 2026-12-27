@@ -2770,6 +2770,8 @@ export type Database = {
           created_at: string
           enabled: boolean
           enabled_at: string | null
+          id: string
+          mode: string
           off_reason: string | null
           team_name: string | null
           topic_id: string
@@ -2787,6 +2789,8 @@ export type Database = {
           created_at?: string
           enabled?: boolean
           enabled_at?: string | null
+          id?: string
+          mode?: string
           off_reason?: string | null
           team_name?: string | null
           topic_id: string
@@ -2803,6 +2807,8 @@ export type Database = {
           created_at?: string
           enabled?: boolean
           enabled_at?: string | null
+          id?: string
+          mode?: string
           off_reason?: string | null
           team_name?: string | null
           topic_id?: string
@@ -2813,14 +2819,14 @@ export type Database = {
           {
             foreignKeyName: "feed_slack_topic_id_fkey"
             columns: ["topic_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "safe_public_topics"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "feed_slack_topic_id_fkey"
             columns: ["topic_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "topics"
             referencedColumns: ["id"]
           },
@@ -2836,6 +2842,7 @@ export type Database = {
           kind: string
           link_id: string | null
           redirect_uri: string | null
+          slack_id: string | null
           token_hash: string
           topic_id: string
           used_at: string | null
@@ -2850,6 +2857,7 @@ export type Database = {
           kind: string
           link_id?: string | null
           redirect_uri?: string | null
+          slack_id?: string | null
           token_hash: string
           topic_id: string
           used_at?: string | null
@@ -2863,6 +2871,7 @@ export type Database = {
           kind?: string
           link_id?: string | null
           redirect_uri?: string | null
+          slack_id?: string | null
           token_hash?: string
           topic_id?: string
           used_at?: string | null
@@ -2893,12 +2902,15 @@ export type Database = {
       }
       feed_slack_sends: {
         Row: {
+          channel: string | null
           created_at: string
           detail: string | null
           finished_at: string | null
           headline: string | null
           id: string
           kind: string
+          route: string
+          slack_id: string | null
           status: string
           story_id: string | null
           topic_article_id: string | null
@@ -2906,24 +2918,30 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          channel?: string | null
           created_at?: string
           detail?: string | null
           finished_at?: string | null
           headline?: string | null
           id?: string
           kind?: string
+          route?: string
+          slack_id?: string | null
           status?: string
           story_id?: string | null
           topic_article_id?: string | null
           topic_id: string
         }
         Update: {
+          channel?: string | null
           created_at?: string
           detail?: string | null
           finished_at?: string | null
           headline?: string | null
           id?: string
           kind?: string
+          route?: string
+          slack_id?: string | null
           status?: string
           story_id?: string | null
           topic_article_id?: string | null

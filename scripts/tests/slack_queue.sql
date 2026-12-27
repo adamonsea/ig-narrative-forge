@@ -1,7 +1,8 @@
--- Slack queue: a story is queued once, the first time it is published on a feed with Slack on.
+-- Slack queue: a story is queued once per channel, the first time it is published, for every switched-on
+-- channel in "Every new story" mode. Up to 5 channels per feed; no channel twice.
 -- Runs on the private "zztest Own content" feed. Ends by raising, so everything rolls back and nothing is sent.
 DO $test$
-DECLARE feed uuid; sc uuid; ta uuid; ta2 uuid; st uuid; n int;
+DECLARE feed uuid; sc uuid; ta uuid; ta2 uuid; st uuid; n int; c1 uuid; c2 uuid; c3 uuid;
 BEGIN
   SELECT id INTO feed FROM public.topics WHERE name = 'zztest Own content' LIMIT 1;
   IF feed IS NULL THEN RAISE EXCEPTION 'zztest Own content feed missing'; END IF;
@@ -17,7 +18,7 @@ BEGIN
   SELECT count(*) INTO n FROM public.feed_slack_sends WHERE topic_id = feed;
   IF n <> 0 THEN RAISE EXCEPTION '1 failed: queued with Slack off (%)', n; END IF;
 
-  INSERT INTO public.feed_slack(topic_id, webhook_url, enabled, enabled_at) VALUES (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zztest', true, now());
+  INSERT INTO public.feed_slack(topic_id, webhook_url, enabled, enabled_at) VALUES (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zztest', true, now()) RETURNING id INTO c1;
 
   -- 2: a draft queues nothing; publishing it queues once.
   INSERT INTO public.stories(title, topic_article_id, status, is_published) VALUES ('zztest slack', ta, 'draft', false) RETURNING id INTO st;
@@ -44,5 +45,50 @@ BEGIN
   SELECT count(*) INTO n FROM public.feed_slack_sends WHERE topic_id = feed;
   IF n <> 1 THEN RAISE EXCEPTION '5 failed: queued while off'; END IF;
 
-  RAISE EXCEPTION 'ROLLBACK: slack_queue 5/5 passed';
+  -- 6: two channels on "Every new story" each get one row; "Only stories I send" gets none.
+  UPDATE public.feed_slack SET enabled = true WHERE id = c1;
+  INSERT INTO public.feed_slack(topic_id, webhook_url, enabled, enabled_at, channel, channel_id, team_name) VALUES (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zztest2', true, now(), 'two', 'CZZ2', 'zz') RETURNING id INTO c2;
+  INSERT INTO public.feed_slack(topic_id, webhook_url, enabled, enabled_at, mode, channel, channel_id, team_name) VALUES (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zztest3', true, now(), 'hand', 'three', 'CZZ3', 'zz') RETURNING id INTO c3;
+  INSERT INTO public.shared_article_content(url, normalized_url, title, body, source_domain)
+    VALUES ('https://zztest.example/slack-c', 'zztest-slack-c-' || gen_random_uuid(), 'zztest c', 'body', 'zztest.example') RETURNING id INTO sc;
+  INSERT INTO public.topic_articles(shared_content_id, topic_id, processing_status) VALUES (sc, feed, 'processed') RETURNING id INTO ta2;
+  INSERT INTO public.stories(title, topic_article_id, status, is_published) VALUES ('zztest two channels', ta2, 'published', true) RETURNING id INTO st;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE story_id = st AND status = 'queued' AND route = 'auto' AND slack_id IN (c1, c2);
+  IF n <> 2 THEN RAISE EXCEPTION '6 failed: % rows for two channels', n; END IF;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE slack_id = c3;
+  IF n <> 0 THEN RAISE EXCEPTION '6 failed: hand-picked channel queued'; END IF;
+
+  -- 7: changing the mode queues nothing; a hand-picked row takes the slot, so a republish adds nothing there.
+  UPDATE public.feed_slack SET mode = 'auto' WHERE id = c3;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE slack_id = c3;
+  IF n <> 0 THEN RAISE EXCEPTION '7 failed: mode change queued'; END IF;
+  INSERT INTO public.feed_slack_sends(topic_id, slack_id, route, topic_article_id, story_id, kind, headline, status) VALUES (feed, c3, 'hand', ta2, st, 'story', 'zztest', 'sent');
+  UPDATE public.stories SET status = 'draft', is_published = false WHERE id = st;
+  UPDATE public.stories SET status = 'published', is_published = true WHERE id = st;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE topic_article_id = ta2;
+  IF n <> 3 THEN RAISE EXCEPTION '7 failed: % rows after republish', n; END IF;
+  BEGIN
+    INSERT INTO public.feed_slack_sends(topic_id, slack_id, route, topic_article_id, story_id, kind, headline, status) VALUES (feed, c3, 'hand', ta2, st, 'story', 'zztest', 'sending');
+    RAISE EXCEPTION '7 failed: same story taken twice for one channel';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+
+  -- 8: the same channel twice is refused; so is a 6th channel.
+  BEGIN
+    INSERT INTO public.feed_slack(topic_id, webhook_url, channel_id, team_name) VALUES (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zzdup', 'CZZ2', 'zz');
+    RAISE EXCEPTION '8 failed: duplicate channel accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+  INSERT INTO public.feed_slack(topic_id, webhook_url) VALUES (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zz4'), (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zz5');
+  BEGIN
+    INSERT INTO public.feed_slack(topic_id, webhook_url) VALUES (feed, 'https://hooks.slack.com/services/ZZTEST/ZZTEST/zz6');
+    RAISE EXCEPTION '8 failed: 6th channel accepted';
+  EXCEPTION WHEN raise_exception THEN IF SQLERRM <> 'slack_channel_limit' THEN RAISE; END IF; END;
+
+  -- 9: removing one channel leaves the others and every record of what was sent.
+  DELETE FROM public.feed_slack WHERE id = c2;
+  SELECT count(*) INTO n FROM public.feed_slack WHERE topic_id = feed;
+  IF n <> 4 THEN RAISE EXCEPTION '9 failed: % channels left', n; END IF;
+  SELECT count(*) INTO n FROM public.feed_slack_sends WHERE slack_id = c2;
+  IF n <> 1 THEN RAISE EXCEPTION '9 failed: history lost'; END IF;
+
+  RAISE EXCEPTION 'ROLLBACK: slack_queue 9/9 passed';
 END $test$;

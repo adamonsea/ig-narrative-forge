@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { isSlackWebhook, skipReason, slackAlertLines, slackView, storyText } from "@/lib/slackRules";
-import { deliverQueued, sendTest, type QueuedSend, type SlackFeed, type SlackStore, type SlackStory } from "../../supabase/functions/_shared/slackSend";
+import { deliverQueued, sendStoryNow, sendTest, type QueuedSend, type SlackFeed, type SlackStore, type SlackStory } from "../../supabase/functions/_shared/slackSend";
 
 // A stand-in Slack: a local server that records what it is sent. Never the real Slack.
 type Mode = "ok" | "gone404" | "gone410" | "hang" | "hang-once" | "bad-picture";
@@ -33,11 +33,18 @@ const HOOK_A = "https://hooks.slack.com/services/TAAA/BAAA/secretAAAA1234";
 const HOOK_B = "https://hooks.slack.com/services/TBBB/BBBB/secretBBBB5678";
 type Story = SlackStory & { topic_id: string; topic_article_id: string };
 
+const HOOK_A2 = "https://hooks.slack.com/services/TAAA/BAA2/secretAAA2abcd";
+type Send = QueuedSend & { status: string; detail: string | null; finished_at?: string };
 function world() {
-  const feeds = new Map<string, SlackFeed>();
+  // Channels by id. A feed's first channel takes the feed's own id, so `feeds.get(A)` is feed A's channel.
+  const feeds = new Map<string, SlackFeed & { off_reason?: string }>();
   const stories = new Map<string, Story>();
-  const sends: (QueuedSend & { status: string; detail: string | null })[] = [];
-  const logs: { topicId: string; feed: string; reason: string }[] = [];
+  const sends: Send[] = [];
+  const logs: { topicId: string; feed: string; reason: string; channel?: string | null }[] = [];
+  const addChannel = (id: string, topic: string, hook: string, o: Partial<SlackFeed> = {}) => feeds.set(id, {
+    id, topic_id: topic, name: topic === A ? "Eastbourne Briefing" : "Client B", slug: topic === A ? "eastbourne" : "client-b",
+    webhook_url: hook, enabled: true, enabled_at: new Date(NOW - 3600_000).toISOString(), mode: "auto", channel: id, ...o,
+  });
   const addStory = (id: string, topic: string, article: string, o: Partial<Story> = {}) => stories.set(id, {
     id, title: `Title ${id}`, live: false, topic_id: topic, topic_article_id: article,
     slides: [{ slide_number: 2, content: "Key point one." }, { slide_number: 1, content: `Headline ${id}` }],
@@ -45,28 +52,43 @@ function world() {
     share: `${SUPA}/storage/v1/object/public/visuals/story-${id}.jpg`,
     source: "The Argus", sourceDate: "2026-12-27T08:00:00Z", arrival: "2026-12-27T09:00:00Z", ...o,
   });
-  // Mirrors the database trigger queue_story_for_slack: on becoming published, once per feed and source item, only while on.
+  const taken = (slackId: string, article: string) => sends.find((x) => x.slack_id === slackId && x.topic_article_id === article);
+  // Mirrors the database trigger queue_story_for_slack: on becoming published, once per channel and source item,
+  // for every switched-on channel in "Every new story" mode.
   const publish = (id: string) => {
     const s = stories.get(id)!;
     if (s.live) return;
     s.live = true;
-    if (!feeds.get(s.topic_id)?.enabled) return;
-    if (sends.some((x) => x.topic_id === s.topic_id && x.topic_article_id === s.topic_article_id)) return;
-    sends.push({ id: `send-${sends.length + 1}`, topic_id: s.topic_id, topic_article_id: s.topic_article_id, story_id: id, created_at: new Date(NOW).toISOString(), status: "queued", detail: null });
+    for (const f of feeds.values()) {
+      if (f.topic_id !== s.topic_id || !f.enabled || f.mode !== "auto" || taken(f.id, s.topic_article_id)) continue;
+      sends.push({ id: `send-${sends.length + 1}`, topic_id: s.topic_id, slack_id: f.id, route: "auto", topic_article_id: s.topic_article_id, story_id: id, created_at: new Date(NOW).toISOString(), status: "queued", detail: null });
+    }
   };
   const unpublish = (id: string) => { stories.get(id)!.live = false; };
   const store: SlackStore = {
     async claim() { const q = sends.filter((s) => s.status === "queued"); q.forEach((s) => { s.status = "sending"; }); return q.map((s) => ({ ...s })); },
-    async feed(t) { return feeds.get(t) ?? null; },
+    async dest(id, topic) { const f = feeds.get(id); return f && f.topic_id === topic ? { ...f } : null; },
     async story(send) { return stories.get(send.story_id ?? "") ?? [...stories.values()].find((s) => s.topic_article_id === send.topic_article_id && s.live) ?? null; },
-    async finish(id, status, detail) { const s = sends.find((x) => x.id === id)!; if (s.status === "sending") { s.status = status; s.detail = detail; } },
-    async switchOff(t, reason) { const f = feeds.get(t)!; f.enabled = false; (f as any).off_reason = reason; },
-    async logFailure(topicId, feed, reason) { logs.push({ topicId, feed, reason }); },
+    async finish(id, status, detail) { const s = sends.find((x) => x.id === id)!; if (s.status === "sending") { s.status = status; s.detail = detail; s.finished_at = new Date(NOW).toISOString(); } },
+    async switchOff(id, reason) { const f = feeds.get(id)!; f.enabled = false; f.off_reason = reason; },
+    async logFailure(topicId, feed, reason, channel) { logs.push({ topicId, feed, reason, channel: channel ?? null }); },
+    // Mirrors the unique index: one slot per channel and source item, whatever route took it.
+    async claimHand(dest, storyId) {
+      const s = stories.get(storyId);
+      if (!s || s.topic_id !== dest.topic_id || !s.live) return null;
+      const was = taken(dest.id, s.topic_article_id);
+      if (was && was.status !== "failed" && was.status !== "skipped") return { already: was.status === "sent" ? was.finished_at ?? was.created_at : null };
+      const send: Send = was ?? { id: `send-${sends.length + 1}`, topic_id: s.topic_id, slack_id: dest.id, topic_article_id: s.topic_article_id, story_id: storyId, created_at: new Date(NOW).toISOString(), status: "sending", detail: null };
+      send.status = "sending"; send.route = "hand";
+      if (!was) sends.push(send);
+      return { send: { ...send } };
+    },
   };
-  feeds.set(A, { name: "Eastbourne Briefing", slug: "eastbourne", webhook_url: HOOK_A, enabled: true, enabled_at: new Date(NOW - 3600_000).toISOString() });
+  addChannel(A, A, HOOK_A);
   const deps = { siteUrl: "https://curatr.pro", supabaseUrl: SUPA, now: () => NOW, timeoutMs: 60,
     fetch: (u: string, init: RequestInit) => fetch(u.replace("https://hooks.slack.com", base), init) };
-  return { feeds, stories, sends, logs, addStory, publish, unpublish, store, deps, run: () => deliverQueued(store, deps) };
+  const hand = (storyId: string, slackId: string, topicId: string = A) => sendStoryNow(store, { topicId, slackId, storyId }, deps);
+  return { feeds, stories, sends, logs, addStory, addChannel, publish, unpublish, store, deps, hand, run: () => deliverQueued(store, deps) };
 }
 
 beforeEach(() => { got.length = 0; mode = "ok"; });
@@ -133,7 +155,7 @@ describe("posting new stories to Slack", () => {
 
   it("each feed posts only to its own channel", async () => {
     const w = world();
-    w.feeds.set(B, { name: "Client B", slug: "client-b", webhook_url: HOOK_B, enabled: true, enabled_at: null });
+    w.addChannel(B, B, HOOK_B, { enabled_at: null });
     w.addStory("a1", A, "art-a"); w.addStory("b1", B, "art-b"); w.publish("a1"); w.publish("b1"); await w.run();
     const byPath = Object.fromEntries(got.map((g) => [g.path, g.body.blocks.at(-1).elements[0].url]));
     expect(byPath).toEqual({
@@ -148,8 +170,8 @@ describe("posting new stories to Slack", () => {
     expect(got).toHaveLength(1);
     expect(w.feeds.get(A)).toMatchObject({ enabled: false, off_reason: "Slack says this address no longer exists" });
     expect(w.sends[0]).toMatchObject({ status: "failed", detail: "Slack says this address no longer exists" });
-    expect(w.logs).toEqual([{ topicId: A, feed: "Eastbourne Briefing", reason: "Slack says this address no longer exists" }]);
-    expect(slackAlertLines(w.logs.map((l) => ({ context: l })))).toEqual(["Eastbourne Briefing, Slack: Slack says this address no longer exists"]);
+    expect(w.logs).toEqual([{ topicId: A, feed: "Eastbourne Briefing", reason: "Slack says this address no longer exists", channel: A }]);
+    expect(slackAlertLines(w.logs.map((l) => ({ context: l })))).toEqual(["Eastbourne Briefing, Slack #feed-a: Slack says this address no longer exists"]);
     // Off now: the next story is not queued.
     w.addStory("s2", A, "art2"); w.publish("s2"); expect(w.sends).toHaveLength(1);
   });
@@ -177,12 +199,16 @@ describe("posting new stories to Slack", () => {
 
   it("a test goes to that feed's channel only, and a gone address switches it off", async () => {
     const w = world();
-    expect(await sendTest(w.store, A, w.deps)).toMatchObject({ ok: true });
-    expect(got[0]!.path).toBe("/services/TAAA/BAAA/secretAAAA1234");
-    expect(await sendTest(w.store, "no-such-feed", w.deps)).toBeNull();
+    w.addChannel("a2", A, HOOK_A2);
+    expect(await sendTest(w.store, A, A, w.deps)).toMatchObject({ ok: true });
+    expect(got.map((g) => g.path)).toEqual(["/services/TAAA/BAAA/secretAAAA1234"]);
+    expect(await sendTest(w.store, "no-such-channel", A, w.deps)).toBeNull();
+    // Another feed can't test this feed's channel.
+    expect(await sendTest(w.store, A, B, w.deps)).toBeNull();
     mode = "gone404";
-    expect(await sendTest(w.store, A, w.deps)).toMatchObject({ ok: false, gone: true });
+    expect(await sendTest(w.store, A, A, w.deps)).toMatchObject({ ok: false, gone: true });
     expect(w.feeds.get(A)!.enabled).toBe(false);
+    expect(w.feeds.get("a2")!.enabled).toBe(true);
   });
 });
 
@@ -198,18 +224,23 @@ describe("the Slack address", () => {
   });
 
   it("never comes back to the browser in full", () => {
-    const view = slackView({ webhook_url: HOOK_A, enabled: true, off_reason: null }, [
-      { id: "1", kind: "story", headline: "A headline", status: "sent", detail: "Sent", created_at: "2026-12-27T12:00:00Z" },
-      { id: "2", kind: "story", headline: "Waiting", status: "queued", detail: null, created_at: "2026-12-27T12:01:00Z" },
-      { id: "3", kind: "test", headline: "Test", status: "failed", detail: "Slack did not answer in time", created_at: "2026-12-27T12:02:00Z" },
+    const row = { id: "c1", webhook_url: HOOK_A, enabled: true, off_reason: null, channel: "news", team_name: "Acme" };
+    const view = slackView([row, { id: "c2", webhook_url: HOOK_A2, enabled: false, off_reason: null, mode: "hand" }], [
+      { id: "1", kind: "story", headline: "A headline", status: "sent", detail: "Sent", created_at: "2026-12-27T12:00:00Z", slack_id: "c1" },
+      { id: "2", kind: "story", headline: "Waiting", status: "queued", detail: null, created_at: "2026-12-27T12:01:00Z", slack_id: "c1" },
+      { id: "3", kind: "test", headline: "Test", status: "failed", detail: "Slack did not answer in time", created_at: "2026-12-27T12:02:00Z", slack_id: "c1" },
+      { id: "4", kind: "story", headline: "Other channel", status: "sent", detail: "Sent", created_at: "2026-12-27T12:03:00Z", slack_id: "c2" },
     ]);
     const out = JSON.stringify(view);
     expect(out).not.toContain("hooks.slack.com");
-    expect(out).not.toContain("secretAAAA");
-    expect(view).toMatchObject({ connected: true, tail: "1234", enabled: true });
-    expect(view.sends.map((s) => [s.headline, s.ok])).toEqual([["A headline", true], ["Test", false]]);
-    expect(slackView(null, [])).toMatchObject({ connected: false, tail: null, enabled: false });
-    expect(slackView({ webhook_url: HOOK_A, enabled: true, off_reason: null }, Array.from({ length: 14 }, (_, i) => ({ id: String(i), kind: "story", headline: "h", status: "sent", detail: null, created_at: "" }))).sends).toHaveLength(10);
+    expect(out).not.toContain("secretAAA");
+    expect(view.channels.map((c) => [c.label, c.mode, c.enabled, c.tail])).toEqual([["#news · Acme", "auto", true, "1234"], ["Webhook …abcd", "hand", false, "abcd"]]);
+    // Each channel shows only its own posts.
+    expect(view.channels[0]!.sends.map((s) => [s.headline, s.ok])).toEqual([["A headline", true], ["Test", false]]);
+    expect(view.channels[1]!.sends.map((s) => s.headline)).toEqual(["Other channel"]);
+    expect(slackView([], [])).toMatchObject({ channels: [], canAdd: true });
+    expect(slackView(Array.from({ length: 5 }, (_, i) => ({ ...row, id: `c${i}` })), []).canAdd).toBe(false);
+    expect(slackView([row], Array.from({ length: 14 }, (_, i) => ({ id: String(i), kind: "story", headline: "h", status: "sent", detail: null, created_at: "", slack_id: "c1" }))).channels[0]!.sends).toHaveLength(10);
   });
 
   it("gives RSS and Slack the same headline and summary", () => {
@@ -229,9 +260,89 @@ describe("the Slack address", () => {
 
   it("the test card carries a recent picture of the feed's own when there is one", async () => {
     const w = world();
-    await sendTest({ ...w.store, testPicture: async () => `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` }, A, w.deps);
-    await sendTest(w.store, A, w.deps);
+    await sendTest({ ...w.store, testPicture: async () => `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` }, A, A, w.deps);
+    await sendTest(w.store, A, A, w.deps);
     expect(got[0]!.body.blocks[0]).toMatchObject({ type: "image", image_url: `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` });
     expect(got[1]!.body.blocks.some((b: any) => b.type === "image")).toBe(false);
+  });
+});
+
+describe("several channels and a hand-picked Send", () => {
+  it("two channels on Every new story each get one post; Only stories I send gets nothing automatically", async () => {
+    const w = world(); w.addChannel("a2", A, HOOK_A2); w.addChannel("a3", A, "https://hooks.slack.com/services/TAAA/BAA3/secretAAA3", { mode: "hand" });
+    w.addStory("s1", A, "art1"); w.publish("s1");
+    expect(await w.run()).toEqual({ sent: 2, failed: 0, skipped: 0 });
+    expect(got.map((g) => g.path).sort()).toEqual(["/services/TAAA/BAA2/secretAAA2abcd", "/services/TAAA/BAAA/secretAAAA1234"]);
+    // Republishing sends nothing more to either.
+    w.unpublish("s1"); w.publish("s1"); await w.run();
+    expect(got).toHaveLength(2);
+  });
+
+  it("changing a channel's mode never sends or re-sends anything", async () => {
+    const w = world(); w.addStory("s1", A, "art1"); w.publish("s1"); await w.run();
+    w.feeds.get(A)!.mode = "hand"; await w.run(); w.feeds.get(A)!.mode = "auto"; await w.run();
+    expect(got).toHaveLength(1);
+    // Switched to hand-picked between queueing and sending: skipped, not posted.
+    w.addStory("s2", A, "art2"); w.publish("s2"); w.feeds.get(A)!.mode = "hand";
+    expect(await w.run()).toEqual({ sent: 0, failed: 0, skipped: 1 });
+    expect(got).toHaveLength(1);
+  });
+
+  it("a hand-picked send posts once, to that channel only, and a second is refused as already sent", async () => {
+    const w = world(); w.addChannel("a2", A, HOOK_A2, { mode: "hand" });
+    w.addStory("s1", A, "art1", { live: true });
+    expect(await w.hand("s1", "a2")).toMatchObject({ ok: true });
+    expect(got.map((g) => g.path)).toEqual(["/services/TAAA/BAA2/secretAAA2abcd"]);
+    expect(await w.hand("s1", "a2")).toEqual({ ok: false, already: new Date(NOW).toISOString(), detail: "Already sent" });
+    expect(got).toHaveLength(1);
+    // A later republish doesn't repeat it there either.
+    w.feeds.get("a2")!.mode = "auto"; w.unpublish("s1"); w.publish("s1"); await w.run();
+    expect(got.filter((g) => g.path.includes("BAA2"))).toHaveLength(1);
+  });
+
+  it("a story already posted automatically can't be sent to that channel again, but can go to another", async () => {
+    const w = world(); w.addChannel("a2", A, HOOK_A2, { mode: "hand" });
+    w.addStory("s1", A, "art1"); w.publish("s1"); await w.run();
+    expect(await w.hand("s1", A)).toMatchObject({ ok: false, detail: "Already sent" });
+    expect(await w.hand("s1", "a2")).toMatchObject({ ok: true });
+    expect(got).toHaveLength(2);
+  });
+
+  it("a hand-picked send works for a story over 72 hours old, and one published before the channel was switched on", async () => {
+    const w = world();
+    w.addStory("old", A, "art-old", { live: true, sourceDate: new Date(NOW - 200 * 3600_000).toISOString(), arrival: new Date(NOW - 200 * 3600_000).toISOString() });
+    expect(await w.hand("old", A)).toMatchObject({ ok: true });
+    // One Autopilot left out for age can still be sent by hand.
+    w.addStory("old2", A, "art-old2", { sourceDate: new Date(NOW - 80 * 3600_000).toISOString() }); w.publish("old2"); await w.run();
+    expect(w.sends.at(-1)).toMatchObject({ status: "skipped" });
+    expect(await w.hand("old2", A)).toMatchObject({ ok: true });
+    expect(got).toHaveLength(2);
+  });
+
+  it("a hand-picked send needs a live story of that feed and a switched-on channel of that feed", async () => {
+    const w = world(); w.addChannel(B, B, HOOK_B);
+    w.addStory("a1", A, "art-a", { live: true }); w.addStory("draft", A, "art-d");
+    expect(await w.hand("draft", A)).toMatchObject({ ok: false });
+    // Feed B's channel can't be used from feed A, and feed A's story can't go to feed B's channel.
+    expect(await w.hand("a1", B, A)).toMatchObject({ ok: false });
+    expect(await w.hand("a1", B, B)).toMatchObject({ ok: false });
+    w.feeds.get(A)!.enabled = false;
+    expect(await w.hand("a1", A)).toMatchObject({ ok: false, detail: "That channel is switched off." });
+    expect(got).toHaveLength(0);
+  });
+
+  it("one channel returning 404 switches off only that channel; the others still receive", async () => {
+    const w = world(); w.addChannel("a2", A, HOOK_A2);
+    w.addStory("s1", A, "art1"); w.publish("s1");
+    const real = w.deps.fetch;
+    w.deps.fetch = (u, init) => u.includes("BAAA") ? Promise.resolve(new Response("no_service", { status: 404 })) : real(u, init);
+    expect(await w.run()).toEqual({ sent: 1, failed: 1, skipped: 0 });
+    expect(w.feeds.get(A)).toMatchObject({ enabled: false, off_reason: "Slack says this address no longer exists" });
+    expect(w.feeds.get("a2")).toMatchObject({ enabled: true });
+    expect(got.map((g) => g.path)).toEqual(["/services/TAAA/BAA2/secretAAA2abcd"]);
+    expect(w.logs).toHaveLength(1);
+    // Next story: only the channel still on gets it.
+    w.addStory("s2", A, "art2"); w.publish("s2"); await w.run();
+    expect(got).toHaveLength(2);
   });
 });
