@@ -27,6 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ILLUSTRATION_STYLES, type IllustrationStyle } from "@/lib/constants/illustrationStyles";
 import { OwnerAssistant } from "@/components/assistant/OwnerAssistant";
 import { ProGateDialog } from "@/components/billing/ProGateDialog";
+import { OwnerInstallPrompt } from "@/components/OwnerInstallPrompt";
 
 
 interface TopicDashboardStats {
@@ -736,6 +737,7 @@ const TopicDashboard = () => {
 
             {/* ===== FEED TAB ===== */}
             <TabsContent value="feed" className="space-y-6">
+              <OwnerInstallPrompt />
               <MilestoneNote />
               <div className="mb-6" id="assistant-add-story">
                 <AddStoryDialog
