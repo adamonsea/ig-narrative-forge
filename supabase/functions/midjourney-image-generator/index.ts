@@ -1,3 +1,4 @@
+import { shareFields } from '../_shared/sharePicture.ts';
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts";
@@ -183,6 +184,7 @@ serve(async (req) => {
       .from('stories')
       .update({ 
         cover_illustration_url: publicUrl,
+        ...(await shareFields(supabase, supabaseUrl ?? '', publicUrl)),
         updated_at: new Date().toISOString()
       })
       .eq('id', storyId);

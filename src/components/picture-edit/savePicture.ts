@@ -6,6 +6,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { isPublisherPhoto } from "@/lib/photoCredit";
+import { NO_SHARE_COPY, SHARE, shareCopyPath, type ShareFields } from "@/lib/sharePicture";
 import {
   type Framing, MAX_OUTPUT_WIDTH, cropRect, eventFramedPath, eventSourcePath, isFramedCover, outputSize,
   ownStoryFilePath, storyFramedPath, storySourcePath,
@@ -85,6 +86,28 @@ export async function renderFramed(img: HTMLImageElement, aspect: number, framin
   return encode(canvas);
 }
 
+/**
+ * The framed picture again as a JPG for Slack, link previews, RSS and email: longest side capped,
+ * quality stepped down until it fits the size limit. Null if the browser can't make one.
+ */
+export async function renderShareJpeg(img: HTMLImageElement, aspect: number, framing: Framing) {
+  const crop = cropRect(img.naturalWidth, img.naturalHeight, aspect, framing);
+  const full = outputSize(crop, aspect, SHARE.maxSide);
+  const scale = Math.min(1, SHARE.maxSide / Math.max(full.width, full.height));
+  const width = Math.max(1, Math.round(full.width * scale)), height = Math.max(1, Math.round(full.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, width, height);
+  for (const quality of SHARE.qualities) {
+    const blob = await toBlob(canvas, "image/jpeg", quality / 100);
+    if (blob && blob.type === "image/jpeg" && blob.size <= SHARE.maxBytes) return { blob, width, height };
+  }
+  return null;
+}
+
 /** A replacement picture, uncropped (capped in size), kept for reframing later. */
 async function renderOriginal(img: HTMLImageElement) {
   const scale = Math.min(1, ORIGINAL_MAX_WIDTH / img.naturalWidth);
@@ -125,11 +148,22 @@ export async function saveStoryPicture(s: StoryPictureSave): Promise<string> {
   }
   const publisher = !s.replaced && isPublisherPhoto(original);
   const framed = await renderFramed(s.img, s.aspect, s.framing, MAX_OUTPUT_WIDTH.story);
-  const cover = await upload(storyFramedPath(s.topicId, s.storyId, publisher, ts, framed.ext), framed.blob);
+  const coverPath = storyFramedPath(s.topicId, s.storyId, publisher, ts, framed.ext);
+  const cover = await upload(coverPath, framed.blob);
+  // The JPG copy beside it, saved in the same write. A publisher's photo stays as it is and gets none.
+  let share: ShareFields = NO_SHARE_COPY;
+  const sharePath = shareCopyPath(coverPath);
+  if (!publisher) {
+    try {
+      const jpg = await renderShareJpeg(s.img, s.aspect, s.framing);
+      if (jpg) share = { cover_share_url: await upload(sharePath, jpg.blob), cover_share_width: jpg.width, cover_share_height: jpg.height, cover_share_bytes: jpg.blob.size };
+    } catch { /* no copy: one is made the first time it's needed */ }
+  }
   // The moving version was made from the old picture: it goes, and the owner re-animates if they want
   if (s.hasAnimation) await supabase.functions.invoke("delete-story-animation", { body: { storyId: s.storyId } }).catch(() => null);
   const { error } = await supabase.from("stories").update({
     cover_illustration_url: cover,
+    ...share,
     cover_original_url: original,
     cover_framing: s.framing as never,
     animated_illustration_url: null,
@@ -137,12 +171,14 @@ export async function saveStoryPicture(s: StoryPictureSave): Promise<string> {
     updated_at: new Date().toISOString(),
   } as never).eq("id", s.storyId);
   if (error) {
-    await supabase.storage.from(BUCKET).remove([ownStoryFilePath(cover)!]).catch(() => null);
+    await supabase.storage.from(BUCKET).remove([ownStoryFilePath(cover)!, sharePath]).catch(() => null);
     throw error;
   }
   // Tidy the editor's own earlier files (never publisher or AI originals)
+  const oldCover = isFramedCover(s.currentCover) ? ownStoryFilePath(s.currentCover) : null;
   const old = [
-    isFramedCover(s.currentCover) ? ownStoryFilePath(s.currentCover) : null,
+    oldCover,
+    oldCover ? shareCopyPath(oldCover) : null,
     s.replaced ? ownStoryFilePath(s.previousOriginal) : null,
   ].filter((p): p is string => Boolean(p) && p !== ownStoryFilePath(original));
   if (old.length) await supabase.storage.from(BUCKET).remove(old).catch(() => null);

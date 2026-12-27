@@ -42,6 +42,7 @@ function world() {
     id, title: `Title ${id}`, live: false, topic_id: topic, topic_article_id: article,
     slides: [{ slide_number: 2, content: "Key point one." }, { slide_number: 1, content: `Headline ${id}` }],
     cover: `${SUPA}/storage/v1/object/public/visuals/story-${id}.webp`, generatedAt: "2026-12-27T10:00:00Z",
+    share: `${SUPA}/storage/v1/object/public/visuals/story-${id}.jpg`,
     source: "The Argus", sourceDate: "2026-12-27T08:00:00Z", arrival: "2026-12-27T09:00:00Z", ...o,
   });
   // Mirrors the database trigger queue_story_for_slack: on becoming published, once per feed and source item, only while on.
@@ -78,7 +79,8 @@ describe("posting new stories to Slack", () => {
     expect(got[0]!.path).toBe("/services/TAAA/BAAA/secretAAAA1234");
     const blocks = got[0]!.body.blocks;
     expect(blocks.map((b: any) => b.type)).toEqual(["image", "section", "section", "context", "actions"]);
-    expect(blocks[0].image_url).toBe(`${SUPA}/storage/v1/object/public/visuals/story-s1.webp`);
+    // Slack shows no WebP: the picture sent is the JPG copy.
+    expect(blocks[0].image_url).toBe(`${SUPA}/storage/v1/object/public/visuals/story-s1.jpg`);
     expect(blocks[1].text.text).toBe("*Headline s1*");
     expect(blocks[2].text.text).toBe("Key point one.");
     expect(blocks[3].elements[0].text).toBe("From The Argus");
@@ -213,5 +215,23 @@ describe("the Slack address", () => {
   it("gives RSS and Slack the same headline and summary", () => {
     expect(storyText([{ slide_number: 2, content: "<b>Two</b>" }, { slide_number: 1, content: " One " }, { slide_number: 3, content: "Three" }], "T")).toEqual({ headline: "One", summary: "Two Three" });
     expect(storyText([], "Title only")).toEqual({ headline: "Title only", summary: "" });
+  });
+
+  it("a WebP picture with no JPG copy is left out; a PNG goes as it is", async () => {
+    const w = world();
+    w.addStory("w1", A, "art-w1", { share: null }); w.publish("w1");
+    w.addStory("p1", A, "art-p1", { share: null, cover: `${SUPA}/storage/v1/object/public/visuals/story-p1.png` }); w.publish("p1");
+    await w.run();
+    expect(got).toHaveLength(2);
+    expect(got[0]!.body.blocks.some((b: any) => b.type === "image")).toBe(false);
+    expect(got[1]!.body.blocks[0]).toMatchObject({ type: "image", image_url: `${SUPA}/storage/v1/object/public/visuals/story-p1.png` });
+  });
+
+  it("the test card carries a recent picture of the feed's own when there is one", async () => {
+    const w = world();
+    await sendTest({ ...w.store, testPicture: async () => `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` }, A, w.deps);
+    await sendTest(w.store, A, w.deps);
+    expect(got[0]!.body.blocks[0]).toMatchObject({ type: "image", image_url: `${SUPA}/storage/v1/object/public/visuals/story-x.jpg` });
+    expect(got[1]!.body.blocks.some((b: any) => b.type === "image")).toBe(false);
   });
 });

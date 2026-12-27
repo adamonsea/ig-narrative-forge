@@ -195,6 +195,7 @@ serve(async (req) => {
       id,
       title,
       cover_illustration_url,
+      cover_share_url,
       quality_score,
       topic_article_id,
       created_at,
@@ -273,6 +274,8 @@ serve(async (req) => {
           id,
           title,
           cover_illustration_url,
+          cover_share_url,
+      cover_share_url,
           quality_score,
           topic_article_id,
           created_at,
@@ -356,7 +359,9 @@ serve(async (req) => {
     // Transform stories for email template
     // Check each distinct picture once. Unavailable pictures become text-only cards.
     const thumbFor = new Map<string, string | null>();
-    const originals = new Set(allStories.map((story) => story.cover_illustration_url as string | null));
+    // The JPG copy where there is one: every mail app can show it.
+    const pictureOf = (story: any) => ((story.cover_share_url || story.cover_illustration_url) ?? null) as string | null;
+    const originals = new Set(allStories.map(pictureOf));
     await Promise.all([...originals].map(async (original) => {
       if (!original) return;
       thumbFor.set(original, await resolveStoryThumbnail(original));
@@ -372,7 +377,7 @@ serve(async (req) => {
       return {
         id: story.id,
         title: headline,
-        thumbnail_url: story.cover_illustration_url ? (thumbFor.get(story.cover_illustration_url) ?? null) : null,
+        thumbnail_url: pictureOf(story) ? (thumbFor.get(pictureOf(story)!) ?? null) : null,
         source_name: sourceName,
         story_url: `${BASE_URL}/feed/${topic.slug}/story/${story.id}`,
       };

@@ -164,6 +164,8 @@ serve(async (req) => {
     let ogTitle = 'Curated News';
     let ogDescription = 'Stay informed with curated stories';
     let ogImage = '';
+    // The picture's real size when known; left out otherwise rather than guessed.
+    let ogSize: { width: number; height: number } | null = null;
     let topicName = '';
     let topicLogo = '';
     let primaryColor = 'rgb(59,130,246)';
@@ -205,6 +207,7 @@ serve(async (req) => {
           title,
           created_at,
           cover_illustration_url,
+          cover_share_url, cover_share_width, cover_share_height,
           slides!inner(content, slide_number),
           topic_articles!inner(topics!inner(slug))
         `)
@@ -250,7 +253,12 @@ serve(async (req) => {
         // Only our own storage is checked over the network; other cover addresses are used as given, never fetched.
         let coverIsOwnStorage = false;
         try { coverIsOwnStorage = !!storyData.cover_illustration_url && new URL(storyData.cover_illustration_url).host === new URL(Deno.env.get('SUPABASE_URL') ?? '').host; } catch { coverIsOwnStorage = false; }
-        if (storyData.cover_illustration_url && !coverIsOwnStorage && /^https:\/\//.test(storyData.cover_illustration_url)) {
+        if (storyData.cover_share_url) {
+          // The JPG copy: shows everywhere, already under the size limit.
+          ogImage = storyData.cover_share_url;
+          if (storyData.cover_share_width && storyData.cover_share_height) ogSize = { width: storyData.cover_share_width, height: storyData.cover_share_height };
+          useGeneratedOG = false;
+        } else if (storyData.cover_illustration_url && !coverIsOwnStorage && /^https:\/\//.test(storyData.cover_illustration_url)) {
           ogImage = storyData.cover_illustration_url;
           useGeneratedOG = false;
         } else if (storyData.cover_illustration_url && coverIsOwnStorage) {
@@ -367,9 +375,9 @@ serve(async (req) => {
   <meta property="og:url" content="${redirectUrl}">
   <meta property="og:title" content="${ogTitle}">
   <meta property="og:description" content="${ogDescription}">
-  <meta property="og:image" content="${ogImage}">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image" content="${ogImage}">${ogSize ? `
+  <meta property="og:image:width" content="${ogSize.width}">
+  <meta property="og:image:height" content="${ogSize.height}">` : ''}
   <meta property="og:site_name" content="${topicName || 'Curatr'}">
   
   <!-- Twitter -->

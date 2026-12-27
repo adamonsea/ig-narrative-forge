@@ -4,6 +4,7 @@
  * so a republish never repeats); this drains the queue, run by the /api/public/slack-send job route. Rules: slackRules.ts. Storage is passed in.
  */
 import { KNOWN_PUBLICATIONS } from './publisherNames.ts';
+import { ensureShareCopy, sharePictureUrl } from './sharePicture.ts';
 import {
   SLACK, SLACK_FAILED_MESSAGE, ownPicture, postToSlack, skipReason, storyMessage, storyText, testMessage,
   type SlackResult, type SlideText,
@@ -14,6 +15,8 @@ export interface SlackFeed { name: string; slug: string; webhook_url: string; en
 export interface SlackStory {
   id: string; title: string | null; live: boolean; slides: SlideText[];
   cover: string | null; generatedAt: string | null; source: string | null;
+  /** The picture's JPG copy (Slack shows no WebP), made by the store the first time it's needed. */
+  share?: string | null | undefined;
   sourceDate: string | null; arrival: string | null;
 }
 export interface SlackStore {
@@ -24,6 +27,8 @@ export interface SlackStore {
   finish(id: string, status: 'sent' | 'failed' | 'skipped', detail: string): Promise<void>;
   switchOff(topicId: string, reason: string): Promise<void>;
   logFailure(topicId: string, feedName: string, reason: string): Promise<void>;
+  /** A recent picture of the feed's own, as a JPG, for the test card. */
+  testPicture?(topicId: string): Promise<string | null>;
 }
 export interface SendDeps {
   siteUrl: string; supabaseUrl: string;
@@ -45,7 +50,8 @@ export async function deliverQueued(store: SlackStore, deps: SendDeps): Promise<
       if (skip || !feed || !story) { await store.finish(send.id, 'skipped', skip ?? 'No longer live'); out.skipped++; continue; }
       const { headline, summary } = storyText(story.slides, story.title);
       const r = await postToSlack(feed.webhook_url, storyMessage({
-        headline, summary, image: ownPicture(story.cover, story.generatedAt, deps.supabaseUrl), source: story.source,
+        headline, summary, source: story.source,
+        image: ownPicture(story.cover, story.generatedAt, deps.supabaseUrl) ? sharePictureUrl(story.cover, story.share) : null,
         feedName: feed.name, url: `${deps.siteUrl}/@${feed.slug}/story/${story.id}`,
       }), deps.fetch, deps.timeoutMs);
       await store.finish(send.id, r.ok ? 'sent' : 'failed', r.detail);
@@ -65,15 +71,19 @@ export async function deliverQueued(store: SlackStore, deps: SendDeps): Promise<
 export async function sendTest(store: SlackStore, topicId: string, deps: SendDeps): Promise<SlackResult | null> {
   const feed = await store.feed(topicId);
   if (!feed) return null;
-  const r = await postToSlack(feed.webhook_url, testMessage(feed.name, `${deps.siteUrl}/@${feed.slug}`), deps.fetch, deps.timeoutMs);
+  const picture = await store.testPicture?.(topicId).catch(() => null) ?? null;
+  const r = await postToSlack(feed.webhook_url, testMessage(feed.name, `${deps.siteUrl}/@${feed.slug}`, picture), deps.fetch, deps.timeoutMs);
   if (r.gone) await store.switchOff(topicId, r.detail);
   return r;
 }
 
 /** The live store. `db` is a service-role client; the tables are closed to every other role. */
-export function supabaseSlackStore(db: any): SlackStore {
+export function supabaseSlackStore(db: any, supabaseUrl = ''): SlackStore {
+  const SHARE_COLS = 'cover_share_url, cover_share_width, cover_share_height, cover_share_bytes';
+  const jpg = async (s: any): Promise<string | null> => ownPicture(s.cover_illustration_url, s.illustration_generated_at, supabaseUrl)
+    ? ((await ensureShareCopy(db, supabaseUrl, s).catch(() => null))?.cover_share_url ?? null) : null;
   const readStory = async (send: QueuedSend) => {
-    const cols = 'id, title, status, is_published, publication_name, cover_illustration_url, illustration_generated_at, topic_articles!inner(topic_id, created_at, source_id, shared_article_content(published_at, source_domain)), slides(slide_number, content)';
+    const cols = 'id, title, status, is_published, publication_name, cover_illustration_url, ' + SHARE_COLS + ', illustration_generated_at, topic_articles!inner(topic_id, created_at, source_id, shared_article_content(published_at, source_domain)), slides(slide_number, content)';
     const base = () => db.from('stories').select(cols).eq('topic_articles.topic_id', send.topic_id);
     let { data } = send.story_id ? await base().eq('id', send.story_id).maybeSingle() : { data: null };
     if (!data && send.topic_article_id) ({ data } = await base().eq('topic_article_id', send.topic_article_id).eq('is_published', true).limit(1).maybeSingle());
@@ -106,7 +116,7 @@ export function supabaseSlackStore(db: any): SlackStore {
       }
       return {
         id: s.id, title: s.title, live: s.is_published === true && s.status === 'published', slides: s.slides ?? [],
-        cover: s.cover_illustration_url, generatedAt: s.illustration_generated_at,
+        cover: s.cover_illustration_url, generatedAt: s.illustration_generated_at, share: await jpg(s),
         source: source || KNOWN_PUBLICATIONS[domain] || domain || null,
         sourceDate: ta.shared_article_content?.published_at ?? null, arrival: ta.created_at ?? null,
       };
@@ -116,6 +126,18 @@ export function supabaseSlackStore(db: any): SlackStore {
     },
     async switchOff(topicId, reason) {
       await db.from('feed_slack').update({ enabled: false, off_reason: reason }).eq('topic_id', topicId);
+    },
+    async testPicture(topicId) {
+      const { data } = await db.from('stories')
+        .select('id, cover_illustration_url, illustration_generated_at, ' + SHARE_COLS + ', topic_articles!inner(topic_id)')
+        .eq('topic_articles.topic_id', topicId).eq('is_published', true).eq('status', 'published')
+        .not('illustration_generated_at', 'is', null).not('cover_illustration_url', 'is', null)
+        .order('published_at', { ascending: false, nullsFirst: false }).limit(5);
+      for (const s of data ?? []) {
+        const url = sharePictureUrl(s.cover_illustration_url, await jpg(s));
+        if (url && ownPicture(s.cover_illustration_url, s.illustration_generated_at, supabaseUrl)) return url;
+      }
+      return null;
     },
     async logFailure(topicId, feedName, reason) {
       await db.from('system_logs').insert({ level: 'error', message: SLACK_FAILED_MESSAGE, function_name: 'slack-send', context: { topic_id: topicId, feed: feedName, reason } });

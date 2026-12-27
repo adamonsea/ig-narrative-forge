@@ -1,3 +1,4 @@
+import { NO_SHARE_COPY, removeShareCopy } from '../_shared/sharePicture.ts'
 import { serve } from "https://deno.land/std@0.192.0/http/server.ts"
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { requireTopicManager, requireSystemOrAdmin, topicIdForStory, isServiceRole, getUser, unauthorized } from '../_shared/auth.ts';
@@ -56,7 +57,7 @@ serve(async (req) => {
     // Get story details to verify it exists and get the illustration URL
     const { data: story, error: storyError } = await supabase
       .from('stories')
-      .select('cover_illustration_url')
+      .select('cover_illustration_url, cover_share_url')
       .eq('id', storyId)
       .single()
 
@@ -101,11 +102,15 @@ serve(async (req) => {
       console.warn('Storage deletion error (non-critical):', storageError)
     }
 
+    // The JPG copy goes with its picture
+    await removeShareCopy(createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!), Deno.env.get('SUPABASE_URL') ?? '', story.cover_share_url)
+
     // Update story to remove illustration references
     const { error: updateError } = await supabase
       .from('stories')
       .update({
         cover_illustration_url: null,
+        ...NO_SHARE_COPY,
         cover_illustration_prompt: null,
         illustration_generated_at: null
       })

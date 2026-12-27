@@ -117,7 +117,7 @@ serve(async (req) => {
       const { data: story, error: storyError } = await supabase
         .from('stories')
         .select(`
-          id, title, created_at, author, cover_illustration_url, published_at, slug,
+          id, title, created_at, author, cover_illustration_url, cover_share_url, cover_share_width, cover_share_height, published_at, slug,
           topic_article_id, is_published,
           slides(content, slide_number)
         `)
@@ -165,7 +165,8 @@ serve(async (req) => {
       const publishedDate = story.published_at || sharedContent?.published_at || story.created_at;
       const storyUrl = `https://curatr.pro/feed/${actualTopicSlug}/story/${story.id}`;
       const feedUrl = `https://curatr.pro/feed/${actualTopicSlug}`;
-      const ogImage = story.cover_illustration_url || logoUrl;
+      const ogImage = story.cover_share_url || story.cover_illustration_url || logoUrl;
+      const ogSize = story.cover_share_url && story.cover_share_width && story.cover_share_height ? { width: story.cover_share_width as number, height: story.cover_share_height as number } : null;
       const description = articleParagraphs[0]?.substring(0, 160) || story.title;
 
       // NewsArticle structured data
@@ -222,6 +223,7 @@ serve(async (req) => {
         storyUrl,
         feedUrl,
         ogImage,
+        ogSize,
         topicName: actualTopicName,
         topicSlug: actualTopicSlug,
         publishedDate,
@@ -351,6 +353,7 @@ function buildStoryHtml(opts: {
   storyUrl: string;
   feedUrl: string;
   ogImage: string;
+  ogSize?: { width: number; height: number } | null;
   topicName: string;
   topicSlug: string;
   publishedDate: string;
@@ -387,9 +390,9 @@ function buildStoryHtml(opts: {
   <meta property="og:url" content="${opts.storyUrl}">
   <meta property="og:title" content="${escapeHtml(opts.title)}">
   <meta property="og:description" content="${escapeHtml(opts.description)}">
-  <meta property="og:image" content="${opts.ogImage}">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image" content="${opts.ogImage}">${opts.ogSize ? `
+  <meta property="og:image:width" content="${opts.ogSize.width}">
+  <meta property="og:image:height" content="${opts.ogSize.height}">` : ''}
   <meta property="og:site_name" content="Curatr">
   <meta property="article:published_time" content="${opts.publishedDate}">
   <meta property="article:section" content="${escapeHtml(opts.topicName)}">

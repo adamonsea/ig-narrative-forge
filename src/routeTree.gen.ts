@@ -69,6 +69,7 @@ import { Route as FeedSlugSiftRouteImport } from './routes/feed/$slug/sift'
 import { Route as FeedSlugWidgetRouteImport } from './routes/feed/$slug/widget'
 import { Route as StudioHandoverTokenRouteImport } from './routes/studio/handover/$token'
 import { Route as StudioPreviewSlugRouteImport } from './routes/studio/preview/$slug'
+import { Route as ApiPublicSharePictureStoryIdRouteImport } from './routes/api/public/share-picture.$storyId'
 import { Route as FeedSlugDailyDateRouteImport } from './routes/feed/$slug/daily/$date'
 import { Route as FeedSlugReviewReviewSlugRouteImport } from './routes/feed/$slug/review/$reviewSlug'
 import { Route as FeedSlugStoryStoryIdRouteImport } from './routes/feed/$slug/story/$storyId'
@@ -383,6 +384,12 @@ const StudioPreviewSlugRoute = StudioPreviewSlugRouteImport.update({
   path: '/studio/preview/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSharePictureStoryIdRoute =
+  ApiPublicSharePictureStoryIdRouteImport.update({
+    id: '/api/public/share-picture/$storyId',
+    path: '/api/public/share-picture/$storyId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const FeedSlugDailyDateRoute = FeedSlugDailyDateRouteImport.update({
   id: '/daily/$date',
   path: '/daily/$date',
@@ -495,6 +502,7 @@ export interface FileRoutesByFullPath {
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
   '/dashboard/widgets/': typeof DashboardWidgetsIndexRoute
   '/feed/$slug/': typeof FeedSlugIndexRoute
+  '/api/public/share-picture/$storyId': typeof ApiPublicSharePictureStoryIdRoute
   '/feed/$slug/daily/$date': typeof FeedSlugDailyDateRoute
   '/feed/$slug/review/$reviewSlug': typeof FeedSlugReviewReviewSlugRoute
   '/feed/$slug/story/$storyId': typeof FeedSlugStoryStoryIdRoute
@@ -565,6 +573,7 @@ export interface FileRoutesByTo {
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
   '/dashboard/widgets': typeof DashboardWidgetsIndexRoute
   '/feed/$slug': typeof FeedSlugIndexRoute
+  '/api/public/share-picture/$storyId': typeof ApiPublicSharePictureStoryIdRoute
   '/feed/$slug/daily/$date': typeof FeedSlugDailyDateRoute
   '/feed/$slug/review/$reviewSlug': typeof FeedSlugReviewReviewSlugRoute
   '/feed/$slug/story/$storyId': typeof FeedSlugStoryStoryIdRoute
@@ -637,6 +646,7 @@ export interface FileRoutesById {
   '/studio/preview/$slug': typeof StudioPreviewSlugRoute
   '/dashboard/widgets/': typeof DashboardWidgetsIndexRoute
   '/feed/$slug/': typeof FeedSlugIndexRoute
+  '/api/public/share-picture/$storyId': typeof ApiPublicSharePictureStoryIdRoute
   '/feed/$slug/daily/$date': typeof FeedSlugDailyDateRoute
   '/feed/$slug/review/$reviewSlug': typeof FeedSlugReviewReviewSlugRoute
   '/feed/$slug/story/$storyId': typeof FeedSlugStoryStoryIdRoute
@@ -710,6 +720,7 @@ export interface FileRouteTypes {
     | '/studio/preview/$slug'
     | '/dashboard/widgets/'
     | '/feed/$slug/'
+    | '/api/public/share-picture/$storyId'
     | '/feed/$slug/daily/$date'
     | '/feed/$slug/review/$reviewSlug'
     | '/feed/$slug/story/$storyId'
@@ -780,6 +791,7 @@ export interface FileRouteTypes {
     | '/studio/preview/$slug'
     | '/dashboard/widgets'
     | '/feed/$slug'
+    | '/api/public/share-picture/$storyId'
     | '/feed/$slug/daily/$date'
     | '/feed/$slug/review/$reviewSlug'
     | '/feed/$slug/story/$storyId'
@@ -851,6 +863,7 @@ export interface FileRouteTypes {
     | '/studio/preview/$slug'
     | '/dashboard/widgets/'
     | '/feed/$slug/'
+    | '/api/public/share-picture/$storyId'
     | '/feed/$slug/daily/$date'
     | '/feed/$slug/review/$reviewSlug'
     | '/feed/$slug/story/$storyId'
@@ -913,6 +926,7 @@ export interface RootRouteChildren {
   StudioHandoverTokenRoute: typeof StudioHandoverTokenRoute
   StudioPreviewSlugRoute: typeof StudioPreviewSlugRoute
   DashboardWidgetsIndexRoute: typeof DashboardWidgetsIndexRoute
+  ApiPublicSharePictureStoryIdRoute: typeof ApiPublicSharePictureStoryIdRoute
   FeedTopicSlugIndexRoute: typeof FeedTopicSlugIndexRoute
   ApiPublicFeedApiV1EventsRoute: typeof ApiPublicFeedApiV1EventsRoute
   DashboardTopicSlugSettingsSectionRoute: typeof DashboardTopicSlugSettingsSectionRoute
@@ -1342,6 +1356,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioPreviewSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/share-picture/$storyId': {
+      id: '/api/public/share-picture/$storyId'
+      path: '/api/public/share-picture/$storyId'
+      fullPath: '/api/public/share-picture/$storyId'
+      preLoaderRoute: typeof ApiPublicSharePictureStoryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/feed/$slug/daily/$date': {
       id: '/feed/$slug/daily/$date'
       path: '/daily/$date'
@@ -1498,6 +1519,7 @@ const rootRouteChildren: RootRouteChildren = {
   StudioHandoverTokenRoute: StudioHandoverTokenRoute,
   StudioPreviewSlugRoute: StudioPreviewSlugRoute,
   DashboardWidgetsIndexRoute: DashboardWidgetsIndexRoute,
+  ApiPublicSharePictureStoryIdRoute: ApiPublicSharePictureStoryIdRoute,
   FeedTopicSlugIndexRoute: FeedTopicSlugIndexRoute,
   ApiPublicFeedApiV1EventsRoute: ApiPublicFeedApiV1EventsRoute,
   DashboardTopicSlugSettingsSectionRoute:

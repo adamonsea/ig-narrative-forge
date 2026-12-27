@@ -5609,6 +5609,10 @@ export type Database = {
           cover_illustration_url: string | null
           cover_original_url: string | null
           cover_photo_credit: string | null
+          cover_share_bytes: number | null
+          cover_share_height: number | null
+          cover_share_url: string | null
+          cover_share_width: number | null
           created_at: string
           drip_queued_at: string | null
           duplicate_of_story_id: string | null
@@ -5665,6 +5669,10 @@ export type Database = {
           cover_illustration_url?: string | null
           cover_original_url?: string | null
           cover_photo_credit?: string | null
+          cover_share_bytes?: number | null
+          cover_share_height?: number | null
+          cover_share_url?: string | null
+          cover_share_width?: number | null
           created_at?: string
           drip_queued_at?: string | null
           duplicate_of_story_id?: string | null
@@ -5720,6 +5728,10 @@ export type Database = {
           cover_illustration_url?: string | null
           cover_original_url?: string | null
           cover_photo_credit?: string | null
+          cover_share_bytes?: number | null
+          cover_share_height?: number | null
+          cover_share_url?: string | null
+          cover_share_width?: number | null
           created_at?: string
           drip_queued_at?: string | null
           duplicate_of_story_id?: string | null

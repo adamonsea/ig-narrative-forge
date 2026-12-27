@@ -1,3 +1,4 @@
+import { shareFields } from '../_shared/sharePicture.ts';
 import { requireSystemOrAdmin } from '../_shared/auth.ts';
 // access: sweep — scheduled whole-system job; names no feed, so it acts on every feed by its own rules.
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
@@ -105,10 +106,14 @@ Deno.serve(async (req) => {
 
         const imageUrl = `${Deno.env.get('SUPABASE_URL')}/storage/v1/object/public/visuals/${fileName}`;
 
+        // The JPG copy for Slack, previews, RSS and email, saved in the same write as the picture.
+        const share = await shareFields(supabase, Deno.env.get('SUPABASE_URL') ?? '', imageUrl);
+
         const { error: updateError } = await supabase
           .from('stories')
           .update({
             cover_illustration_url: imageUrl,
+            ...share,
             cover_illustration_prompt: job.prompt,
             illustration_generated_at: new Date().toISOString(),
             is_auto_illustrated: true,

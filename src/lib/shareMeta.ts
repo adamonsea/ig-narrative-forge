@@ -5,6 +5,7 @@
  * Reads only public topic/story fields with the publishable key.
  */
 import { currentFeedSlug } from '../../supabase/functions/_shared/feedSlug';
+import { isPublisherCopy, sharePictureUrl, storedFile } from './sharePicture';
 import { feedInstallBranding, type FeedInstallBranding, type FeedInstallTopic } from './feedManifest';
 export const SUPABASE_URL = "https://fpoywkjgdapgjtdeooak.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY =
@@ -15,6 +16,9 @@ export interface ShareMeta {
   title: string;
   description: string;
   image: string | null;
+  /** The picture's real size, when known. */
+  imageWidth?: number;
+  imageHeight?: number;
   url: string;
   installation?: FeedInstallBranding;
 }
@@ -73,14 +77,37 @@ export async function feedShareMeta(slug: string, path = ""): Promise<ShareMeta 
   };
 }
 
+interface StoryPictureRow {
+  id: string; title: string | null; cover_illustration_url: string | null;
+  cover_share_url: string | null; cover_share_width: number | null; cover_share_height: number | null;
+}
+
+/**
+ * A story's preview picture: its JPG copy with its real size (WebP fails in LinkedIn, Outlook and Slack).
+ * A picture of ours with no copy yet goes through /api/public/share-picture, which makes and stores it.
+ */
+export function storyPreviewPicture(story: StoryPictureRow | null | undefined, fallback: string | null): Pick<ShareMeta, "image" | "imageWidth" | "imageHeight"> {
+  const cover = story?.cover_illustration_url || null;
+  if (story?.cover_share_url) {
+    return {
+      image: story.cover_share_url,
+      ...(story.cover_share_width && story.cover_share_height ? { imageWidth: story.cover_share_width, imageHeight: story.cover_share_height } : {}),
+    };
+  }
+  if (story && cover && storedFile(cover, SUPABASE_URL) && !isPublisherCopy(cover) && !sharePictureUrl(cover, null)) {
+    return { image: `${SITE_URL}/api/public/share-picture/${story.id}` };
+  }
+  return { image: cover || fallback };
+}
+
 /** Preview for a story page: its headline and picture, under the feed's name. */
 export async function storyShareMeta(slug: string, storyId: string): Promise<ShareMeta | null> {
   const isUuid = /^[0-9a-f-]{36}$/i.test(storyId);
   const [t, rows] = await Promise.all([
     topicBySlug(slug),
     isUuid
-      ? rest<{ title: string | null; cover_illustration_url: string | null }[]>(
-          `stories?id=eq.${storyId}&is_published=eq.true&select=title,cover_illustration_url&limit=1`,
+      ? rest<StoryPictureRow[]>(
+          `stories?id=eq.${storyId}&is_published=eq.true&select=id,title,cover_illustration_url,cover_share_url,cover_share_width,cover_share_height&limit=1`,
         )
       : Promise.resolve(null),
   ]);
@@ -89,7 +116,7 @@ export async function storyShareMeta(slug: string, storyId: string): Promise<Sha
   return {
     title: story?.title ? `${story.title} | ${t?.name ?? "Curatr"}` : (t?.name ?? "Curatr"),
     description: clip(t?.description || `More from ${t?.name ?? "this feed"} on Curatr.`),
-    image: story?.cover_illustration_url || t?.branding_config?.logo_url || null,
+    ...storyPreviewPicture(story, t?.branding_config?.logo_url || null),
     url: `${SITE_URL}/@${slug}/story/${storyId}`,
     ...(t ? { installation: feedInstallBranding(t) } : {}),
   };
@@ -109,6 +136,9 @@ export function shareHead(meta: ShareMeta | null | undefined) {
   ];
   if (meta.image) {
     tags.push({ property: "og:image", content: meta.image }, { name: "twitter:image", content: meta.image });
+    if (meta.imageWidth && meta.imageHeight) {
+      tags.push({ property: "og:image:width", content: String(meta.imageWidth) }, { property: "og:image:height", content: String(meta.imageHeight) });
+    }
   }
   return { meta: tags, links: [{ rel: "canonical", href: meta.url }] };
 }

@@ -15,7 +15,7 @@ const deps = () => ({ siteUrl: SITE_URL, supabaseUrl: process.env["SUPABASE_URL"
 
 /** Drains the Slack queue. Called only by the job route, which the database calls when a story is first published. */
 export async function runSlackQueue() {
-  return deliverQueued(supabaseSlackStore(await admin()), deps());
+  return deliverQueued(supabaseSlackStore(await admin(), deps().supabaseUrl), deps());
 }
 
 /** One feed's Slack settings. The caller has already been checked against the feed; the address never leaves here. */
@@ -42,7 +42,7 @@ export async function feedSlackAction(topicId: string, a: SlackAction): Promise<
     const { error } = await db.from("feed_slack").delete().eq("topic_id", topicId);
     if (error) return { ok: false, error: "Not removed. Try again." };
   } else if (a.action === "test") {
-    const r = await sendTest(supabaseSlackStore(db), topicId, deps());
+    const r = await sendTest(supabaseSlackStore(db, deps().supabaseUrl), topicId, deps());
     if (!r) return { ok: false, error: "Add a Slack address first." };
     await db.from("feed_slack_sends").insert({ topic_id: topicId, kind: "test", headline: "Test", status: r.ok ? "sent" : "failed", detail: r.detail, finished_at: now });
     return { ok: true, view: await view(), test: { ok: r.ok, detail: r.detail } };

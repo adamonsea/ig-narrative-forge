@@ -54,10 +54,11 @@ export function storyMessage(s: { headline: string; summary: string; image: stri
   return { text: s.headline, blocks };
 }
 
-export function testMessage(feedName: string, url: string): SlackMessage {
+export function testMessage(feedName: string, url: string, image: string | null = null): SlackMessage {
   return {
     text: `Test from ${feedName}`,
     blocks: [
+      ...(image ? [{ type: 'image', image_url: image, alt_text: `A recent picture from ${feedName}`.slice(0, 1900) }] : []),
       { type: 'section', text: { type: 'mrkdwn', text: `*Test from ${esc(feedName)}*` } },
       { type: 'section', text: { type: 'mrkdwn', text: 'New stories will appear here as they are published.' } },
       { type: 'actions', elements: [{ type: 'button', text: { type: 'plain_text', text: `Read on ${feedName}`.slice(0, 75) }, url }] },

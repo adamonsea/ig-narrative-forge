@@ -1,3 +1,4 @@
+import { shareFields } from '../_shared/sharePicture.ts';
 import { pictureBrief, sceneDirection, compositionRule } from '../_shared/pictureVariety.ts'
 import { userOwnsTopic } from '../_shared/auth.ts'
 import { pickIllustrationColours } from '../_shared/illustration-color.ts'
@@ -1746,6 +1747,9 @@ ${TRADEMARK_RULE}`;
       animation_suggestions: animationSuggestions.length > 0 ? animationSuggestions : null,
       illustration_gag: satiricalGag,
     };
+
+    // The JPG copy for Slack, previews, RSS and email, saved in the same write as the picture.
+    if (!isPreview) Object.assign(updateData, await shareFields(supabase, Deno.env.get('SUPABASE_URL') ?? '', imageUrl));
 
     // Count replacements of an existing image so the soft cap can be enforced.
     if (isRegeneration) {
