@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
 import { bootstrapInstallPrompt, type NativeInstallEvent } from "@/lib/installPrompt";
 
 const OWNER_MANIFEST = "/manifest.json";
@@ -8,11 +9,13 @@ const DISMISS_KEY = "curatr-owner-install-dismissed";
 
 /** The owner app only, and only while this browser has offered its native install. */
 export function OwnerInstallPrompt() {
+  const { user } = useAuth();
   const [offered, setOffered] = useState<NativeInstallEvent | null>(null);
 
   useEffect(() => {
     bootstrapInstallPrompt();
     const update = () => {
+      if (!user) { setOffered(null); return; }
       let dismissed = false;
       try { dismissed = localStorage.getItem(DISMISS_KEY) === "1"; } catch { /* Storage is optional. */ }
       const store = window.__curatrInstall;
@@ -27,7 +30,7 @@ export function OwnerInstallPrompt() {
       window.removeEventListener("curatr-install-change", update);
       window.removeEventListener("storage", update);
     };
-  }, []);
+  }, [user]);
 
   const dismiss = () => {
     try { localStorage.setItem(DISMISS_KEY, "1"); } catch { /* Hide for this view if storage is unavailable. */ }
@@ -52,7 +55,7 @@ export function OwnerInstallPrompt() {
     }
   };
 
-  if (!offered) return null;
+  if (!user || !offered) return null;
   return (
     <div className="flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-1">
       <Button variant="ghost" className="h-11 min-h-11 flex-1 justify-start px-2 text-sm font-normal" onClick={() => void add()}>

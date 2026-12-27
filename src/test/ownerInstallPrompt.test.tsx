@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OwnerInstallPrompt } from '@/components/OwnerInstallPrompt';
 import { bootstrapInstallPrompt, type NativeInstallEvent } from '@/lib/installPrompt';
 
+const mocks = vi.hoisted(() => ({ user: { id: 'owner' } as { id: string } | null }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: mocks.user, loading: false }) }));
+
 function offer() {
   const event = new Event('beforeinstallprompt', { cancelable: true }) as NativeInstallEvent;
   event.prompt = vi.fn(async () => {});
@@ -13,6 +16,7 @@ function offer() {
 
 beforeEach(() => {
   cleanup();
+  mocks.user = { id: 'owner' };
   localStorage.clear();
   document.head.querySelectorAll('link[rel="manifest"]').forEach(link => link.remove());
   const manifest = document.createElement('link');
@@ -48,6 +52,13 @@ describe('owner app install line', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByRole('button', { name: 'Add Curatr to your home screen' })).toBeNull();
     page.unmount();
+    offer();
+    render(<OwnerInstallPrompt />);
+    expect(screen.queryByRole('button', { name: 'Add Curatr to your home screen' })).toBeNull();
+  });
+
+  it('never shows to signed-out readers', () => {
+    mocks.user = null;
     offer();
     render(<OwnerInstallPrompt />);
     expect(screen.queryByRole('button', { name: 'Add Curatr to your home screen' })).toBeNull();
