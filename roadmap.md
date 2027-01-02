@@ -367,3 +367,6 @@ Parked: audio briefings (already parked).
 - [x] Usage emails: none for exempt owners, one a day, wording from what really pauses. Rule tests pass.
 - [x] Every paid page read records its units; the cap and the warning share one count.
 - [ ] Not checked live: a real event written on a non-exempt feed after the change (next Lisbon gather), a real usage email, a counted page read (next gather).
+
+## Three-question setup and private demo feeds (2 Jan)
+- [x] Fast setup asks three questions (about, who it is for, what they read); each changes the feed. Preview plays back real source counts; admins can build a private demo that opens in Studio preview; the build ends with "Stories from x of y sources so far." Tests pass; actual: see meter. Not published; signed-in run with a real feed waits on Adam.

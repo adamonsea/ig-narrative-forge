@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
-import { BRAND_COLOURS, PICTURE_LABELS, type EventSourceSuggestion, type FeedSetupDraft, type PictureChoice } from "@/lib/feedSetup";
+import { ADDED_BY_YOU, BRAND_COLOURS, PICTURE_LABELS, type EventSourceSuggestion, type FeedSetupDraft, type PictureChoice } from "@/lib/feedSetup";
 import { TermList } from "./TermList";
 import { FEATURES } from "@/lib/featureFlags";
 import { InfoHint } from "@/components/ui/editorial";
@@ -65,7 +65,7 @@ export function FeedSetupPreview({
   selected: Set<string>;
   onToggleSource: (url: string) => void;
   onAddSource: (url: string) => string | null;
-  /** Text still in the add box, so "Looks good" doesn't lose it. */
+  /** Text still in the add box, so "Build it" doesn't lose it. */
   onPendingSource?: (text: string) => void;
   eventSources?: EventSourceSuggestion[] | undefined;
   eventSelected?: Set<string> | undefined;
@@ -158,12 +158,13 @@ export function FeedSetupPreview({
                     aria-pressed={on}
                     title={s.rationale}
                     className={cn(
-                      "inline-flex max-w-[260px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                      "inline-flex max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors",
                       on ? "border-primary bg-primary/10 text-foreground" : "border-border text-muted-foreground line-through decoration-muted-foreground/50",
                     )}
                   >
                     {on && <Check className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />}
-                    <span className="truncate">{s.source_name}</span>
+                    <span className="max-w-[200px] truncate">{s.source_name}</span>
+                    {s.rationale === ADDED_BY_YOU && <span className="shrink-0 text-muted-foreground">· {ADDED_BY_YOU}</span>}
                   </button>
                 </li>
               );

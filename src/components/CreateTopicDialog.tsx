@@ -8,7 +8,7 @@ import { ArrowRight, ArrowLeft, X, Loader2, Plus, CheckCircle, LayoutList } from
 import { Switch } from "@/components/ui/switch";
 import { FindingSources, type FoundChip } from "@/components/feed-setup/FindingSources";
 import { cn } from "@/lib/utils";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, MotionConfig } from "framer-motion";
 import { FeedBuildProgress } from "@/components/FeedBuildProgress";
 import { PulsingDots } from "@/components/onboarding/WaitingAnimations";
 import { FeedSetupPreview, type SetupSource } from "@/components/feed-setup/FeedSetupPreview";
@@ -16,9 +16,20 @@ import {
   slugify,
   draftFromSuggestion,
   looksLikePlace,
+  AUDIENCES,
+  feedIsPublic,
+  findingDescription,
+  hostOf,
+  playbackLine,
+  seeFeedPath,
+  siteFromText,
+  typedSource,
+  withTypedSites,
+  type Audience,
   type EventSourceSuggestion,
   type FeedSetupDraft,
 } from "@/lib/feedSetup";
+import { InfoHint } from "@/components/ui/editorial";
 
 import { createFeedFromDraft } from "@/lib/feedSetup/createFeed";
 import { freeFeedName, suggestFeedSetup, findSetupNews, findSetupEvents } from "@/lib/feedSetup/prepareFeed";
@@ -33,16 +44,23 @@ interface CreateTopicDialogProps {
   initialKeywords?: string[] | undefined;
 }
 
-type Step = "about" | "name" | "thinking" | "sources" | "preview" | "building";
+type Step = "about" | "audience" | "reads" | "name" | "thinking" | "sources" | "preview" | "building";
 
 const EXAMPLES = ["Pokémon", "Eastbourne", "Jazz in Brighton", "Life sciences", "Cyclo-cross"];
 const MAX_NAME_LENGTH = 60;
 
 const REVEAL_MS = 520;
+const NOT_A_SITE = "That doesn't look like a website address";
+const ALREADY_LISTED = "That source is already in the list";
+const SKIP_CLASS = "inline-flex min-h-11 items-center px-3 text-base text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+
+function StepCount({ n }: { n: number }) {
+  return <p className="text-center text-sm text-muted-foreground">{n} of 3</p>;
+}
 
 export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialName, initialKeywords }: CreateTopicDialogProps) => {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const [step, setStep] = useState<Step>("about");
   const [manual, setManual] = useState(false);
 
@@ -53,6 +71,15 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
   const [eventsTouched, setEventsTouched] = useState(false);
   const [eventSources, setEventSources] = useState<EventSourceSuggestion[]>([]);
   const [eventSelected, setEventSelected] = useState<Set<string>>(new Set());
+
+  // Question 2: who it is for. Question 3: sites they already read.
+  const [audience, setAudience] = useState<Audience | null>(null);
+  const [readSites, setReadSites] = useState<SetupSource[]>([]);
+  const [readText, setReadText] = useState("");
+  const [readError, setReadError] = useState<string | null>(null);
+  // Admins only: build the feed where only they can see it.
+  const [privateDemo, setPrivateDemo] = useState(false);
+  const [builtPrivate, setBuiltPrivate] = useState(false);
 
   // "Set it up myself": the owner's own name
   const [manualName, setManualName] = useState("");
@@ -103,6 +130,12 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
     setEventsTouched(false);
     setEventSources([]);
     setEventSelected(new Set());
+    setAudience(null);
+    setReadSites([]);
+    setReadText("");
+    setReadError(null);
+    setPrivateDemo(false);
+    setBuiltPrivate(false);
     setTopicId(null);
     setTopicSlug("");
     setCreatedSourceIds([]);
@@ -160,13 +193,19 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
   const fetchSetup = (subject: string) => suggestFeedSetup(supabase, subject);
 
   /** News and what's-on sources are searched together; events never hold up news. Returns how many were found. */
-  const fetchSources = async (d: FeedSetupDraft): Promise<number> => {
+  const fetchSources = async (d: FeedSetupDraft, typed: SetupSource[] = []): Promise<number> => {
     setFindingSources(true);
     const wantEvents = eventsTouched ? includeEvents : d.topic_type === "regional";
     if (!eventsTouched) setIncludeEvents(wantEvents);
-    const news = findSetupNews(supabase, d)
-      .then(({ list, picked }) => { setSources(list as SetupSource[]); setSelected(picked); return list.length; })
-      .catch(() => { setSources([]); setSelected(new Set()); return 0; });
+    // Sites the owner typed stay in the list whatever the search returns.
+    const keep = (found: { list: SetupSource[]; picked: Set<string> }) => {
+      const { list, picked } = withTypedSites(typed, found);
+      setSources(list); setSelected(picked);
+      return list.length;
+    };
+    const news = findSetupNews(supabase, { ...d, description: findingDescription(d) })
+      .then(({ list, picked }) => keep({ list: list as SetupSource[], picked }))
+      .catch(() => keep({ list: [], picked: new Set() }));
     const events = wantEvents ? findSetupEvents(supabase, d)
       .then(({ list, picked }) => { setEventSources(list); setEventSelected(picked); return list.length; })
       .catch(() => { setEventSources([]); setEventSelected(new Set()); return 0; })
@@ -179,8 +218,34 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
   /** Picks the first free name: "Name", then "Name 2", "Name 3"… */
   const freeName = (base: string) => freeFeedName(supabase, base);
 
-  // Fast path: one sentence → everything suggested.
-  const handleAboutContinue = async () => {
+  // Fast path, question 1 → question 2.
+  const handleAboutContinue = () => {
+    if (about.trim().length < 2) return;
+    setManual(false);
+    setStep("audience");
+  };
+
+  /** Adds the website in the box to the sites they read. Returns the new list, or null on an error. */
+  const addRead = (): SetupSource[] | null => {
+    const site = siteFromText(readText);
+    if (!site) { setReadError(NOT_A_SITE); return null; }
+    if (readSites.some((s) => hostOf(s.url) === site.host)) { setReadError(ALREADY_LISTED); return null; }
+    const next = [...readSites, typedSource(site)];
+    setReadSites(next);
+    setReadText("");
+    setReadError(null);
+    return next;
+  };
+
+  // Question 3 → find sources. Text still in the box counts.
+  const handleReadsContinue = (skip = false) => {
+    if (skip) { setReadText(""); setReadError(null); void startFinding([]); return; }
+    const typed = readText.trim() ? addRead() : readSites;
+    if (typed) void startFinding(typed);
+  };
+
+  // Fast path: three answers → everything suggested.
+  const startFinding = async (typed: SetupSource[]) => {
     const subject = about.trim();
     if (subject.length < 2) return;
     setManual(false);
@@ -190,14 +255,15 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
       const name = await freeName(setup.name || subject);
       const next = draftFromSuggestion(setup, name);
       if (initialKeywords?.length) next.keywords = Array.from(new Set([...next.keywords, ...initialKeywords.map((k) => k.toLowerCase())]));
+      if (audience) next.audience = audience;
       setDraft(next);
-      const found = await fetchSources(next);
+      const found = await fetchSources(next, typed);
       // Let the found chips land before moving on
       await new Promise((res) => setTimeout(res, found * REVEAL_MS + 1100));
       setStep("preview");
     } catch (e) {
       toast({ title: "Something went wrong", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" });
-      setStep("about");
+      setStep("reads");
     }
   };
 
@@ -225,23 +291,16 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
     });
 
   const addSource = (raw: string): string | null => {
-    const value = raw.trim();
-    if (!value) return null;
-    let parsed: URL;
-    try {
-      parsed = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
-      if (!parsed.hostname.includes(".")) throw new Error("bad host");
-    } catch {
-      return "That doesn't look like a website address";
-    }
-    const url = parsed.toString();
-    if (sources.some((s) => s.url === url)) return "That source is already in the list";
-    setSources((prev) => [...prev, { url, source_name: parsed.hostname.replace(/^www\./, ""), type: "News", confidence_score: 70, rationale: "Added by you" }]);
-    setSelected((prev) => new Set(prev).add(url));
+    if (!raw.trim()) return null;
+    const site = siteFromText(raw);
+    if (!site) return NOT_A_SITE;
+    if (sources.some((s) => s.url === site.url)) return ALREADY_LISTED;
+    setSources((prev) => [...prev, typedSource(site)]);
+    setSelected((prev) => new Set(prev).add(site.url));
     return null;
   };
 
-  // "Looks good": create the feed, its sources and Autopilot, then gather the first stories.
+  // "Build it": create the feed, its sources and Autopilot, then gather the first stories.
   const handleCreate = async () => {
     if (!user || !draft || isCreating) return;
     setIsCreating(true);
@@ -254,20 +313,15 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
       setTopicSlug(slug);
 
       const chosen = sources.filter((s) => selected.has(s.url));
-      const typed = pendingSource.current.trim();
-      if (typed) {
-        try {
-          const parsed = new URL(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`);
-          const url = parsed.toString();
-          if (parsed.hostname.includes(".") && !chosen.some((c) => c.url === url)) {
-            chosen.push({ url, source_name: parsed.hostname.replace(/^www\./, ""), type: "News", confidence_score: 70, rationale: "Added by you" });
-          }
-        } catch { /* not a website address: ignore */ }
-      }
+      // Not a website address: ignored.
+      const typed = siteFromText(pendingSource.current);
+      if (typed && !chosen.some((c) => c.url === typed.url)) chosen.push(typedSource(typed));
       setAttemptedSourceCount(chosen.length);
+      const isPublic = feedIsPublic(isAdmin, privateDemo);
+      setBuiltPrivate(!isPublic);
       const chosenEvents = eventSources.filter((e) => eventSelected.has(e.url));
       const result = await createFeedFromDraft(supabase, finalDraft, {
-        ownerId: user.id, slug, isPublic: true, news: chosen, hasEvents: chosenEvents.length > 0,
+        ownerId: user.id, slug, isPublic, news: chosen, hasEvents: chosenEvents.length > 0,
       });
       setTopicId(result.feed.id);
       setSourceFailures(result.failures);
@@ -296,9 +350,11 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
 
   if (!open) return null;
 
-  const showFooter = step === "about" || step === "name" || step === "sources" || step === "preview";
+  const chosenCount = sources.filter((s) => selected.has(s.url)).length + eventSources.filter((e) => eventSelected.has(e.url)).length;
+  const showFooter = step === "about" || step === "audience" || step === "reads" || step === "name" || step === "sources" || step === "preview";
 
   return (
+    <MotionConfig reducedMotion="user">
     <AnimatePresence>
       {open && (
         <motion.div
@@ -325,7 +381,10 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
                 <AnimatePresence mode="wait">
                   {step === "about" && (
                     <motion.div key="about" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-8">
-                      <h1 className="text-center text-2xl font-semibold">What's your feed about?</h1>
+                      <div className="space-y-2">
+                        <StepCount n={1} />
+                        <h1 className="text-center text-2xl font-semibold">What's your feed about?</h1>
+                      </div>
                       <Input
                         value={about}
                         onChange={(e) => setAbout(e.target.value.slice(0, 80))}
@@ -353,6 +412,90 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
                           Set it up myself
                         </button>
                       </div>
+                    </motion.div>
+                  )}
+
+                  {step === "audience" && (
+                    <motion.div key="audience" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-8">
+                      <div className="space-y-2">
+                        <StepCount n={2} />
+                        <h1 id="setup-audience-q" className="text-center text-2xl font-semibold">Who is it for?</h1>
+                      </div>
+                      <div role="radiogroup" aria-labelledby="setup-audience-q" className="flex flex-wrap justify-center gap-3">
+                        {AUDIENCES.map((a, i) => (
+                          <label
+                            key={a.value}
+                            className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-5 text-base text-muted-foreground transition-colors hover:text-foreground has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:checked]:font-medium has-[:checked]:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background"
+                          >
+                            <input
+                              type="radio"
+                              name="setup-audience"
+                              value={a.value}
+                              checked={audience === a.value}
+                              onChange={() => setAudience(a.value)}
+                              autoFocus={audience ? audience === a.value : i === 0}
+                              className="sr-only"
+                            />
+                            {a.label}
+                          </label>
+                        ))}
+                      </div>
+                      <div className="text-center">
+                        <button type="button" className={SKIP_CLASS} onClick={() => { setAudience(null); setStep("reads"); }}>Skip</button>
+                      </div>
+                    </motion.div>
+                  )}
+
+                  {step === "reads" && (
+                    <motion.div key="reads" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-8">
+                      <div className="space-y-2">
+                        <StepCount n={3} />
+                        <h1 id="setup-reads-q" className="text-center text-2xl font-semibold">What do you already read?</h1>
+                      </div>
+                      <div className="space-y-3">
+                        <div className="flex gap-2">
+                          <Input
+                            value={readText}
+                            onChange={(e) => { setReadText(e.target.value); setReadError(null); }}
+                            onKeyDown={(e) => { if (e.key === "Enter" && readText.trim()) { e.preventDefault(); addRead(); } }}
+                            placeholder="example.com"
+                            aria-labelledby="setup-reads-q"
+                            aria-invalid={!!readError}
+                            aria-describedby={readError ? "setup-reads-error" : undefined}
+                            inputMode="url"
+                            autoCapitalize="none"
+                            className="h-12 min-w-0 rounded-lg text-base"
+                            autoFocus
+                          />
+                          <Button type="button" variant="outline" onClick={() => addRead()} disabled={!readText.trim()} className="h-12 shrink-0 gap-1 text-base">
+                            <Plus className="h-4 w-4" aria-hidden="true" />
+                            Add
+                          </Button>
+                        </div>
+                        {readError && <p id="setup-reads-error" role="alert" className="text-sm text-destructive">{readError}</p>}
+                        {readSites.length > 0 && (
+                          <ul className="flex flex-wrap gap-2" aria-label="Sites you read">
+                            {readSites.map((s) => (
+                              <li key={s.url} className="inline-flex min-h-11 max-w-full items-center rounded-full border border-primary bg-primary/10 pl-4 text-base">
+                                <span className="min-w-0 truncate">{s.source_name}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => setReadSites((prev) => prev.filter((p) => p.url !== s.url))}
+                                  aria-label={`Remove ${s.source_name}`}
+                                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                                >
+                                  <X className="h-4 w-4" aria-hidden="true" />
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      {readSites.length === 0 && (
+                        <div className="text-center">
+                          <button type="button" className={SKIP_CLASS} onClick={() => handleReadsContinue(true)}>Skip</button>
+                        </div>
+                      )}
                     </motion.div>
                   )}
 
@@ -396,9 +539,9 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
 
                   {step === "preview" && draft && (
                     <motion.div key="preview" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-6">
-                      <p className="text-sm text-muted-foreground">
-                        {manual ? "Check the details" : "Here's your feed"}
-                      </p>
+                      {manual
+                        ? <p className="text-sm text-muted-foreground">Check the details</p>
+                        : <p className="text-lg font-semibold" aria-live="polite">{playbackLine(chosenCount, draft.audience)}</p>}
                       <FeedSetupPreview
                         draft={draft}
                         onChange={setDraft}
@@ -412,6 +555,15 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
                         onToggleEventSource={toggleEventSource}
                         nameLocked={manual}
                       />
+                      {isAdmin && (
+                        <section className="flex items-start justify-between gap-6 border-t border-border py-6">
+                          <div className="flex items-center gap-1.5">
+                            <label htmlFor="setup-private-demo" className="text-lg font-semibold">Private demo</label>
+                            <InfoHint label="About private demo">Only you can see it. Hand it over when they're ready.</InfoHint>
+                          </div>
+                          <Switch id="setup-private-demo" checked={privateDemo} onCheckedChange={setPrivateDemo} className="mt-1" />
+                        </section>
+                      )}
                     </motion.div>
                   )}
 
@@ -430,7 +582,8 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
                           sourceIds={createdSourceIds}
                           eventSources={eventSources.filter((e) => eventSelected.has(e.url)).map((e) => ({ url: e.url, name: e.name, kind: e.kind }))}
                           connectedNote={sourceFailures > 0 ? `${createdSourceIds.length} of ${attemptedSourceCount} sources connected` : undefined}
-                          onSeeFeed={() => { const slug = topicSlug; handleClose(); window.open(`/@${slug}`, "_blank"); }}
+                          isPrivate={builtPrivate}
+                          onSeeFeed={() => { const path = seeFeedPath(topicSlug, builtPrivate); handleClose(); window.open(path, "_blank"); }}
                           onOpenDesk={() => { const slug = topicSlug; onTopicCreated(slug); handleClose(); }}
                         />
                       ) : (
@@ -455,7 +608,7 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
                     <Button
                       variant="ghost"
                       className="gap-2"
-                      onClick={() => setStep(step === "preview" ? (manual ? "sources" : "about") : step === "sources" ? "name" : "about")}
+                      onClick={() => setStep(step === "preview" ? (manual ? "sources" : "reads") : step === "sources" ? "name" : step === "reads" ? "audience" : "about")}
                     >
                       <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                       Back
@@ -463,6 +616,18 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
                   )}
                   {step === "about" && (
                     <Button size="lg" onClick={handleAboutContinue} disabled={about.trim().length < 2} className="gap-2">
+                      Continue
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  )}
+                  {step === "audience" && (
+                    <Button size="lg" onClick={() => setStep("reads")} disabled={!audience} className="gap-2">
+                      Continue
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Button>
+                  )}
+                  {step === "reads" && (
+                    <Button size="lg" onClick={() => handleReadsContinue()} disabled={readSites.length === 0 && !readText.trim()} className="gap-2">
                       Continue
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
@@ -481,7 +646,7 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
                   )}
                   {step === "preview" && (
                     <Button size="lg" onClick={handleCreate} disabled={isCreating || !draft?.name.trim()} className="gap-2">
-                      Looks good
+                      Build it
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   )}
@@ -492,6 +657,7 @@ export const CreateTopicDialog = ({ open, onOpenChange, onTopicCreated, initialN
         </motion.div>
       )}
     </AnimatePresence>
+    </MotionConfig>
   );
 };
 

@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { storiesLine } from '@/lib/feedSetup';
 
 interface StoryCard { id: string; title: string; source?: string | undefined; image?: string | null | undefined }
 interface EventCard { id: string; title: string; start_date: string }
@@ -17,6 +18,8 @@ interface FeedBuildProgressProps {
   eventSources: BuildEventSource[];
   /** Shown when only some of the chosen sources could be connected. */
   connectedNote?: string | undefined;
+  /** A private demo: the button opens the demo page instead of the public feed. */
+  isPrivate?: boolean | undefined;
   onSeeFeed: () => void;
   onOpenDesk: () => void;
 }
@@ -28,7 +31,7 @@ const DOT_GAP_MS = 260;
 const BUILD_WAIT_MS = 90000;
 
 /** The build moment: a phone preview of the owner's feed assembling from real data. */
-export const FeedBuildProgress = ({ topicId, topicName, colour, sourceIds, eventSources, connectedNote, onSeeFeed, onOpenDesk }: FeedBuildProgressProps) => {
+export const FeedBuildProgress = ({ topicId, topicName, colour, sourceIds, eventSources, connectedNote, isPrivate = false, onSeeFeed, onOpenDesk }: FeedBuildProgressProps) => {
   const total = sourceIds.length + eventSources.length;
   const [lit, setLit] = useState<boolean[]>(() => Array(total).fill(false));
   const [stage, setStage] = useState<Stage>('connecting');
@@ -37,6 +40,8 @@ export const FeedBuildProgress = ({ topicId, topicName, colour, sourceIds, event
   const started = useRef(false);
   const [buildNotice, setBuildNotice] = useState<string | null>(null);
   const hasEvents = eventSources.length > 0;
+  // How many of the chosen news sources have stories in this feed, once the build ends.
+  const [withStories, setWithStories] = useState<number | null>(null);
 
   const light = (i: number) => setLit((prev) => prev.map((v, j) => (j === i ? true : v)));
 
@@ -163,6 +168,22 @@ export const FeedBuildProgress = ({ topicId, topicName, colour, sourceIds, event
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (stage !== 'live' || sourceIds.length === 0) return;
+    let off = false;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.from('topic_articles').select('source_id')
+          .eq('topic_id', topicId).in('source_id', sourceIds).limit(1000);
+        if (off || error || !data) return;
+        setWithStories(new Set((data as { source_id: string | null }[]).map((r) => r.source_id).filter(Boolean)).size);
+      } catch { /* the line is left out rather than guessed */ }
+    })();
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
+  const result = withStories === null ? null : storiesLine(withStories, sourceIds.length);
+
   const status =
     stage === 'connecting' ? `Connecting ${total} source${total === 1 ? '' : 's'}`
     : stage === 'events' ? 'Finding what’s on'
@@ -175,10 +196,11 @@ export const FeedBuildProgress = ({ topicId, topicName, colour, sourceIds, event
     <div className="flex flex-col items-center gap-6 py-2">
       <div className="flex w-full flex-col items-center gap-3">
         <p className="text-center text-base text-muted-foreground" aria-live="polite">{buildNotice || status}</p>
+        {result && <p className="text-center text-base" aria-live="polite">{result}</p>}
         <Button variant="outline" onClick={onOpenDesk}>Open the Desk</Button>
         {live && <Button className="gap-2" onClick={onSeeFeed}>
           <ExternalLink className="h-5 w-5" aria-hidden="true" />
-          See your feed
+          {isPrivate ? 'See the demo' : 'See your feed'}
         </Button>}
       </div>
       <div

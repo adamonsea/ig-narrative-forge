@@ -17,6 +17,94 @@ export interface FeedSetupDraft {
   brand_or_fandom: boolean;
   family_safe: boolean;
   autopilot: boolean;
+  /** Who the feed is for (fast setup, question 2). No answer = as before. */
+  audience?: Audience;
+}
+
+export type Audience = 'customers' | 'team' | 'community';
+export const AUDIENCES: { value: Audience; label: string }[] = [
+  { value: 'customers', label: 'Customers' },
+  { value: 'team', label: 'My team' },
+  { value: 'community', label: 'A community' },
+];
+
+/** Reading level for the writer. No answer stays beginner, exactly as before. */
+export function expertiseFor(audience?: Audience): 'beginner' | 'intermediate' {
+  return audience === 'team' ? 'intermediate' : 'beginner';
+}
+
+const AUDIENCE_SENTENCE: Record<Audience, string> = {
+  customers: 'For customers.',
+  team: 'For an internal team.',
+  community: 'For a community.',
+};
+const DESCRIPTION_MAX = 200;
+/** The description sent to source finding: one plain sentence on the audience, only if it fits. */
+export function findingDescription(d: Pick<FeedSetupDraft, 'description' | 'audience'>): string {
+  if (!d.audience) return d.description;
+  const joined = `${d.description.trim()} ${AUDIENCE_SENTENCE[d.audience]}`.trim();
+  return joined.length <= DESCRIPTION_MAX ? joined : d.description;
+}
+
+const AUDIENCE_PLAYBACK: Record<Audience, string> = {
+  customers: 'your customers',
+  team: 'your team',
+  community: 'your community',
+};
+/** The preview's top line, from the real number of chosen sources. */
+export function playbackLine(count: number, audience?: Audience): string {
+  if (count <= 0) return 'No sources yet.';
+  const sources = count === 1 ? '1 source.' : `${count} sources.`;
+  return audience ? `${sources} One feed for ${AUDIENCE_PLAYBACK[audience]}.` : `${sources} One feed.`;
+}
+
+/** A website someone typed: its full address and bare host, or null when it isn't one. */
+export function siteFromText(raw: string): { url: string; host: string } | null {
+  const value = raw.trim();
+  if (!value) return null;
+  try {
+    const parsed = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`);
+    if (!parsed.hostname.includes('.')) return null;
+    return { url: parsed.toString(), host: hostOf(parsed.toString()) };
+  } catch {
+    return null;
+  }
+}
+export function hostOf(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, '').toLowerCase(); } catch { return url.toLowerCase(); }
+}
+export const ADDED_BY_YOU = 'Added by you';
+export function typedSource(site: { url: string; host: string }) {
+  return { url: site.url, source_name: site.host, type: 'News', confidence_score: 70, rationale: ADDED_BY_YOU };
+}
+
+/**
+ * Sites the owner typed always stay: first, chosen, and never ranked out. A suggestion
+ * for the same site (same host) is dropped in favour of the typed one.
+ */
+export function withTypedSites<T extends { url: string }>(typed: T[], found: { list: T[]; picked: Set<string> }) {
+  const mine: T[] = [];
+  for (const t of typed) if (!mine.some((m) => hostOf(m.url) === hostOf(t.url))) mine.push(t);
+  const hosts = new Set(mine.map((t) => hostOf(t.url)));
+  const rest = found.list.filter((s) => !hosts.has(hostOf(s.url)));
+  const picked = new Set<string>(mine.map((t) => t.url));
+  for (const s of rest) if (found.picked.has(s.url)) picked.add(s.url);
+  return { list: [...mine, ...rest], picked };
+}
+
+/** Admins may build a private demo; everyone else builds as before. */
+export function feedIsPublic(isAdmin: boolean, privateDemo: boolean): boolean {
+  return !(isAdmin && privateDemo);
+}
+/** Where "See your feed" / "See the demo" opens. */
+export function seeFeedPath(slug: string, isPrivate: boolean): string {
+  return isPrivate ? `/studio/preview/${slug}` : `/@${slug}`;
+}
+/** The honest build result. Quiet sources are never called broken and never hidden. */
+export function storiesLine(withStories: number, total: number): string | null {
+  if (total <= 0) return null;
+  const n = Math.max(0, Math.min(withStories, total));
+  return `Stories from ${n} of ${total} source${total === 1 ? '' : 's'} so far.${n < total ? ' Quiet ones are checked again.' : ''}`;
 }
 
 export const PICTURE_LABELS: Record<PictureChoice, string> = {
@@ -85,7 +173,7 @@ export function topicInsertFromDraft(d: FeedSetupDraft, slug: string, userId: st
     description: d.description || null,
     keywords: d.keywords.length > 0 ? d.keywords : [d.name.trim().toLowerCase()],
     negative_keywords: d.negative_keywords,
-    audience_expertise: 'beginner' as const,
+    audience_expertise: expertiseFor(d.audience),
     illustration_primary_color: d.colour,
     illustration_style: d.pictures === 'source' ? 'illustrated_icon' : d.pictures,
     branding_config: { subheader: d.welcome.trim().slice(0, 110) },
